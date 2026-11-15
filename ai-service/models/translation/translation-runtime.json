@@ -1,0 +1,7 @@
+{
+  "llama_cpp_version": "b11960",
+  "precision": "F16",
+  "source": "model.safetensors",
+  "source_sha256": "3c680d08018273e39195bd3e4ab475813ff99a7c258f0531343db61ee5ff078c",
+  "gguf_sha256": "7ff206d9ac07b9a6829a1ac3db59eddce9f96652ed9bfc783d651645c3843a8a"
+}

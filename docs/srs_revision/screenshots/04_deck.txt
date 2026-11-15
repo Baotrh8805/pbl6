@@ -1,0 +1,173 @@
+NihonGen AI
+notifications
+1
+local_fire_department
+0 Ngày
+N5 - Nhập Môn
+arrow_drop_down
+Giáo viên minh họa
+Target JLPT N5
+GH
+BẢN THÂN & HỌC TẬP
+Cá nhân
+dashboard
+Tổng Quan
+style
+Bộ Thẻ Của Tôi
+8 mới
+folder
+Thư Mục Học
+document_scanner
+Bóc Tách AI
+LUYỆN THI & THỬ THÁCH
+Luyện thi
+alt_route
+Lộ Trình Học Tập
+school
+Lớp Học
+quiz
+Phòng Thi Quiz
+CỘNG ĐỒNG & KHÁM PHÁ
+Cộng đồng
+auto_stories
+Thư Viện Cộng Đồng
+10 bộ
+menu_book
+Từ Điển
+account_tree
+Sơ Đồ Chữ Hán
+G
+Giáo viên minh họa
+Trang cá nhân • N5
+chevron_right
+arrow_back
+Bộ thẻ của tôi
+N5
+Cá nhân
+Bài 1 — Trường học và học tập
+
+Bộ dữ liệu minh họa cho báo cáo PBL6
+
+📚 8 thẻ
+✨ 8 thẻ mới
+🎯 Thành thạo 0%
+Học mới (8)
+play_arrow
+Học nhanh
+Kiểm tra Quiz
+share
+Chia sẻ
+download
+Xuất
+edit
+Sửa
+delete
+Xoá
+Danh sách thẻ (8)
+Sắp xếp thẻ
+Thứ tự trong bộ
+Mới thêm trước
+Cũ nhất trước
+Lọc thẻ theo thời gian thêm
+Mọi thời gian
+Thêm hôm nay
+Thêm 7 ngày qua
+Thêm 30 ngày qua
+add
+Thêm thẻ mới
+学生がくせい
+HỌC SINH
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Học sinh, sinh viên
+volume_up
+mic
+draw
+edit
+delete
+先生せんせい
+TIÊN SINH
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Thầy cô giáo
+volume_up
+mic
+draw
+edit
+delete
+学校がっこう
+HỌC HIỆU
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Trường học
+volume_up
+mic
+draw
+edit
+delete
+日本にほん
+NHẬT BẢN
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Nhật Bản
+volume_up
+mic
+draw
+edit
+delete
+本ほん
+BẢN
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Sách
+volume_up
+mic
+draw
+edit
+delete
+図書館としょかん
+ĐỒ THƯ QUÁN
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Thư viện
+volume_up
+mic
+draw
+edit
+delete
+勉強べんきょう
+MIỄN CƯỠNG
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Học tập
+volume_up
+mic
+draw
+edit
+delete
+友達ともだち
+HỮU ĐẠT
+hub
+Xem mạng lưới
+translate
+Chữ Hán
+Bạn bè
+volume_up
+mic
+draw
+edit
+delete

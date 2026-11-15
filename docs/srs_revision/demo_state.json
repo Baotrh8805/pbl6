@@ -1,0 +1,207 @@
+{
+  "accounts": {
+    "teacher": {
+      "accessToken": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ0ZWFjaGVyLXNycy0xMTA5QGV4YW1wbGUudGVzdCIsInBjdiI6MCwiaWF0IjoxNzk0MjE4MTU1LCJleHAiOjE3OTQyMTkwNTV9.q_ZD79c9YIcDYi7qyPauhpWwb9zPwokLiqcSz3MgznaAZ-pTLVSuHS1UcUr6M0qS0rc1q93XTfOz3sI6L-69fg",
+      "refreshToken": "Q0l05jMVv5EukZOmfc_sjvu9huLEQZ2oTKEYqmzQcOY",
+      "tokenType": "Bearer",
+      "role": "USER",
+      "mustChangePassword": false,
+      "email": "teacher-srs-1109@example.test"
+    },
+    "student": {
+      "accessToken": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJzdHVkZW50LXNycy0xMTA5QGV4YW1wbGUudGVzdCIsInBjdiI6MCwiaWF0IjoxNzk0MjE4MTU2LCJleHAiOjE3OTQyMTkwNTZ9.f8aQzChPaeNxZeGOQ-kb_Xf0i8-e7lyR93RuKm3J4nbA4xO2PfLvBD78FF28bdGpSmsKashXYMP8tqx0lDnojw",
+      "refreshToken": "qu6awbs1OzckjQI4T_Bq_zfReRqIP4r6NgP035oq498",
+      "tokenType": "Bearer",
+      "role": "USER",
+      "mustChangePassword": false,
+      "email": "student-srs-1109@example.test"
+    },
+    "admin": {
+      "accessToken": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJzdXBlcmFkbWluQG5paG9uZ2VuLmxvY2FsIiwicGN2IjoxNzk0MjE4MTU3MDE0LCJpYXQiOjE3OTQyMTgxNTcsImV4cCI6MTc5NDIxOTA1N30.VaFubTq_kYgCRp7GRulirFn-s3PuN96OYJY4oCoHssHHVsUvBajoyOL10EIpHUE4C2fJflMigXsYJL_pig5cfw",
+      "refreshToken": "b_NtqdpLnztjavjrO-_nmTKXrlYxCfE1yU4GJzP1vG0",
+      "tokenType": "Bearer",
+      "role": "SUPER_ADMIN",
+      "mustChangePassword": false
+    }
+  },
+  "folder": {
+    "id": "40d9998d-29cb-4a3d-ba44-fbf0c968987f",
+    "title": "Tiếng Nhật N5",
+    "description": null,
+    "accessType": "private",
+    "level": "N5",
+    "metadata": null,
+    "parentId": null,
+    "children": [],
+    "access": "owner",
+    "ownerName": null,
+    "isPinned": false
+  },
+  "deck": {
+    "id": "615e1020-9581-4048-a4eb-dfd0592e2a2d",
+    "title": "Bài 1 — Trường học và học tập",
+    "level": "N5",
+    "description": "Bộ dữ liệu minh họa cho báo cáo PBL6",
+    "ownerId": 4,
+    "folderId": "40d9998d-29cb-4a3d-ba44-fbf0c968987f",
+    "access": "owner",
+    "visibility": "private",
+    "category": null,
+    "cards": [
+      {
+        "id": "8d74b760-ee48-4d71-bce1-eada665f3934",
+        "term": "学生",
+        "reading": "がくせい",
+        "meaning": "Học sinh, sinh viên",
+        "position": 1,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "HỌC SINH"
+      },
+      {
+        "id": "263f8664-1efd-4c91-bc5b-4ab94c545bb1",
+        "term": "先生",
+        "reading": "せんせい",
+        "meaning": "Thầy cô giáo",
+        "position": 2,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "TIÊN SINH"
+      },
+      {
+        "id": "8f44e8e9-57ad-44fb-9e5a-72011523e21e",
+        "term": "学校",
+        "reading": "がっこう",
+        "meaning": "Trường học",
+        "position": 3,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "HỌC HIỆU"
+      },
+      {
+        "id": "bd37d13e-1e3d-42c9-856b-f8fb80502ec5",
+        "term": "日本",
+        "reading": "にほん",
+        "meaning": "Nhật Bản",
+        "position": 4,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "NHẬT BẢN"
+      },
+      {
+        "id": "0e1bafc4-8bf9-4152-b887-2620688ffb64",
+        "term": "本",
+        "reading": "ほん",
+        "meaning": "Sách",
+        "position": 5,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "BẢN"
+      },
+      {
+        "id": "d3e947b5-3a76-48ac-a523-0dbc15a0e5a0",
+        "term": "図書館",
+        "reading": "としょかん",
+        "meaning": "Thư viện",
+        "position": 6,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "ĐỒ THƯ QUÁN"
+      },
+      {
+        "id": "d05cf783-3437-444e-8783-f50e4a65976d",
+        "term": "勉強",
+        "reading": "べんきょう",
+        "meaning": "Học tập",
+        "position": 7,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "MIỄN CƯỠNG"
+      },
+      {
+        "id": "55318dc8-0017-4017-a442-aa5f3400f0b7",
+        "term": "友達",
+        "reading": "ともだち",
+        "meaning": "Bạn bè",
+        "position": 8,
+        "level": null,
+        "kind": "vocab",
+        "readingSegments": null,
+        "hanViet": "HỮU ĐẠT"
+      }
+    ],
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "classroom": {
+    "id": 1,
+    "name": "Tiếng Nhật N5 — Lớp minh họa",
+    "description": "Học từ vựng, ôn tập và kiểm tra theo từng buổi học.",
+    "code": "N5-8TBJ",
+    "jlptLevel": "N5",
+    "privacy": "PRIVATE",
+    "ownerId": 4,
+    "ownerName": "Giáo viên minh họa",
+    "maxStudents": 30,
+    "memberCount": 1,
+    "pendingCount": 0,
+    "isOwner": true,
+    "myStatus": "APPROVED",
+    "createdAt": "2026-11-09T09:55:58.355664800Z",
+    "lessons": [
+      {
+        "id": 1,
+        "orderIndex": 1,
+        "title": "Buổi 1 — Trường học và học tập",
+        "scheduledDate": "2026-11-09",
+        "hasQuiz": false,
+        "quizDurationMinutes": 15,
+        "deckIds": [
+          "615e1020-9581-4048-a4eb-dfd0592e2a2d"
+        ],
+        "isCompleted": false,
+        "quizScore": null,
+        "completedMembersCount": 0
+      },
+      {
+        "id": 2,
+        "orderIndex": 2,
+        "title": "Buổi 2 — Ôn tập từ vựng",
+        "scheduledDate": "2026-11-11",
+        "hasQuiz": false,
+        "quizDurationMinutes": 15,
+        "deckIds": [
+          "615e1020-9581-4048-a4eb-dfd0592e2a2d"
+        ],
+        "isCompleted": false,
+        "quizScore": null,
+        "completedMembersCount": 0
+      }
+    ]
+  },
+  "quiz": {
+    "id": 1,
+    "classroomId": 1,
+    "lessonId": 1,
+    "lessonTitle": "Buổi 1 — Trường học và học tập",
+    "title": "Kiểm tra từ vựng buổi 1",
+    "description": null,
+    "durationMinutes": 15,
+    "questionCount": 5,
+    "cardRange": null,
+    "deckIds": [
+      "615e1020-9581-4048-a4eb-dfd0592e2a2d"
+    ],
+    "isPublished": true,
+    "createdAt": "2026-11-09T09:55:59.070326Z",
+    "myLatestScore": null,
+    "submissionCount": 0
+  }
+}

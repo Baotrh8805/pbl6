@@ -1,0 +1,47 @@
+[
+  {
+    "name": "long_ja",
+    "direction": "ja-vi",
+    "source": "来週の月曜日に東京で開かれる国際会議に参加するため、私は日曜日の朝にベトナムを出発する予定ですが、台風の影響で飛行機が欠航になった場合は、オンラインで発表できるように、事前に資料と録画した説明動画を主催者に送っておかなければなりません。",
+    "source_chars": 118,
+    "translation": "Tôi sẽ khởi hành từ Việt Nam vào sáng Chủ nhật để tham dự hội nghị quốc tế tại Tokyo vào thứ Hai tuần tới, nhưng nếu máy bay bị hỏng do ảnh hưởng của bão, tôi phải gửi cho ban tổ chức trước những tài liệu và video hướng dẫn đã được ghi lại để họ có thể thông báo trực tuyến.",
+    "seconds": 72.25,
+    "expected_error": null
+  },
+  {
+    "name": "long_vi",
+    "direction": "vi-ja",
+    "source": "Mặc dù nhóm chúng tôi đã hoàn thành phần lớn các chức năng của ứng dụng học tiếng Nhật, chúng tôi vẫn cần kiểm tra khả năng dịch những câu dài có nhiều mệnh đề, sửa các lỗi phát sinh khi nhiều người sử dụng cùng lúc và bảo đảm rằng bản dịch giữ đầy đủ tên riêng, con số cũng như các điều kiện được nêu trong câu gốc trước khi đưa hệ thống vào sử dụng chính thức.",
+    "source_chars": 362,
+    "translation": "私たちのチームは日本語学習アプリケーションの機能の大部分を完成させたが、複数の項目を持つ長い文の翻訳能力をテストし、複数のユーザーが同時に使用する際に発生するエラーを修正し、システムを正式に導入する前に、原文に含まれる固有名詞、数字、条件を完全に保持するようにする必要がある。",
+    "seconds": 34.12,
+    "expected_error": null
+  },
+  {
+    "name": "paragraph_ja",
+    "direction": "ja-vi",
+    "source": "昨日、田中さんから、来週の金曜日午後三時までに新しい翻訳システムのテスト結果を提出してほしいと連絡がありました。ところが、まだ長い文章を翻訳するときに一部の情報が抜け落ちる問題が残っているため、私たちは公開日を変更する必要があるかどうか検討しています。\n\n問題が解決したら、利用者にメールでお知らせします。",
+    "source_chars": 153,
+    "translation": "Hôm qua, tôi nhận được một cuộc gọi từ ông Tanaka, yêu cầu tôi phải nộp kết quả kiểm tra hệ thống dịch mới cho đến thứ Sáu tuần sau lúc ba giờ chiều. Tuy nhiên, chúng tôi đang xem xét việc thay đổi ngày công bố vì vẫn còn một vấn đề là một số thông tin bị bỏ qua khi dịch một đoạn văn dài.\n\nKhi vấn đề được giải quyết, chúng tôi sẽ gửi email thông báo cho người dùng.",
+    "seconds": 34.53,
+    "expected_error": null
+  },
+  {
+    "name": "paragraph_vi",
+    "direction": "vi-ja",
+    "source": "Hôm qua, anh Tanaka yêu cầu nhóm chúng tôi gửi kết quả kiểm thử hệ thống dịch mới trước 15 giờ thứ Sáu tuần tới. Tuy nhiên, vì hệ thống đôi khi bỏ sót thông tin trong câu dài, chúng tôi đang cân nhắc việc lùi ngày phát hành.\n\nNếu vấn đề được giải quyết trước ngày 20 tháng 11, chúng tôi sẽ thông báo cho người dùng qua email.",
+    "source_chars": 325,
+    "translation": "昨日、田中氏は私たちに来週の金曜日の午前15時までに新しいシステムテスト結果を送るよう要求した。しかし、システムが長い文章を認識できないことがあるため、発売日の延期も検討中です。\n\n問題が11月20日までに解決されれば、ユーザーにメールで知らせる。",
+    "seconds": 29.84,
+    "expected_error": null
+  },
+  {
+    "name": "over_limit",
+    "direction": "ja-vi",
+    "source": "このシステムは、利用者が入力した日本語をベトナム語に翻訳するときに、名前や日付や数字や条件を正確に保持する必要があり、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、最後まで内容を省略してはいけません。",
+    "source_chars": 485,
+    "error": "input_too_long",
+    "seconds": 0.0,
+    "expected_error": "input_too_long"
+  }
+]

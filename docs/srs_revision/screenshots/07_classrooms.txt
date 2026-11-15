@@ -1,0 +1,65 @@
+NihonGen AI
+notifications
+1
+local_fire_department
+0 Ngày
+N5 - Nhập Môn
+arrow_drop_down
+Giáo viên minh họa
+Target JLPT N5
+GH
+BẢN THÂN & HỌC TẬP
+Cá nhân
+dashboard
+Tổng Quan
+style
+Bộ Thẻ Của Tôi
+8 mới
+folder
+Thư Mục Học
+document_scanner
+Bóc Tách AI
+LUYỆN THI & THỬ THÁCH
+Luyện thi
+alt_route
+Lộ Trình Học Tập
+school
+Lớp Học
+quiz
+Phòng Thi Quiz
+CỘNG ĐỒNG & KHÁM PHÁ
+Cộng đồng
+auto_stories
+Thư Viện Cộng Đồng
+10 bộ
+menu_book
+Từ Điển
+account_tree
+Sơ Đồ Chữ Hán
+G
+Giáo viên minh họa
+Trang cá nhân • N5
+chevron_right
+school
+Lớp học tiếng Nhật
+
+Học tập theo nhóm, làm bài tập theo buổi và theo dõi lộ trình của lớp.
+
+group_add
+Nhập mã vào lớp
+add
+Tạo lớp học mới
+menu_book
+Lớp đang theo học (0)
+co_present
+Lớp tôi giảng dạy (1)
+N5
+lock
+Riêng tư
+Tiếng Nhật N5 — Lớp minh họa
+
+Học từ vựng, ôn tập và kiểm tra theo từng buổi học.
+
+Mã: N5-UQE4
+group
+2 / 30 bạn

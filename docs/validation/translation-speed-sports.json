@@ -1,0 +1,50 @@
+[
+  {
+    "name": "sports_tournament",
+    "source": "Giải đấu là dịp để viên chức, người lao động các đơn vị giao lưu, kết nối và lan tỏa tinh thần rèn luyện thể dục thể thao. Những thành tích đạt được không chỉ là niềm vui, niềm tự hào của đoàn Bách khoa mà còn góp phần khẳng định tinh thần năng động, đoàn kết và tích cực của đội ngũ viên chức, người lao động Nhà trường.",
+    "direction": "vi-ja",
+    "source_chars": 321,
+    "expected_error": null,
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 13.078,
+    "translation": "大会は、職員や労働者が交流し、スポーツの精神を広める機会です。達成した成果は、科学技術団の喜びや誇りだけでなく、職員や教職員の積極的で協力的な精神を確立するのにも役立った。",
+    "error": null,
+    "engine": "local",
+    "token_count": 51,
+    "seconds": 32.17,
+    "passed": true
+  },
+  {
+    "name": "sports_tournament",
+    "source": "Giải đấu là dịp để viên chức, người lao động các đơn vị giao lưu, kết nối và lan tỏa tinh thần rèn luyện thể dục thể thao. Những thành tích đạt được không chỉ là niềm vui, niềm tự hào của đoàn Bách khoa mà còn góp phần khẳng định tinh thần năng động, đoàn kết và tích cực của đội ngũ viên chức, người lao động Nhà trường.",
+    "direction": "vi-ja",
+    "source_chars": 321,
+    "expected_error": null,
+    "run": 2,
+    "backend": "llama_cpp",
+    "preload_seconds": 13.078,
+    "translation": "大会は、職員や労働者が交流し、スポーツの精神を広める機会です。達成した成果は、科学技術団の喜びや誇りだけでなく、職員や教職員の積極的で協力的な精神を確立するのにも役立った。",
+    "error": null,
+    "engine": "local",
+    "token_count": 51,
+    "seconds": 15.55,
+    "passed": true
+  },
+  {
+    "name": "sports_tournament",
+    "source": "Giải đấu là dịp để viên chức, người lao động các đơn vị giao lưu, kết nối và lan tỏa tinh thần rèn luyện thể dục thể thao. Những thành tích đạt được không chỉ là niềm vui, niềm tự hào của đoàn Bách khoa mà còn góp phần khẳng định tinh thần năng động, đoàn kết và tích cực của đội ngũ viên chức, người lao động Nhà trường.",
+    "direction": "vi-ja",
+    "source_chars": 321,
+    "expected_error": null,
+    "run": 3,
+    "backend": "llama_cpp",
+    "preload_seconds": 13.078,
+    "translation": "大会は、職員や労働者が交流し、スポーツの精神を広める機会です。達成した成果は、科学技術団の喜びや誇りだけでなく、職員や教職員の積極的で協力的な精神を確立するのにも役立った。",
+    "error": null,
+    "engine": "local",
+    "token_count": 51,
+    "seconds": 13.52,
+    "passed": true
+  }
+]

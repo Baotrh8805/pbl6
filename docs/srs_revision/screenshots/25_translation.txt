@@ -1,0 +1,131 @@
+NihonGen AI
+notifications
+1
+local_fire_department
+0 Ngày
+N5 - Nhập Môn
+arrow_drop_down
+Giáo viên minh họa
+Target JLPT N5
+GH
+BẢN THÂN & HỌC TẬP
+Cá nhân
+dashboard
+Tổng Quan
+style
+Bộ Thẻ Của Tôi
+8 mới
+folder
+Thư Mục Học
+document_scanner
+Bóc Tách AI
+LUYỆN THI & THỬ THÁCH
+Luyện thi
+alt_route
+Lộ Trình Học Tập
+school
+Lớp Học
+quiz
+Phòng Thi Quiz
+CỘNG ĐỒNG & KHÁM PHÁ
+Cộng đồng
+auto_stories
+Thư Viện Cộng Đồng
+10 bộ
+menu_book
+Từ Điển
+account_tree
+Sơ Đồ Chữ Hán
+G
+Giáo viên minh họa
+Trang cá nhân • N5
+chevron_right
+menu_book
+Từ điển Nhật–Việt
+
+Tra từ, âm Hán-Việt, câu ví dụ và dịch câu Nhật ↔ Việt — kèm mẹo nhớ của cộng đồng.
+
+menu_book
+Từ vựng
+g_translate
+Câu & Dịch
+translate
+Hán tự
+hub
+Hán-Việt
+bookmarks
+Sổ tay
+Cụm từ để tìm câu ví dụ, hoặc câu / đoạn cần dịch
+Tự nhận
+Nhật → Việt
+Việt → Nhật
+Nhật → Việt · 19/1000 · Ctrl + Enter để dịch
+g_translate
+Dịch
+Nhật → Việt
+HY-MT Nhật ↔ Việt
+
+Tôi là sinh viên. Tôi đang học tiếng Nhật.
+
+content_copy
+Phân tích câu gốc
+
+Nghĩa từng cụm tham khảo từ từ điển, có thể khác nghĩa trong ngữ cảnh câu. Bấm cụm có gạch chấm để tra từ điển.
+
+私わたしは学生がくせいです。日本語にほんごを勉強べんきょうしています。
+
+私わたし
+N5
+わたしwatashi
+đại từ
+tôi (trang trọng); việc riêng
+は
+はwa
+trợ từ
+răng
+学生がくせい
+N5
+がくせいgakusei
+danh từ
+học sinh, sinh viên
+です
+ですdesu
+trợ động từ
+(trợ từ) là (trợ động từ lịch sự, kết thúc câu)
+日本語にほんご
+N5
+にほんごnihongo
+danh từ
+tiếng Nhật
+を
+をo
+trợ từ
+(trợ từ) chỉ tân ngữ trực tiếp; chỉ chủ thể trong câu sai khiến; qua, dọc theo, rời khỏi
+勉強べんきょう
+N5
+べんきょうbenkyou
+danh từ
+học, việc học, học tập
+して
+← する
+N5
+してshite
+động từ
+làm, thực hiện
+います
+← いる
+N3
+いますimasu
+động từ
+bắn (tên, cung)
+
+Bản dịch do model HY-MT tạo trên máy chủ và có thể sai nghĩa, nhất là câu dài hoặc thành ngữ. Mỗi lần dịch đều chạy model; kết quả không được lưu vào bộ nhớ dịch chung.
+
+format_quote
+Câu ví dụ chứa «
+私は学生です。日本語を勉強しています。
+»
+
+Không có câu ví dụ nào chứa cụm này.
+
+Dữ liệu: JMdict (EDRDG), Tatoeba, KanjiVG, Unihan, kanjium… Nguồn và giấy phép

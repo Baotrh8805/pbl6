@@ -1,0 +1,132 @@
+[
+  {
+    "name": "long_ja",
+    "source": "来週の月曜日に東京で開かれる国際会議に参加するため、私は日曜日の朝にベトナムを出発する予定ですが、台風の影響で飛行機が欠航になった場合は、オンラインで発表できるように、事前に資料と録画した説明動画を主催者に送っておかなければなりません。",
+    "direction": "ja-vi",
+    "source_chars": 118,
+    "expected_error": null,
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 4.187,
+    "translation": "Tôi sẽ khởi hành từ Việt Nam vào sáng Chủ nhật để tham dự hội nghị quốc tế tại Tokyo vào thứ Hai tuần tới, nhưng nếu máy bay bị hỏng do ảnh hưởng của bão, tôi phải gửi cho ban tổ chức trước những tài liệu và video hướng dẫn đã được ghi lại để họ có thể thông báo trực tuyến.",
+    "error": null,
+    "engine": "local",
+    "token_count": 63,
+    "seconds": 19.17,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=107 output=86 prompt_ms=4448.637 generation_ms=12740.082 tokens_s=6.671856586166399",
+      "Translation request: direction=ja-vi total_s=19.047 analysis_s=1.844 reason=None"
+    ],
+    "passed": true
+  },
+  {
+    "name": "long_vi",
+    "source": "Mặc dù nhóm chúng tôi đã hoàn thành phần lớn các chức năng của ứng dụng học tiếng Nhật, chúng tôi vẫn cần kiểm tra khả năng dịch những câu dài có nhiều mệnh đề, sửa các lỗi phát sinh khi nhiều người sử dụng cùng lúc và bảo đảm rằng bản dịch giữ đầy đủ tên riêng, con số cũng như các điều kiện được nêu trong câu gốc trước khi đưa hệ thống vào sử dụng chính thức.",
+    "direction": "vi-ja",
+    "source_chars": 362,
+    "expected_error": null,
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 4.187,
+    "translation": "私たちのチームは日本語学習アプリケーションの機能の大部分を完成させたが、複数の項目を持つ長い文の翻訳能力をテストし、複数のユーザーが同時に使用した場合に発生するエラーを修正し、システムを正式に導入する前に、原文に含まれる固有名詞、数字、条件を完全に保持するようにする必要がある。",
+    "error": null,
+    "engine": "local",
+    "token_count": 77,
+    "seconds": 17.24,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=125 output=102 prompt_ms=2356.035 generation_ms=14600.238 tokens_s=6.917695451265931",
+      "Translation request: direction=vi-ja total_s=17.235 analysis_s=0.219 reason=None"
+    ],
+    "passed": true
+  },
+  {
+    "name": "paragraph_ja",
+    "source": "昨日、田中さんから、来週の金曜日午後三時までに新しい翻訳システムのテスト結果を提出してほしいと連絡がありました。ところが、まだ長い文章を翻訳するときに一部の情報が抜け落ちる問題が残っているため、私たちは公開日を変更する必要があるかどうか検討しています。\n\n問題が解決したら、利用者にメールでお知らせします。",
+    "direction": "ja-vi",
+    "source_chars": 153,
+    "expected_error": null,
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 4.187,
+    "translation": "Hôm qua, tôi nhận được một cuộc gọi từ ông Tanaka, yêu cầu tôi phải nộp kết quả kiểm tra hệ thống dịch mới cho đến thứ Sáu tuần sau lúc ba giờ chiều. Tuy nhiên, chúng tôi đang xem xét việc thay đổi ngày công bố vì vẫn còn một vấn đề là một số thông tin bị bỏ qua khi dịch một đoạn văn dài.\n\nKhi vấn đề được giải quyết, chúng tôi sẽ gửi email thông báo cho người dùng.",
+    "error": null,
+    "engine": "local",
+    "token_count": 79,
+    "seconds": 24.81,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=56 output=49 prompt_ms=3225.699 generation_ms=17563.277 tokens_s=2.732975173141095",
+      "Translation native: input=63 output=46 prompt_ms=3228.188 generation_ms=17156.162 tokens_s=2.6229642737111014",
+      "Translation native: input=33 output=25 prompt_ms=509.533 generation_ms=2930.242 tokens_s=8.190449799026839",
+      "Translation request: direction=ja-vi total_s=24.797 analysis_s=0.266 reason=None"
+    ],
+    "passed": true
+  },
+  {
+    "name": "paragraph_vi",
+    "source": "Hôm qua, anh Tanaka yêu cầu nhóm chúng tôi gửi kết quả kiểm thử hệ thống dịch mới trước 15 giờ thứ Sáu tuần tới. Tuy nhiên, vì hệ thống đôi khi bỏ sót thông tin trong câu dài, chúng tôi đang cân nhắc việc lùi ngày phát hành.\n\nNếu vấn đề được giải quyết trước ngày 20 tháng 11, chúng tôi sẽ thông báo cho người dùng qua email.",
+    "direction": "vi-ja",
+    "source_chars": 325,
+    "expected_error": null,
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 4.187,
+    "translation": "昨日、田中氏は私たちに来週の金曜日の午前15時までに新しいシステムテスト結果を送るよう要求した。しかし、システムが長い文章を認識できないことがあるため、発売日の延期も検討中です。\n\n問題が11月20日までに解決されれば、ユーザーにメールで知らせる。",
+    "error": null,
+    "engine": "local",
+    "token_count": 65,
+    "seconds": 9.84,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=52 output=38 prompt_ms=1609.821 generation_ms=4488.788 tokens_s=8.242759515486142",
+      "Translation native: input=51 output=29 prompt_ms=1611.837 generation_ms=3508.737 tokens_s=7.980079441690842",
+      "Translation native: input=43 output=27 prompt_ms=618.062 generation_ms=2900.567 tokens_s=8.963764670838493",
+      "Translation request: direction=vi-ja total_s=9.813 analysis_s=0.109 reason=None"
+    ],
+    "passed": true
+  },
+  {
+    "name": "over_limit",
+    "source": "このシステムは、利用者が入力した日本語をベトナム語に翻訳するときに、名前や日付や数字や条件を正確に保持する必要があり、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、複雑な条件についても十分に確認し、最後まで内容を省略してはいけません。",
+    "direction": "ja-vi",
+    "source_chars": 485,
+    "expected_error": "input_too_long",
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 4.187,
+    "translation": null,
+    "error": "input_too_long",
+    "engine": "local",
+    "token_count": 306,
+    "seconds": 0.3,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation request: direction=ja-vi total_s=0.281 analysis_s=0.203 reason=input_too_long"
+    ],
+    "passed": true
+  },
+  {
+    "name": "sports_tournament",
+    "source": "Giải đấu là dịp để viên chức, người lao động các đơn vị giao lưu, kết nối và lan tỏa tinh thần rèn luyện thể dục thể thao. Những thành tích đạt được không chỉ là niềm vui, niềm tự hào của đoàn Bách khoa mà còn góp phần khẳng định tinh thần năng động, đoàn kết và tích cực của đội ngũ viên chức, người lao động Nhà trường.",
+    "direction": "vi-ja",
+    "source_chars": 321,
+    "expected_error": null,
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 4.187,
+    "translation": "大会は、職員や労働者が交流し、スポーツの精神を広める機会です。達成した成果は、科学技術団の喜びや誇りだけでなく、職員や教職員の積極的で協力的な精神を確立するのにも役立った。",
+    "error": null,
+    "engine": "local",
+    "token_count": 51,
+    "seconds": 8.16,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=62 output=29 prompt_ms=2184.339 generation_ms=3829.3 tokens_s=7.31204136526258",
+      "Translation native: input=83 output=46 prompt_ms=2187.104 generation_ms=5756.445 tokens_s=7.817324755122302",
+      "Translation request: direction=vi-ja total_s=8.156 analysis_s=0.078 reason=None"
+    ],
+    "passed": true
+  }
+]
