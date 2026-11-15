@@ -83,6 +83,8 @@ public class ExtractionItem {
     /** Chương sau khi gộp / sửa; xoá chương -> NULL. */
     @Column(name = "chapter_id")
     private UUID chapterId;
+    @Column(name = "scheduled_day")
+    private Integer scheduledDay;
 
     /**
      * Cảnh báo mâu thuẫn tài liệu ↔ tham chiếu (V26, F2): [{field, document, reference, source, confidence, noteVi}]; [] = chưa có
@@ -145,6 +147,8 @@ public class ExtractionItem {
     public void setChapterNo(Integer chapterNo) { this.chapterNo = chapterNo; }
     public UUID getChapterId() { return chapterId; }
     public void setChapterId(UUID chapterId) { this.chapterId = chapterId; }
+    public Integer getScheduledDay() { return scheduledDay; }
+    public void setScheduledDay(Integer scheduledDay) { this.scheduledDay = scheduledDay; }
     public List<Map<String, Object>> getConflicts() { return conflicts; }
     public void setConflicts(List<Map<String, Object>> conflicts) { this.conflicts = conflicts; }
     public String getDocReading() { return docReading; }

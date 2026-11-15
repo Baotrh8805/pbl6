@@ -191,6 +191,13 @@ def word_frequency(term: str) -> float:
         return 0.0
 
 
+def word_key(term: str, reading: Optional[str]) -> Optional[str]:
+    """Stable JMdict identity lets every surface reuse Vietnamese definitions stored by the backend."""
+    from app.extract import dictionary
+    key = dictionary.key_for(term, reading)
+    return key or (f"w:jlpt:{term}|{reading}" if reading else None)
+
+
 def _word_sort_key(w: dict) -> tuple:
     # N5 → N1 → không cấp; cùng cấp thì JLPT trước JMdict; rồi thông dụng trước; rồi từ ngắn; rồi a-b-c
     return (classifier.level_index(w["level"]), 0 if w["source"] == "jlpt" else 1,
@@ -247,7 +254,8 @@ def graph(reading: str, level: Optional[str] = None, limit_words: int = 30) -> d
                 if wid not in seen_words:
                     seen_words.add(wid)
                     nodes.append({"id": wid, "type": "word", "label": w["term"], "reading": w["reading"],
-                                  "meaning": w["meaning"], "level": w["level"], "hanViet": han_viet.han_viet(w["term"])})
+                                  "meaning": w["meaning"], "level": w["level"], "hanViet": han_viet.han_viet(w["term"]),
+                                  "key": word_key(w["term"], w["reading"])})
                 edges.append({"from": kid, "to": wid, "type": "in_word"})
     return {"query": reading, "nodes": nodes, "edges": edges}
 

@@ -19,7 +19,7 @@ export function useDeckLearningPath(deck: Pick<Deck, "id" | "folderId" | "access
   return data ?? null;
 }
 
-async function findDeckPath(deckId: string, folderId: string): Promise<DeckPathLink | null> {
+export async function findDeckPath(deckId: string, folderId: string = ""): Promise<DeckPathLink | null> {
   if (!deckId) return null;
   // Đường nhanh: thư mục của lộ trình (metadata.learningPathId) -> một lộ trình
   if (folderId) {

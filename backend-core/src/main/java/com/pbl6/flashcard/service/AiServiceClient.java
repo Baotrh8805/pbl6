@@ -206,8 +206,10 @@ public class AiServiceClient {
      * Văn bản dán / file -> văn bản thuần + meta (OCR, ruby...). Đúng một trong data/text khác null. ocrFallbackConfidence (0..1,
      * cấu hình Admin) gửi thành field "ocr_fallback_confidence"; null = không gửi, ai-service dùng OCR_FALLBACK_CONFIDENCE của nó.
      * Model Admin chọn ({@link #geminiModel()}) đi cùng thành field "gemini_model" cho lượt Gemini chép lại OCR.
+     * startPage, endPage: chỉ áp dụng với PDF.
      */
-    public TextResult extractText(byte[] data, String filename, String text, String ocrMode, Double ocrFallbackConfidence) {
+    public TextResult extractText(byte[] data, String filename, String text, String ocrMode, Double ocrFallbackConfidence,
+                                  Integer startPage, Integer endPage) {
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         if (data != null) {
             String name = filename != null ? filename : "upload";
@@ -220,11 +222,17 @@ public class AiServiceClient {
         }
         form.add("ocr_mode", ocrMode != null ? ocrMode : "auto");
         if (ocrFallbackConfidence != null) form.add("ocr_fallback_confidence", String.valueOf(ocrFallbackConfidence));
+        if (startPage != null) form.add("start_page", String.valueOf(startPage));
+        if (endPage != null) form.add("end_page", String.valueOf(endPage));
         String model = geminiModel();
         if (model != null) form.add("gemini_model", model);
         return call("trích văn bản", () -> http.post().uri("/api/extract/text")
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(form)
                 .retrieve().body(TextResult.class));
+    }
+
+    public TextResult extractText(byte[] data, String filename, String text, String ocrMode, Double ocrFallbackConfidence) {
+        return extractText(data, filename, text, ocrMode, ocrFallbackConfidence, null, null);
     }
 
     public AnalyzeResult analyze(String text, List<Map<String, Object>> blocks, Map<String, Object> options) {

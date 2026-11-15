@@ -39,10 +39,10 @@ const ItemRow: React.FC<{
     const next = reading.trim();
     if (next !== (item.reading ?? "")) onPatch({ id: item.id, reading: next }); // "" = xoá (backend: rỗng -> null)
   };
-  // Nghĩa sửa tay ghi vào meaningVi (thẻ sinh ra dùng meaningVi ?? meaningEn nên bản sửa luôn thắng).
+  // Nghĩa sửa tay ghi vào meaningVi; bản sửa luôn được ưu tiên.
   const commitMeaning = () => {
     const next = meaning.trim();
-    if (next !== itemMeaning(item)) onPatch({ id: item.id, meaningVi: next }); // "" = xoá, thẻ quay về nghĩa EN
+    if (next !== itemMeaning(item)) onPatch({ id: item.id, meaningVi: next });
   };
 
   return (

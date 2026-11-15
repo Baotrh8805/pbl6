@@ -7,6 +7,12 @@ import pytest
 from app.extract import local_translation as mt
 
 
+@pytest.fixture(autouse=True)
+def torch_backend(monkeypatch):
+    # Unit tests must never launch the prepared native model on the developer's machine.
+    monkeypatch.setenv("TRANSLATION_BACKEND", "torch")
+
+
 class Tokenizer:
     eos_token = "<eos>"
     eos_token_id = 2
@@ -79,8 +85,8 @@ def test_paragraph_runs_all_sentences_without_losing_line_breaks(monkeypatch):
     def segment(text, direction, **kwargs):
         seen.append((text, direction))
         return {"最初です。": "Câu đầu.", "次です。": "Câu sau.", "最後です。": "Câu cuối."}[text]
-    monkeypatch.setattr(mt, "translate_segment", segment)
-    assert mt.translate("最初です。次です。\n\n最後です。", "ja-vi", deadline=100) == "Câu đầu. Câu sau.\n\nCâu cuối."
+    monkeypatch.setattr(mt, "_run_segment", segment)
+    assert mt.translate("最初です。次です。\n\n最後です。", "ja-vi", deadline=time.monotonic() + 1) == "Câu đầu. Câu sau.\n\nCâu cuối."
     assert [s for s, _ in seen] == ["最初です。", "次です。", "最後です。"]
 
 
@@ -89,6 +95,48 @@ def test_paragraph_does_not_return_partial_success(monkeypatch):
         if text == "次です。":
             raise mt.TranslationError("output_truncated")
         return "Câu đầu."
-    monkeypatch.setattr(mt, "translate_segment", segment)
+    monkeypatch.setattr(mt, "_run_segment", segment)
     with pytest.raises(mt.TranslationError, match="output_truncated"):
-        mt.translate("最初です。次です。", "ja-vi", deadline=100)
+        mt.translate("最初です。次です。", "ja-vi", deadline=time.monotonic() + 1)
+
+
+def test_busy_request_returns_quickly_without_running_model(monkeypatch):
+    import threading
+    entered, release = threading.Event(), threading.Event()
+    def hold_slot():
+        with mt._lock:
+            entered.set()
+            release.wait(2)
+    holder = threading.Thread(target=hold_slot)
+    holder.start()
+    assert entered.wait(1)
+    monkeypatch.setenv("TRANSLATION_QUEUE_WAIT_S", "0.02")
+    monkeypatch.setattr(mt, "_run_segment", lambda *a, **k: pytest.fail("must not run"))
+    started = time.monotonic()
+    try:
+        with pytest.raises(mt.TranslationError, match="busy"):
+            mt.translate("学校です。", "ja-vi", deadline=started + 10)
+        assert time.monotonic() - started < 1
+    finally:
+        release.set()
+        holder.join(2)
+
+
+def test_entire_paragraph_owns_the_inference_slot(monkeypatch):
+    def segment(*a, **k):
+        assert mt._lock.locked()
+        return "Đã dịch."
+    monkeypatch.setattr(mt, "_run_segment", segment)
+    assert mt.translate("一。二。", "ja-vi", deadline=time.monotonic() + 1) == "Đã dịch. Đã dịch."
+    assert not mt._lock.locked()
+
+
+def test_transformers5_preserves_training_rope_without_mutating_source():
+    raw = {"model_type": "hunyuan_v1_dense", "head_dim": 128, "rope_theta": 10000,
+           "rope_scaling": {"type": "dynamic", "alpha": 1000, "factor": 1}}
+    fixed = mt._compatible_config(raw, 5)
+    assert fixed["rope_parameters"]["rope_theta"] == pytest.approx(11158839.92507748)
+    assert fixed["rope_parameters"]["rope_type"] == "default"
+    assert "rope_scaling" not in fixed
+    assert raw["rope_scaling"]["alpha"] == 1000
+    assert mt._compatible_config(raw, 4) == raw

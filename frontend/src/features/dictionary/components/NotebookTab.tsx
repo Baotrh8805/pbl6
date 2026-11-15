@@ -91,7 +91,7 @@ export const NotebookTab: React.FC<{ onOpen: (key: DictKey) => void }> = ({ onOp
     try {
       const cards: CardDto[] = rawFavs.map((it) => {
         const head = headOf(it);
-        const meaning = primaryMeaning(it)?.text || it.meaningVi || it.glossShort || "";
+        const meaning = primaryMeaning(it)?.text || it.meaningVi || "Chưa có nghĩa tiếng Việt";
         const notePart = it.note ? `\n(Ghi chú: ${it.note})` : "";
         return {
           term: head.main,

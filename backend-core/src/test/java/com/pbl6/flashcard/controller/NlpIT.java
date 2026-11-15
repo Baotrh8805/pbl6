@@ -51,7 +51,7 @@ class NlpIT extends IntegrationTest {
     }
 
     @Test
-    void endpoints_pass_ai_service_json_through_unchanged() throws Exception {
+    void endpoints_preserve_upstream_data_and_overlay_saved_vietnamese() throws Exception {
         String user = newUser();
         JsonNode graph = node("""
                 {"reading":"NHẬT","nodes":[{"id":"r:NHẬT","type":"reading","label":"NHẬT"},
@@ -59,7 +59,8 @@ class NlpIT extends IntegrationTest {
         Mockito.when(ai.hanVietGraph("nhật", "N5", 30)).thenReturn(graph);
         JsonNode got = read(call(get("/api/nlp/han-viet-graph").param("reading", "  nhật ").param("level", "N5"), user, null)
                 .andExpect(status().isOk()));
-        assertEquals(graph, got, "nguyên văn JSON của ai-service");
+        assertEquals(com.pbl6.flashcard.service.dictionary.StoredMeaningOverlay.apply(graph,store), got, "giữ cấu trúc và bổ sung nghĩa Việt đã lưu");
+        assertTrue(!graph.path("nodes").get(1).has("meaningVi"), "không ghi nghĩa Việt vào JSON cache gốc");
 
         JsonNode suggest = node("{\"query\":\"nh\",\"items\":[{\"reading\":\"NHẬT\",\"count\":3,\"kanji\":[\"日\"]}]}");
         Mockito.when(ai.hanVietSuggest("nh", 5)).thenReturn(suggest);
@@ -68,7 +69,7 @@ class NlpIT extends IntegrationTest {
 
         JsonNode cards = node("{\"items\":[{\"kanji\":\"水\",\"hanViet\":\"THUỶ\",\"radical\":null,\"on\":[],\"kun\":[]}]}");
         Mockito.when(ai.kanjiCards(List.of("水", "火"), "N4")).thenReturn(cards);
-        assertEquals(cards, read(call(post("/api/nlp/kanji-cards"), user, Map.of("kanji", List.of("水", "火"), "userLevel", "N4"))
+        assertEquals(com.pbl6.flashcard.service.dictionary.StoredMeaningOverlay.apply(cards,store), read(call(post("/api/nlp/kanji-cards"), user, Map.of("kanji", List.of("水", "火"), "userLevel", "N4"))
                 .andExpect(status().isOk())));
         // userLevel rỗng = không gửi
         Mockito.when(ai.kanjiCards(List.of("木"), null)).thenReturn(cards);

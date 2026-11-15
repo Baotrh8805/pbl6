@@ -141,8 +141,33 @@ def test_ocr_pages_reports_first_gemini_error(monkeypatch):
 def test_ocr_unavailable(monkeypatch):
     monkeypatch.setattr(image_reader, "available", lambda: False)
     monkeypatch.setattr(image_reader.gemini, "available", lambda: False)
-    with pytest.raises(OcrUnavailable):
+    with pytest.raises(OcrUnavailable) as exc:
         image_reader.read_image(_png(), "auto")
+    assert "jpn" in str(exc.value)
+    assert "chưa cài Tesseract" not in str(exc.value)
+
+
+def test_configure_finds_project_japanese_data_without_launch_environment(monkeypatch, tmp_path):
+    import pytesseract
+    data = tmp_path / "models" / "tessdata"
+    data.mkdir(parents=True)
+    (data / "jpn.traineddata").touch()
+    monkeypatch.setattr(image_reader, "__file__", str(tmp_path / "app" / "extract" / "readers" / "image_reader.py"))
+    monkeypatch.setattr(settings, "TESSDATA_PREFIX", "")
+    monkeypatch.delenv("TESSDATA_PREFIX", raising=False)
+    monkeypatch.setattr(pytesseract.pytesseract, "tesseract_cmd", "tesseract")
+    image_reader._configure()
+    assert os.environ["TESSDATA_PREFIX"] == str(data)
+
+
+def test_configure_preserves_explicit_data_location(monkeypatch, tmp_path):
+    import pytesseract
+    explicit = str(tmp_path / "custom-data")
+    monkeypatch.setattr(settings, "TESSDATA_PREFIX", explicit)
+    monkeypatch.setenv("TESSDATA_PREFIX", "older-location")
+    monkeypatch.setattr(pytesseract.pytesseract, "tesseract_cmd", "tesseract")
+    image_reader._configure()
+    assert os.environ["TESSDATA_PREFIX"] == explicit
 
 
 def test_gemini_only_when_tesseract_missing(monkeypatch):

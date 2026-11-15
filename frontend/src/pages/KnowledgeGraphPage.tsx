@@ -10,6 +10,8 @@ import { AddWordToDeckModal } from "@/features/hanviet/components/AddWordToDeckM
 import { KanjiDiagramCanvas } from "@/features/graph/components/KanjiDiagramCanvas";
 import { KanjiDiagramPanel } from "@/features/graph/components/KanjiDiagramPanel";
 import { DiagramCharBar } from "@/features/graph/components/DiagramCharBar";
+import { DiagramVocabulary } from "@/features/graph/components/DiagramVocabulary";
+import { toHanVietWord } from "@/features/graph/diagramWords";
 import {
   diagramKey,
   diagramStats,
@@ -18,7 +20,7 @@ import {
 import { fetchKanjiDiagram } from "@/services/kanjiDiagramService";
 import { readDiagramMemory, restoredSearch, searchToRemember, writeDiagramMemory } from "@/features/graph/diagramMemory";
 import type { HanVietWordNode } from "@/types/api.types";
-import type { KanjiDiagramMode, KanjiDiagramResponse } from "@/types/kanjiDiagram.types";
+import type { KanjiDiagramMode, KanjiDiagramResponse, KanjiDiagramNode, KanjiDiagramWord } from "@/types/kanjiDiagram.types";
 
 const MODES: { key: KanjiDiagramMode; label: string; icon: string; hint: string }[] = [
   { key: "word", label: "Phân tích từ", icon: "join_inner", hint: "từ ở giữa, mỗi chữ cùng thành phần cấu tạo" },
@@ -148,9 +150,14 @@ export const KnowledgeGraphPage: React.FC = () => {
   const tabKeys = tabs.map((m) => m.key);
   const selectMode = (m: KanjiDiagramMode) => (m === "word" ? go({ mode: null, k: "" }) : go({ mode: m }));
   const pickChar = (ch: string) => go({ mode: "structure", k: ch });
-  const [sel, setSel] = useState<{ key: string; id: string | null }>({ key: "", id: null });
+  const [sel, setSel] = useState<{ key: string; id: string | null; vocabularyChar?: string; word?: KanjiDiagramNode }>({ key: "", id: null });
   const selectedId = sel.key === key && sel.id ? sel.id : (data?.center ?? null);
-  const select = (id: string) => setSel({ key, id });
+  const vocabularyChar = (sel.key === key ? sel.vocabularyChar : null) ?? data?.detail?.kanji ?? data?.selectedChar ?? data?.chars[0] ?? "";
+  const select = (id: string) => setSel({ key, id, vocabularyChar: id.startsWith("k:") ? id.slice(2) : vocabularyChar });
+  const selectVocabulary = (word: KanjiDiagramWord) => {
+    const node=toHanVietWord(word);
+    setSel({ key, id: node.id, vocabularyChar, word: { ...word, id: node.id, type: "word", label: word.term } });
+  };
 
   // ---- mở thêm liên kết / kéo node -----------------------------------------------------------------------------------------
   const [overlayState, setOverlay] = useState<Overlay>(() => emptyOverlay(key));
@@ -418,7 +425,7 @@ export const KnowledgeGraphPage: React.FC = () => {
             </div>
             <KanjiDiagramPanel
               data={data}
-              extraNodes={overlay.extra.nodes}
+              extraNodes={[...overlay.extra.nodes, ...(sel.key===key && sel.word ? [sel.word] : [])]}
               selectedId={selectedId}
               mode={mode}
               onRecenter={draw}
@@ -429,6 +436,7 @@ export const KnowledgeGraphPage: React.FC = () => {
             />
           </div>
         )}
+        {q && data?.center && vocabularyChar && <DiagramVocabulary data={data} kanji={vocabularyChar} selectedId={selectedId} onSelect={selectVocabulary} onAddWord={setAddWord} />}
       </div>
 
       <AddWordToDeckModal word={addWord} decks={ownDecks} decksLoading={statsLoading} onClose={() => setAddWord(null)} />

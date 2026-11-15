@@ -9,6 +9,7 @@ const ROWS: { keys: string[]; action: string }[] = [
     { keys: ["Z", "Ctrl+Z"], action: "Hoàn tác lượt chấm vừa rồi" },
     { keys: ["S"], action: "Bật / tắt xáo trộn thứ tự thẻ" },
     { keys: ["R"], action: "Nghe phát âm từ vựng / nghe lại" },
+    { keys: ["E"], action: "Chỉnh sửa thẻ đang học (khi có quyền sửa)" },
     { keys: ["?", "/"], action: "Mở / đóng bảng này" },
 ];
 

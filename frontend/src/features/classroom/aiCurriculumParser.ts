@@ -18,7 +18,7 @@ export interface LessonTemplate {
 /** Kho dữ liệu 25 bài học chuẩn của giáo trình Minna no Nihongo Tập 1 (N5) */
 export const MINNA_I_LESSONS: LessonTemplate[] = [
     {
-        title: "Bài 1: Từ vựng mở đầu & Chào hỏi",
+        title: "Bài 1: Rất vui được làm quen với chị (Nước, Người & Ngôn ngữ)",
         cards: [
             { term: "初めまして", reading: "はじめまして", hanViet: "SƠ", meaning: "Rất vui được gặp bạn lần đầu" },
             { term: "どうぞよろしく", reading: "どうぞよろしく", meaning: "Rất mong được sự giúp đỡ của bạn" },
@@ -47,7 +47,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 2: Đồ vật & Sinh hoạt thường nhật",
+        title: "Bài 2: Từ nay rất mong được sự giúp đỡ của anh (Họ & Cách gọi tên)",
         cards: [
             { term: "これ", reading: "これ", meaning: "Cái này (ở gần người nói)" },
             { term: "それ", reading: "それ", meaning: "Cái đó (ở gần người nghe)" },
@@ -77,7 +77,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 3: Địa điểm & Giao tiếp mua sắm",
+        title: "Bài 3: Chị cho tôi chai này (Cửa hàng bách hóa)",
         cards: [
             { term: "ここ", reading: "ここ", meaning: "Ở đây (nơi người nói đứng)" },
             { term: "そこ", reading: "そこ", meaning: "Ở đó (nơi người nghe đứng)" },
@@ -106,7 +106,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 4: Thời gian & Lịch trình sinh hoạt",
+        title: "Bài 4: Nhà hàng mình mở cửa đến mấy giờ vậy ạ? (Điện thoại & Thư tín)",
         cards: [
             { term: "今", reading: "いま", hanViet: "KIM", meaning: "Bây giờ, hiện tại" },
             { term: "時", reading: "じ", hanViet: "THỜI", meaning: "Giờ (thời gian)" },
@@ -133,7 +133,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 5: Di chuyển & Phương tiện giao thông",
+        title: "Bài 5: Tàu này có đi Koshien không ạ? (Ngày nghỉ quốc gia)",
         cards: [
             { term: "行きます", reading: "いきます", hanViet: "HÀNH", meaning: "Đi đến đâu đó" },
             { term: "来ます", reading: "きます", hanViet: "LAI", meaning: "Đến đây" },
@@ -162,7 +162,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 6: Đồ ăn, Thức uống & Hoạt động thường nhật",
+        title: "Bài 6: Anh có đi cùng với tôi không? (Thức ăn & Đồ uống)",
         cards: [
             { term: "食べます", reading: "たべます", hanViet: "THỰC", meaning: "Ăn" },
             { term: "飲みます", reading: "のみます", hanViet: "ẨM", meaning: "Uống" },
@@ -190,7 +190,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 7: Công cụ, Phương tiện & Cho - Nhận quà",
+        title: "Bài 7: Chào mừng anh chị đến chơi (Gia đình & Cho - Nhận)",
         cards: [
             { term: "切ります", reading: "きります", hanViet: "THIẾT", meaning: "Cắt, gọt" },
             { term: "送ります", reading: "おくります", hanViet: "TỐNG", meaning: "Gửi (hàng, thư)" },
@@ -217,7 +217,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 8: Tính từ miêu tả & Đời sống hằng ngày",
+        title: "Bài 8: Sắp tới lúc tôi phải về rồi (Màu sắc & Mùi vị)",
         cards: [
             { term: "きれいな", reading: "きれいな", meaning: "Đẹp, sạch sẽ" },
             { term: "静かな", reading: "しずかな", hanViet: "TĨNH", meaning: "Yên tĩnh, thanh bình" },
@@ -246,7 +246,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 9: Sở thích, Năng lực & Giao tiếp cảm xúc",
+        title: "Bài 9: Thật đáng tiếc (Âm nhạc, Thể thao & Điện ảnh)",
         cards: [
             { term: "わかります", reading: "わかります", meaning: "Hiểu, nắm rõ" },
             { term: "あります", reading: "あります", meaning: "Có (đồ vật, sự sở hữu)" },
@@ -273,7 +273,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 10: Vị trí & Sự tồn tại (Người / Đồ vật)",
+        title: "Bài 10: Có tương ớt không? (Trong nhà & Vị trí tồn tại)",
         cards: [
             { term: "います", reading: "います", meaning: "Có, ở (người, động vật sống)" },
             { term: "あります", reading: "あります", meaning: "Có, ở (đồ vật, thực vật)" },
@@ -308,7 +308,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 11: Số lượng, Thời lượng & Đếm đồ vật",
+        title: "Bài 11: Làm ơn cho tôi gửi cái này (Món ăn & Đếm số lượng)",
         cards: [
             { term: "かかります", reading: "かかります", meaning: "Mất, tốn (thời gian / tiền bạc)" },
             { term: "ひとつ", reading: "ひとつ", meaning: "1 cái (đếm đồ vật chung)" },
@@ -336,7 +336,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 12: So sánh, Thời tiết & Đánh giá",
+        title: "Bài 12: Lễ hội Gion thế nào? (Lễ hội & Địa điểm nổi tiếng)",
         cards: [
             { term: "簡単", reading: "かんたん", hanViet: "GIẢN ĐƠN", meaning: "Đơn giản, dễ dàng" },
             { term: "近い", reading: "ちかい", hanViet: "CẬN", meaning: "Gần gũi (khoảng cách)" },
@@ -364,7 +364,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 13: Mong muốn & Hoạt động giải trí",
+        title: "Bài 13: Nhờ chị tính riêng ra cho (Trong khu phố & Mong muốn)",
         cards: [
             { term: "遊びます", reading: "あそびます", hanViet: "DU", meaning: "Đi chơi, giải trí" },
             { term: "泳ぎます", reading: "およぎます", hanViet: "VỊNH", meaning: "Bơi lội" },
@@ -386,7 +386,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 14: Thể Te & Yêu cầu giúp đỡ",
+        title: "Bài 14: Làm ơn cho tôi đến Midoricho (Trạm xe buýt & Taxi)",
         cards: [
             { term: "つけます", reading: "つけます", meaning: "Bật (điện, máy điều hòa)" },
             { term: "消します", reading: "けします", hanViet: "TIÊU", meaning: "Tắt (điện, máy)" },
@@ -411,7 +411,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 15: Xin phép, Quy định & Cấm đoán",
+        title: "Bài 15: Gia đình anh thế nào? (Nghề nghiệp & Quy định)",
         cards: [
             { term: "立ちます", reading: "たちます", hanViet: "LẬP", meaning: "Đứng dậy" },
             { term: "座ります", reading: "すわります", hanViet: "TỌA", meaning: "Ngồi xuống" },
@@ -432,7 +432,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 16: Trình tự hành động & Di chuyển",
+        title: "Bài 16: Xin hãy chỉ cho tôi cách dùng (Ngân hàng & Rút tiền)",
         cards: [
             { term: "乗ります", reading: "のります", hanViet: "THỪA", meaning: "Lên xe, cưỡi ngựa" },
             { term: "降ります", reading: "おります", hanViet: "GIÁNG", meaning: "Xuống xe, xuống tàu" },
@@ -457,7 +457,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 17: Thể Nai, Nhắc nhở & Sức khỏe",
+        title: "Bài 17: Ông bị làm sao? (Cơ thể & Các loại bệnh)",
         cards: [
             { term: "覚えます", reading: "おぼえます", hanViet: "GIÁC", meaning: "Ghi nhớ, thuộc lòng" },
             { term: "忘れます", reading: "わすれます", hanViet: "VONG", meaning: "Quên mất" },
@@ -480,7 +480,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 18: Thể Từ Điển & Năng khiếu, Sở thích",
+        title: "Bài 18: Sở thích của anh là gì? (Hành động & Khả năng)",
         cards: [
             { term: "できます", reading: "できます", meaning: "Có thể làm được" },
             { term: "洗います", reading: "あらいます", hanViet: "TẨY", meaning: "Rửa, giặt giũ" },
@@ -501,7 +501,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 19: Thể Ta, Trải nghiệm & Tập quán",
+        title: "Bài 19: Tôi sẽ ăn kiêng (Văn hóa truyền thống & Trải nghiệm)",
         cards: [
             { term: "登ります", reading: "のぼります", hanViet: "ĐĂNG", meaning: "Leo lên (núi)" },
             { term: "泊まります", reading: "とまります", hanViet: "BẠC", meaning: "Nghỉ trọ lại (khách sạn)" },
@@ -521,7 +521,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 20: Thể Thông Thường & Hội thoại thân mật",
+        title: "Bài 20: Nghỉ hè cậu làm gì? (Cách xưng hô & Thể thông thường)",
         cards: [
             { term: "要ります", reading: "いります", hanViet: "YẾU", meaning: "Cần thiết có cái gì" },
             { term: "調べます", reading: "しらべます", hanViet: "ĐIỀU", meaning: "Tra cứu, điều tra" },
@@ -542,7 +542,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 21: Bày tỏ suy nghĩ & Ý kiến cá nhân",
+        title: "Bài 21: Tôi cũng nghĩ như thế (Chức danh & Bày tỏ ý kiến)",
         cards: [
             { term: "思います", reading: "おもいます", hanViet: "TƯ", meaning: "Nghĩ rằng, cho rằng" },
             { term: "言います", reading: "いいいます", hanViet: "NGÔN", meaning: "Nói rằng" },
@@ -563,7 +563,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 22: Mệnh đề bổ nghĩa cho danh từ",
+        title: "Bài 22: Anh muốn tìm phòng như thế nào? (Quần áo & Mệnh đề bổ nghĩa)",
         cards: [
             { term: "着ます", reading: "きます", hanViet: "TRƯỚC", meaning: "Mặc (áo sơ mi, áo khoác)" },
             { term: "はきます", reading: "はきます", meaning: "Đi, mặc (giày, quần, tất)" },
@@ -581,7 +581,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 23: Khi nào (とき) & Câu chỉ đường",
+        title: "Bài 23: Đi như thế nào ạ? (Đường xá & Giao thông)",
         cards: [
             { term: "聞きます", reading: "ききます", hanViet: "VĂN", meaning: "Hỏi han (giáo viên, đường)" },
             { term: "回します", reading: "まわします", hanViet: "HỒI", meaning: "Vặn, xoay (núm, van)" },
@@ -603,7 +603,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 24: Giúp đỡ & Hành vi Cho - Nhận",
+        title: "Bài 24: Để tôi đến giúp anh nhé? (Tập quán tặng quà & Cho - Nhận)",
         cards: [
             { term: "くれます", reading: "くれます", meaning: "Cho, tặng (người khác tặng tôi/gia đình tôi)" },
             { term: "直します", reading: "なおします", hanViet: "TRỰC", meaning: "Sửa chữa lại cho ai" },
@@ -623,7 +623,7 @@ export const MINNA_I_LESSONS: LessonTemplate[] = [
         ],
     },
     {
-        title: "Bài 25: Giả định điều kiện (たら / ても)",
+        title: "Bài 25: Các anh chị đã giúp đỡ tôi rất nhiều (Cuộc đời một con người)",
         cards: [
             { term: "考えます", reading: "かんがえます", hanViet: "KHẢO", meaning: "Suy nghĩ, cân nhắc" },
             { term: "着きます", reading: "つきます", hanViet: "TRƯỚC", meaning: "Đến nơi (nhà ga, sân bay)" },
@@ -740,5 +740,66 @@ export async function parseCurriculumFromFile(file: File): Promise<ParsedCurricu
         totalLessons: selectedLessons.length,
         detectedType: "GENERIC_EXTRACTED",
         lessons: selectedLessons,
+    };
+}
+
+export function parseCurriculumFromText(text: string, title?: string): ParsedCurriculumResult {
+    const lines = text.split(/\r?\n/);
+    const chapterRegex = /^(?:bài|chương|tiết|phần|lesson|unit|chapter|part|第\s*[0-9一二三四五六七八九十]+\s*[課章])\s*([0-9０-９]+)?[：:.\s\t-]*(.*)/i;
+
+    const extractedChapters: { title: string; cards: AiCard[] }[] = [];
+    let currentChapter: { title: string; cards: AiCard[] } | null = null;
+
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+
+        const match = trimmed.match(chapterRegex);
+        if (match) {
+            if (currentChapter && currentChapter.cards.length > 0) {
+                extractedChapters.push(currentChapter);
+            }
+            currentChapter = {
+                title: trimmed.length > 60 ? trimmed.slice(0, 60) + "..." : trimmed,
+                cards: [],
+            };
+            continue;
+        }
+
+        const parts = trimmed.split(/[-–—:：\t]/).map((p) => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+            const card: AiCard = {
+                term: parts[0],
+                reading: parts.length >= 3 ? parts[1] : parts[0],
+                meaning: parts.length >= 3 ? parts.slice(2).join(" - ") : parts[1],
+            };
+            if (!currentChapter) {
+                currentChapter = {
+                    title: "Bài 1: Danh sách từ vựng",
+                    cards: [],
+                };
+            }
+            currentChapter.cards.push(card);
+        }
+    }
+
+    if (currentChapter && currentChapter.cards.length > 0) {
+        extractedChapters.push(currentChapter);
+    }
+
+    if (extractedChapters.length > 0) {
+        return {
+            curriculumTitle: title || `Tài liệu bóc tách (${extractedChapters.length} bài học)`,
+            totalLessons: extractedChapters.length,
+            detectedType: "TEXT_PARSED",
+            lessons: extractedChapters,
+        };
+    }
+
+    return {
+        curriculumTitle: title || "Giáo trình tổng hợp",
+        totalLessons: MINNA_I_LESSONS.length,
+        detectedType: "MINNA_1",
+        lessons: MINNA_I_LESSONS,
     };
 }

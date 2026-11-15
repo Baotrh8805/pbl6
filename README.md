@@ -33,7 +33,7 @@ Trạng thái từng use case (xong / một phần / chưa làm) ở `docs/USE_C
 - Chống dò mật khẩu (theo IP + email) và chặn tạo tài khoản hàng loạt (theo IP). Chưa có đăng nhập Google.
 
 **2. Tiếp nhận & xử lý tài liệu**
-- Tải ảnh (PNG / JPG / WEBP), TXT / MD / DOCX / PDF (≤ 15 MB) hoặc dán văn bản; hạn mức lượt bóc tách mỗi 24 giờ theo gói Free / Premium.
+- Tải ảnh (PNG / JPG / WEBP), TXT / MD / DOCX / PDF (≤ 20 MB) hoặc dán văn bản; hạn mức lượt bóc tách mỗi 24 giờ theo gói Free / Premium.
 - OCR Tesseract chữ ngang và chữ dọc (`jpn_vert`), Gemini Vision dự phòng khi độ tin cậy thấp.
 - Tách từ SudachiPy, furigana từng chữ theo ngữ cảnh (cả từ một cách viết nhiều cách đọc), âm Hán-Việt, cấp JLPT N5–N1
   cho từng mục và cả tài liệu, nhận diện mẫu ngữ pháp.
@@ -110,14 +110,9 @@ Hệ thống được chia thành 3 phần độc lập (Service-oriented):
    - **Mâu thuẫn tài liệu ↔ tham chiếu:** cảnh báo so trực tiếp với từ điển (JMdict, danh sách JLPT, danh mục ngữ pháp) và nguồn
      tri thức chuẩn do quản trị tải lên (`app/extract/conflicts.py`); bản đồ âm Hán-Việt → chữ → từ là chỉ mục trong bộ nhớ
      (`app/extract/han_viet_graph.py`).
-   - **Đồ thị tri thức + GraphRAG trên Neo4j (27/10, D30):** `app/graph/` dựng đồ thị từ – chữ Hán – bộ thủ – âm Hán-Việt – mẫu
-     ngữ pháp – câu ví dụ trên Neo4j (`docker compose up -d neo4j`), backend đồng bộ bộ thẻ / lịch ôn / lộ trình từ Postgres sang,
-     truy vấn Cypher (lân cận, đường nối, gợi ý, mâu thuẫn giữa bộ thẻ) và hỏi đáp GraphRAG (Gemini; thiếu khoá → trả lời mẫu từ
-     đồ thị). API `/api/graph/*` + Admin › Tổng quan dựng lại / đồng bộ. Spec `docs/Plan/specs/2026-10-27-do-thi-tri-thuc-neo4j-design.md`.
-     **30/10:** giao diện người học của đồ thị Neo4j (4 tab ở `/graph`) đã gỡ; API và Admin giữ nguyên.
    - **Sơ đồ chữ Hán `/graph` (30/10):** cấu tạo chữ (thành phần, bộ thủ, phần chỉ âm theo KanjiVG `kvg:phon`), họ chữ cùng chỉ âm
-     (時 持 待 特 等 詩 侍 ← 寺), từ ghép; tra bằng chữ Hán hoặc âm Hán-Việt; chạy từ `kanji_parts.csv` + Unihan + JLPT + JMdict, không
-     cần Neo4j; nghĩa Việt ghép từ từ điển cộng đồng. Spec `docs/Plan/specs/2026-10-30-so-do-chu-han-design.md`.
+     (時 持 待 特 等 詩 侍 ← 寺), từ ghép; tra bằng chữ Hán hoặc âm Hán-Việt; chạy từ `kanji_parts.csv` + Unihan + JLPT + JMdict;
+     nghĩa Việt ghép từ từ điển cộng đồng. Spec `docs/Plan/specs/2026-10-30-so-do-chu-han-design.md`.
 
 ---
 
@@ -158,8 +153,7 @@ Nếu chạy offline cục bộ (không dùng cloud):
 docker compose up -d postgres
 ```
 
-Lệnh trên khởi tạo **PostgreSQL** ở cổng `5432`. `docker-compose.yml` còn khai báo Neo4j (`7474` / `7687`, đồ thị tri thức — B5.7 đã bỏ Redis vì không code nào dùng)
-từ thiết kế ban đầu, nhưng hiện không code nào dùng tới; `docker compose up -d` (không tên dịch vụ) sẽ bật cả hai, chỉ tốn RAM.
+Lệnh trên khởi tạo **PostgreSQL** ở cổng `5432`. (B5.7 đã bỏ Redis vì không code nào dùng; phần Neo4j cũ cũng đã gỡ bỏ).
 
 Trỏ backend vào Postgres cục bộ bằng file `backend-core/src/main/resources/application-local.properties`
 (nằm trong `.gitignore`, không commit):

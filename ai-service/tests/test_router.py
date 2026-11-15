@@ -75,7 +75,8 @@ def test_image_returns_503_when_tesseract_unavailable(monkeypatch):
     monkeypatch.setattr(gemini, "available", lambda: False)
     r = client.post("/api/extract/text", files={"file": ("scan.png", _png(), "image/png")})
     assert r.status_code == 503
-    assert r.json()["detail"].startswith("OCR engine unavailable")
+    assert "OCR tiếng Nhật" in r.json()["detail"]
+    assert "jpn" in r.json()["detail"]
     assert "code" not in r.json()   # lỗi cài đặt, không phải AI quá tải -> backend vẫn tính lượt
     # route OCR cũ cũng dùng chung engine
     r = client.post("/api/ocr/process-image", files={"file": ("scan.png", _png(), "image/png")},
@@ -237,7 +238,7 @@ def test_health():
     assert set(body) == {"sudachi", "jmdict", "jlpt", "unihan", "grammar", "tesseract", "gemini", "geminiModel", "geminiModels",
                          "radicals", "kradfile", "kanjivg", "pitch", "kanjiParts", "distractors",
                          "kanjiStrokes", "hanVietGraph", "kanjiCards", "conjugation", "conflicts",
-                         "radicalCards", "mining", "dictWords", "dictExamples", "dictFts", "dictOverridesVersion", "graph",
+                         "radicalCards", "mining", "dictWords", "dictExamples", "dictFts", "dictOverridesVersion",
                          # kiểm duyệt bình luận + HLR (spec 2026-10-27 đêm)
                          "moderation", "moderationSpans", "hlr"}
     assert body["hlr"] is True           # JSON trọng số HLR đã commit

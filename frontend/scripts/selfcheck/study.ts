@@ -66,6 +66,12 @@ export function runStudyChecks(assert: Assert) {
   assert(studyKeyAction(key("Z", { ctrlKey: true, shiftKey: true }), shown) === null, "Ctrl+Shift+Z không phải hoàn tác");
   assert(studyKeyAction(key("r", { ctrlKey: true }), shown) === null, "Ctrl+R để trình duyệt tải lại");
   assert(studyKeyAction(key("R"), shown)?.kind === "replay", "R = nghe lại");
+  assert(studyKeyAction(key("e"), hidden)?.kind === "edit", "E mở sửa khi chưa lật thẻ");
+  assert(studyKeyAction(key("E"), shown)?.kind === "edit", "E mở sửa khi đã lật thẻ");
+  assert(studyKeyAction(key("e", { repeat: true }), shown) === null, "Giữ E không mở sửa lặp lại");
+  assert(studyKeyAction(key("e", { ctrlKey: true }), shown) === null, "Không chiếm Ctrl+E của trình duyệt");
+  assert(studyKeyAction(key("e", { metaKey: true }), shown) === null, "Không chiếm Cmd+E");
+  assert(studyKeyAction(key("e", { altKey: true }), shown) === null, "Không chiếm Alt+E");
   assert(studyKeyAction(key("?", { shiftKey: true }), shown)?.kind === "help", "? = bảng phím tắt");
 
   // Bộ đếm + tổng kết

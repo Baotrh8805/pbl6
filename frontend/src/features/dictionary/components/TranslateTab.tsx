@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useCopyToClipboard } from "@/lib/clipboard";
 import { canSpeak, speakJa } from "@/lib/speech";
@@ -6,6 +6,7 @@ import { translateText } from "@/services/dictionaryService";
 import type { DictKey, DictTranslateDirection, DictTranslateToken, DictTranslation } from "@/types/dictionary.types";
 import { jlptChipClass, tokenMeaning, translateDirectionLabel, translateStateNote } from "../dictUtils";
 import { DictPopover } from "./DictQuickLookup";
+import { scheduleTranslationRequest } from "../translationRequest";
 
 const DIRECTIONS: { key: DictTranslateDirection; label: string }[] = [
   { key: "auto", label: "Tự nhận" },
@@ -247,28 +248,29 @@ export const TranslationPanel: React.FC<{
   direction: DictTranslateDirection;
   attempt: number;
   onRetry: () => void;
+  onPendingChange?: (pending: boolean) => void;
   onOpen: (key: DictKey) => void;
-}> = ({ text, direction, attempt, onRetry, onOpen }) => {
+}> = ({ text, direction, attempt, onRetry, onPendingChange, onOpen }) => {
   const key = text ? `${direction}|${text}` : "";
   const [res, setRes] = useState<{ key: string; attempt: number; data?: DictTranslation; error?: boolean }>({ key: "", attempt: 0 });
-  const abortRef = useRef<AbortController | null>(null);
-
   useEffect(() => {
     if (!key) return;
-    abortRef.current?.abort();
-    const ctl = new AbortController();
-    abortRef.current = ctl;
     const [d, ...rest] = key.split("|");
-    translateText(rest.join("|"), d as DictTranslateDirection, ctl.signal)
-      .then((r) => !ctl.signal.aborted && setRes({ key, attempt, data: r }))
-      .catch(() => !ctl.signal.aborted && setRes({ key, attempt, error: true }));
-    return () => ctl.abort();
+    return scheduleTranslationRequest((signal) => {
+      translateText(rest.join("|"), d as DictTranslateDirection, signal)
+        .then((r) => !signal.aborted && setRes({ key, attempt, data: r }))
+        .catch(() => !signal.aborted && setRes({ key, attempt, error: true }));
+    });
   }, [key, attempt]);
 
   const current = key && res.key === key && res.attempt === attempt ? res : null;
   const result = current?.data ?? null;
   const error = current?.error ?? null;
   const loading = !!key && !current;
+  useEffect(() => {
+    onPendingChange?.(loading);
+    return () => onPendingChange?.(false);
+  }, [loading, onPendingChange]);
   if (!key) return null;
 
   return (

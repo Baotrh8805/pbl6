@@ -13,6 +13,8 @@ import { StudyPage } from "@/pages/StudyPage";
 import { QuizPage } from "@/pages/QuizPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { RoadmapPage } from "@/pages/RoadmapPage";
+import { WeaknessPage } from "@/pages/WeaknessPage";
+import { RemedialPreviewPage } from "@/pages/RemedialPreviewPage";
 import { RoadmapDetailPage } from "@/pages/RoadmapDetailPage";
 import { QuizRoomPage } from "@/pages/QuizRoomPage";
 import { DeckLibraryPage } from "@/pages/DeckLibraryPage";
@@ -118,13 +120,15 @@ export const AppRoutes: React.FC = () => {
         <Route path="/extractions" element={<ExtractionsPage />} />
         <Route path="/extractions/:id" element={<ExtractionPage />} />
         <Route path="/roadmap" element={<RoadmapPage />} />
+        <Route path="/roadmap/weaknesses" element={<WeaknessPage />} />
+        <Route path="/roadmap/remedial/preview" element={<RemedialPreviewPage />} />
         <Route path="/roadmap/:id" element={<RoadmapDetailPage />} />
         <Route path="/classrooms" element={<ClassroomsPage />} />
         <Route path="/classrooms/:id" element={<ClassroomDetailPage />} />
         <Route path="/quiz" element={<QuizRoomPage />} />
         {/* Từ điển (spec 2026-10-26, D14): Từ vựng + Hán tự (/kanji cũ) + Hán-Việt (/han-viet cũ) + Sổ tay */}
         <Route path="/dictionary" element={<DictionaryPage />} />
-        {/* Đồ thị tri thức Neo4j + GraphRAG (spec 2026-10-27): ?tab=explore&q= | suggest | ask | path */}
+        {/* Sơ đồ chữ Hán (spec 2026-10-30): ?q=&mode=&k= */}
         <Route path="/graph" element={<KnowledgeGraphPage />} />
         {/* Route cũ chuyển sang tab tương ứng, giữ tham số (link trong thông báo, bộ thẻ, bookmark vẫn đúng) */}
         <Route path="/han-viet" element={<LegacyRedirect tab="hanviet" />} />

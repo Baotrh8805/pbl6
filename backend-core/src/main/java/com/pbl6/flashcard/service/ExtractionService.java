@@ -55,7 +55,7 @@ public class ExtractionService {
     private static final Logger log = LoggerFactory.getLogger(ExtractionService.class);
     private static final String JOB_NOT_FOUND = "Không tìm thấy lượt bóc tách.";
     private static final int MAX_TEXT_CHARS = 50_000;
-    private static final long MAX_FILE_BYTES = 15L * 1024 * 1024;
+    private static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
 
     /** Đuôi file -> source_type. Kiểm tra thêm magic bytes ở {@link #sniff}. */
     private static final Map<String, String> EXT_TYPES = Map.of(
@@ -129,7 +129,7 @@ public class ExtractionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gửi một file hoặc một đoạn văn bản.");
         }
         if (hasFile && data.length > MAX_FILE_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "File vượt quá 15 MB.");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "File vượt quá 20 MB.");
         }
         if (hasText && text.length() > MAX_TEXT_CHARS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Văn bản vượt quá 50.000 ký tự.");
@@ -164,8 +164,18 @@ public class ExtractionService {
         boolean hasText = text != null && !text.isBlank();
         String ocrMode = job.getOptions() != null ? (String) job.getOptions().get("ocrMode") : null;
         double ocrFallback = ocrFallbackConfidence();
+        Integer startPage = null;
+        Integer endPage = null;
+        if (job.getOptions() != null) {
+            Object sp = job.getOptions().get("startPage");
+            if (sp instanceof Number n) startPage = n.intValue();
+            Object ep = job.getOptions().get("endPage");
+            if (ep instanceof Number n) endPage = n.intValue();
+        }
+        final Integer finalStartPage = startPage;
+        final Integer finalEndPage = endPage;
         dispatch(job, () -> worker.runFromText(job.getId(), hasFile ? data : null, filename,
-                hasText ? text : null, ocrMode != null ? ocrMode : "auto", ocrFallback));
+                hasText ? text : null, ocrMode != null ? ocrMode : "auto", ocrFallback, finalStartPage, finalEndPage));
     }
 
     /** Giá trị seed của ocr_fallback_confidence (V21) = mặc định OCR_FALLBACK_CONFIDENCE của ai-service. */
@@ -293,15 +303,18 @@ public class ExtractionService {
         return view(owned(uid, id), includeText);
     }
 
-    @Transactional(readOnly = true)
     public List<ExtractionItemResponse> items(Long uid, UUID id, String kind, String level, Boolean selected) {
         owned(uid, id);
-        return items.findByJobIdOrderByPositionAsc(id).stream()
+        var rows=items.findByJobIdOrderByPositionAsc(id);
+        worker.fillReferenceMeanings(rows);
+        return rows.stream()
                 .filter(i -> kind == null || kind.equals(i.getKind()))
                 .filter(i -> level == null || ("unknown".equals(level) ? i.getLevel() == null : level.equals(i.getLevel())))
                 .filter(i -> selected == null || selected == i.isSelected())
                 .map(ExtractionItemResponse::of).toList();
     }
+
+    public void fillReferenceMeanings(List<ExtractionItem> rows) { worker.fillReferenceMeanings(rows); }
 
     // ---------- sửa ----------
 
@@ -478,11 +491,17 @@ public class ExtractionService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mục " + p.id() + " không thuộc lượt bóc tách này.");
             }
             if (p.selected() != null) it.setSelected(p.selected());
+            if ((p.term() != null && !p.term().trim().equals(it.getTerm()))
+                    || (p.reading() != null && !java.util.Objects.equals(ExtractionWorker.cut(p.reading(), 200), it.getReading()))) {
+                it.setReadingSegments(null);
+            }
             if (p.term() != null && !p.term().isBlank()) it.setTerm(p.term().trim());
             // Chuỗi rỗng = xoá (cut trả null); JSON null = không đổi
             if (p.reading() != null) it.setReading(ExtractionWorker.cut(p.reading(), 200));
             if (p.meaningVi() != null) it.setMeaningVi(ExtractionWorker.cut(p.meaningVi(), 1000));
             if (p.meaningEn() != null) it.setMeaningEn(ExtractionWorker.cut(p.meaningEn(), 1000));
+            if (p.example() != null) it.setExample(ExtractionWorker.cut(p.example(), 500));
+            if (p.exampleVi() != null) it.setExampleVi(ExtractionWorker.cut(p.exampleVi(), 500));
             if (p.level() != null) {
                 // "" = người dùng bỏ cấp; sửa tay = chắc chắn
                 it.setLevel(p.level().isEmpty() ? null : p.level());

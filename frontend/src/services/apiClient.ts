@@ -141,6 +141,9 @@ export function extractErrorMessage(error: unknown): string {
     if (error.response?.status === 404) {
       return "Không tìm thấy dữ liệu yêu cầu.";
     }
+    if ([502, 503, 504].includes(error.response?.status ?? 0)) {
+      return "Máy chủ chưa trả được kết quả. Hãy thử tải lại để kiểm tra trạng thái; các chỉnh sửa đã lưu vẫn được giữ.";
+    }
     if (error.code === "ECONNABORTED" || error.message.includes("Network Error")) {
       return "Không thể kết nối tới máy chủ. Vui lòng kiểm tra backend.";
     }

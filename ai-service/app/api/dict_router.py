@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from app.core.security import require_internal_key
 import time
 
-from app.extract import dictionary, gemini, handwriting, local_translation, overrides, translate_text
+from app.extract import dictionary, gemini, handwriting, local_translation, overrides, translate_text, vietnamese_gloss
 from app.extract.jachars import has_japanese
 
 router = APIRouter(prefix="/dict", tags=["Từ điển"], dependencies=[Depends(require_internal_key)])
@@ -105,6 +105,45 @@ class HwPoint(BaseModel):
     y: float
 
 
+class ClassificationItem(BaseModel):
+    ref: str = Field(max_length=255)
+    term: str = Field(min_length=1, max_length=200)
+    reading: Optional[str] = Field(default=None, max_length=200)
+
+
+class ClassificationRequest(BaseModel):
+    items: list[ClassificationItem] = Field(max_length=200)
+
+
+@router.post("/classifications")
+def dict_classifications(req: ClassificationRequest) -> dict:
+    """Batch metadata from existing JMdict/JLPT data, with no model calls or inferred deck levels."""
+    import json
+    from app.extract.jachars import kata_to_hira
+    from app.extract.jlpt import classifier
+    out = []
+    for item in req.items:
+        reading = kata_to_hira(item.reading or "")
+        candidates = classifier.entries_of(item.term)
+        matches = [r for r in candidates if not reading or kata_to_hira(r[0]) == reading]
+        levels = {r[2] for r in matches}
+        level = next(iter(levels)) if len(levels) == 1 else None
+        tags = set()
+        if dictionary.available():
+            rows = dictionary._rows(
+                "SELECT w.jlpt, w.senses, f.reading FROM word_forms f JOIN words w ON w.id=f.word_id "
+                "WHERE f.form=? ORDER BY w.common DESC, f.common DESC, CAST(w.id AS INTEGER)", (item.term,))
+            rows = [r for r in rows if not reading or kata_to_hira(r[2] or "") == reading]
+            if rows:
+                jlpt, senses, _ = rows[0]
+                level = level or jlpt
+                for sense in json.loads(senses):
+                    tags.update(sense.get("pos", []))
+                    tags.update(tag for tag in sense.get("misc", []) if tag == "on-mim")
+        out.append({"ref": item.ref, "level": level, "pos": sorted(tags)})
+    return {"items": out}
+
+
 HwStroke = Annotated[list[HwPoint], Field(min_length=1, max_length=handwriting.MAX_POINTS)]
 
 
@@ -180,6 +219,24 @@ def filter_translated(raw: list[dict], req: TranslateRequest) -> list[dict]:
     return out
 
 
+@router.post("/meanings-vi")
+def reference_meanings_vi(req: TranslateRequest) -> dict:
+    """Reference definitions only: independent of Gemini quota, persisted by backend.
+
+    No examples, forms or user-authored content are sent to the gloss provider.
+    """
+    targets = [item for item in req.items if item.needMeaning and item.glossEn]
+    if not targets:
+        return {"items": [], "model": vietnamese_gloss.MODEL, "source": "REFERENCE_MT"}
+    try:
+        values = vietnamese_gloss.translate_batch([item.glossEn for item in targets])
+    except Exception:
+        logging.getLogger(__name__).warning("Reference Vietnamese translation unavailable")
+        raise HTTPException(status_code=503, detail="reference_translation_unavailable")
+    return {"items": [{"ref": item.ref, "meaningVi": vi, "examples": []} for item, vi in zip(targets, values)],
+            "model": vietnamese_gloss.MODEL, "source": "REFERENCE_MT"}
+
+
 @router.post("/translate")
 def dict_translate(req: TranslateRequest) -> dict:
     """Dịch nghĩa Việt + câu ví dụ cho ≤ 20 mục. Không khoá / hết quota / quá tải → 503 với detail = lý do (như /extract/enrich
@@ -227,12 +284,17 @@ def dict_translate_text(req: TranslateTextRequest) -> dict:
     out: dict = {"direction": direction, "source": text, "translation": None, "literal": None, "alternatives": [],
                  "notes": None, "reading": None, "romaji": None, "readingAgrees": None, "tokens": [], "model": None,
                  "engine": "local", "reason": None}
+    analysis_seconds = 0.0
     def analyse_japanese(sentence: str) -> list[dict]:
+        nonlocal analysis_seconds
+        analysis_started = time.monotonic()
         try:
             return translate_text.analyse(sentence)
         except Exception:
             logging.getLogger(__name__).exception("Sentence analysis unavailable")
             return []
+        finally:
+            analysis_seconds += time.monotonic() - analysis_started
 
     tokens = analyse_japanese(text) if direction == "ja-vi" else []
     try:
@@ -252,6 +314,8 @@ def dict_translate_text(req: TranslateTextRequest) -> dict:
         logging.getLogger(__name__).exception("Local sentence translation failed")
         out["reason"] = "model_error"
     out["tokens"] = tokens
+    logging.getLogger(__name__).info("Translation request: direction=%s total_s=%.3f analysis_s=%.3f reason=%s",
+                                     direction, time.monotonic() - started, analysis_seconds, out["reason"])
     return out
 
 

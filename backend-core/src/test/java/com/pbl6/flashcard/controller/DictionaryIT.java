@@ -58,6 +58,7 @@ class DictionaryIT extends IntegrationTest {
     void setUp() {
         Mockito.reset(ai);
         dictionary.invalidate();
+        jdbc.update("INSERT INTO dict_meanings (entry_key, term, meaning_vi, status, source) VALUES ('k:食','食','ăn','VERIFIED','ADMIN') ON CONFLICT DO NOTHING");
         id = String.valueOf(ThreadLocalRandom.current().nextLong(1_000_000_000L, 9_999_999_999L));
         Mockito.when(ai.entry(id)).thenAnswer(inv -> entryJson(id, "食べる", "たべる", "to eat"));
     }
@@ -448,6 +449,18 @@ class DictionaryIT extends IntegrationTest {
         assertEquals("OK", e.get("viState").asText());
     }
 
+    @Test
+    void reviewed_seed_repairs_imported_english_without_overwriting_admin_edits() throws Exception {
+        jdbc.update("INSERT INTO dict_meanings(entry_key,term,meaning_vi,status,source) VALUES ('k:桛','桛','a reel','MACHINE','SEED'),('k:皸','皸','bản quản trị','VERIFIED','ADMIN'),('k:攵','攵','bản quản trị chưa duyệt','MACHINE','ADMIN')");
+        String csv="entry_key,expression,meaning_vi\nk:桛,桛,guồng quấn sợi\nk:皸,皸,nứt nẻ\nk:攵,攵,gõ nhẹ\n";
+        var resource=new ByteArrayResource(csv.getBytes(StandardCharsets.UTF_8)) { @Override public String getFilename(){return "kanji_meaning_vi.csv";} };
+        assertEquals(1,seed.load(List.of(resource)));
+        assertEquals("guồng quấn sợi",jdbc.queryForObject("SELECT meaning_vi FROM dict_meanings WHERE entry_key='k:桛'",String.class));
+        assertEquals("bản quản trị",jdbc.queryForObject("SELECT meaning_vi FROM dict_meanings WHERE entry_key='k:皸'",String.class));
+        assertEquals("bản quản trị chưa duyệt",jdbc.queryForObject("SELECT meaning_vi FROM dict_meanings WHERE entry_key='k:攵'",String.class));
+        assertEquals(0,seed.load(List.of(resource)));
+    }
+
     // ------------------------------------------------------------------ dịch câu (tab Dịch, spec 2026-10-28, D33)
 
     /** Kết quả ai-service cho ご飯を食べました。: cụm thứ ba có mục từ điển key (để kiểm dictVi áp lúc đọc). */
@@ -476,6 +489,27 @@ class DictionaryIT extends IntegrationTest {
                 {"direction":"%s","source":"%s","translation":null,"literal":null,"alternatives":[],"notes":null,"reading":null,
                  "romaji":null,"readingAgrees":null,"tokens":%s,"model":null,"reason":"%s"}
                 """.formatted(direction, text, tokens, reason));
+    }
+
+    @Test
+    void word_entry_translates_missing_individual_kanji_in_one_batch_and_reuses_them() throws Exception {
+        String token = newUser();
+        Mockito.when(ai.entry(id)).thenReturn(json.readTree("""
+                {"key":"w:%s","kind":"word","headKanji":"躊躇","headKana":"ちゅうちょ","reading":"ちゅうちょ",
+                 "glossShort":"hesitation","senses":[],"examples":[],"kanjiChars":[
+                   {"char":"躊","meaningEn":"hesitate; smug"},{"char":"躇","meaningEn":"hesitate; be undecided"}]}
+                """.formatted(id)));
+        jdbc.update("DELETE FROM dict_meanings WHERE entry_key IN ('k:躊','k:躇')");
+        jdbc.update("INSERT INTO dict_meanings (entry_key,term,reading,meaning_vi,status,source) VALUES (?,?,?,?, 'VERIFIED','ADMIN')", "w:"+id, "躊躇", "ちゅうちょ", "do dự");
+        Mockito.when(ai.translate(anyList())).thenReturn(json.readTree("""
+                {"model":"test","items":[{"ref":"k:躊","meaningVi":"chần chừ; tự mãn"},{"ref":"k:躇","meaningVi":"do dự, lưỡng lự"}]}
+                """));
+        JsonNode e = entry(token, "w:"+id);
+        assertEquals("chần chừ; tự mãn", e.at("/kanjiChars/0/meaningVi").asText());
+        assertEquals("do dự, lưỡng lự", e.at("/kanjiChars/1/meaningVi").asText());
+        entry(token, "w:"+id);
+        Mockito.verify(ai, Mockito.times(1)).translate(argThat(requests -> requests.size()==2 && requests.stream().allMatch(r -> "kanji".equals(r.get("kind")))));
+        jdbc.update("DELETE FROM dict_meanings WHERE entry_key IN ('k:躊','k:躇')");
     }
 
     private JsonNode translate(String token, String text) throws Exception {
@@ -515,10 +549,10 @@ class DictionaryIT extends IntegrationTest {
         jdbc.update("UPDATE app_settings SET value = '0' WHERE key = 'dictionary_translate_hourly_limit'");
         Mockito.when(ai.translateText(eq("学校"), eq("ja-vi"), eq(false))).thenReturn(aiTranslation("w:" + id));
         assertEquals("OK", translate(token, "学校").get("state").asText());
-        for (String reason : List.of("model_missing", "input_too_long", "timeout")) {
+        for (String reason : List.of("model_missing", "input_too_long", "timeout", "busy")) {
             Mockito.when(ai.translateText(eq("学校"), eq("ja-vi"), eq(false))).thenReturn(aiFailure("学校", "ja-vi", reason));
             JsonNode r = translate(token, "学校");
-            assertEquals(reason.equals("input_too_long") ? "TOO_LONG" : reason.equals("timeout") ? "UNAVAILABLE" : "AI_DOWN",
+            assertEquals(reason.equals("busy") ? "BUSY" : reason.equals("input_too_long") ? "TOO_LONG" : reason.equals("timeout") ? "UNAVAILABLE" : "AI_DOWN",
                     r.get("state").asText());
             assertTrue(r.get("translation").isNull());
             assertEquals(1, r.get("tokens").size());

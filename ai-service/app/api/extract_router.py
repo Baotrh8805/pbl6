@@ -154,6 +154,9 @@ def extract_text(
     # Model Gemini chính cho lượt chép lại OCR, gửi theo từng request như ngưỡng trên. Tên ngoài danh sách cho phép
     # (gemini.allowed_models) không 422: bị bỏ qua, dùng GEMINI_MODEL — cấu hình gõ sai không được làm hỏng lượt bóc tách
     gemini_model: Optional[str] = Form(default=None),
+    # Phạm vi trang cần bóc tách (chỉ ảnh hưởng file PDF); None = từ đầu tới giới hạn MAX_PAGES
+    start_page: Optional[int] = Form(default=None, ge=1),
+    end_page: Optional[int] = Form(default=None, ge=1),
 ) -> dict:
     filename = file.filename if file is not None else None
     try:
@@ -165,7 +168,7 @@ def extract_text(
     threshold = settings.OCR_FALLBACK_CONFIDENCE if ocr_fallback_confidence is None else ocr_fallback_confidence
     try:
         result = read_source(filename, data or None, text, ocr_mode, ocr_fallback_confidence=threshold,
-                             gemini_model=gemini_model)
+                             gemini_model=gemini_model, start_page=start_page, end_page=end_page)
     except FileTooLarge as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
     except ReaderError as exc:
@@ -252,14 +255,6 @@ def extract_conflicts(req: ConflictRequest) -> dict:
     }
 
 
-def _graph_available() -> bool:
-    try:
-        from app.graph import client as graph_client  # noqa: PLC0415 (không ép nạp driver khi không dùng đồ thị)
-        return graph_client.get_graph().available()
-    except Exception:  # noqa: BLE001
-        return False
-
-
 @router.get("/health")
 def extract_health() -> dict:
     kanji_data = kanjidata.availability()
@@ -297,8 +292,6 @@ def extract_health() -> dict:
         "dictExamples": dictionary.has_examples(),
         "dictFts": dictionary.has_fts(),
         "dictOverridesVersion": overrides.version(),
-        # Đồ thị tri thức (spec 2026-10-27): Neo4j nối được không (lớp đã dựng chưa xem /graph/status)
-        "graph": _graph_available(),
         # Kiểm duyệt bình luận + HLR (spec 2026-10-27 đêm): model 3 lớp numpy + pyvi; PhoBERT đánh dấu từ (torch, tuỳ chọn);
         # JSON trọng số HLR
         "moderation": mod_preprocess.available() and vihsd.available(),

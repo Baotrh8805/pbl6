@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import type { LearningPath, LearningPathPatch } from "@/types/api.types";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { geminiReasonText } from "@/features/extraction/extractionUtils";
+import { canViewExtractionDiagnostics, geminiReasonText } from "@/features/extraction/extractionUtils";
+import { useAuth } from "@/context/useAuth";
 import {
   ALL_WEEK,
   DEFAULT_DAILY_CAP,
@@ -30,6 +31,7 @@ import { ChapterDraftCard } from "./ChapterDraftCard";
 import { PathSourceTextPanel } from "./PathSourceTextPanel";
 import { RecheckPathConflictsButton } from "./RecheckPathConflictsButton";
 import { StudyDaysToggles } from "./StudyDaysToggles";
+import { MovePathCardsModal } from "./MovePathCardsModal";
 
 /** Giá trị đang gõ gửi kèm khi kích hoạt (blur-commit có thể chưa xong). */
 export interface ActivateValues {
@@ -86,7 +88,10 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
   enriching,
   onReanalyzeText,
 }) => {
+  const { userProfile } = useAuth();
+  const showDiagnostics = canViewExtractionDiagnostics(userProfile?.role);
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [allocationOpen, setAllocationOpen] = useState(false);
   const serverCap = path.dailyCap ?? DEFAULT_DAILY_CAP;
   const serverMask = path.studyDays ?? ALL_WEEK;
   const title = useField(path.title);
@@ -204,7 +209,7 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
         </p>
       )}
 
-      {enrichNotice && (
+      {enrichNotice && showDiagnostics && (
         <p
           role="status"
           className="p-3 rounded-lg bg-surface-container-low border border-surface-container-high text-on-surface-variant text-body-sm flex items-start gap-1.5"
@@ -223,7 +228,7 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
             <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0">warning</span>
             <span>Một số trang OCR chưa được AI soát lại (dịch vụ AI quá tải hoặc tài liệu dài); thẻ có thể sai chữ.</span>
           </span>
-          {!sourceOpen && (
+          {showDiagnostics && !sourceOpen && (
             <Button variant="outline" size="sm" onClick={() => setSourceOpen(true)} disabled={activating} className="shrink-0">
               Xem/sửa văn bản gốc
             </Button>
@@ -231,7 +236,7 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
         </div>
       )}
 
-      {sourceOpen && (
+      {showDiagnostics && sourceOpen && (
         <PathSourceTextPanel
           pathId={path.id}
           onReanalyze={onReanalyzeText}
@@ -247,7 +252,7 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
         </p>
       )}
 
-      {canEnrich && !jobRunning && (
+      {canEnrich && !jobRunning && showDiagnostics && (
         <div className="p-3 rounded-lg bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] text-body-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span className="flex items-start gap-1.5 min-w-0">
             <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0">translate</span>
@@ -388,6 +393,14 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-4">
+        <div className="flex items-center gap-3"><span aria-hidden="true" className="material-symbols-outlined rounded-xl bg-blue-600 p-2 text-white">auto_stories</span>
+          <div><p className="text-sm font-bold text-slate-900">Phân bổ thẻ theo chương và ngày học</p><p className="text-xs text-slate-500">Xem, sửa từ và chuyển thẻ trước khi chốt lộ trình.</p></div>
+        </div>
+        <Button type="button" size="sm" disabled={activating || jobRunning} onClick={() => setAllocationOpen(true)}>Mở bảng phân bổ thẻ</Button>
+      </div>
+      {allocationOpen && <MovePathCardsModal path={path} onClose={() => setAllocationOpen(false)} onMoved={() => onItemsPatched()} />}
+
       {chapters.length === 0 ? (
         <p className="text-body-sm text-on-surface-variant">Bản nháp chưa có chương nào.</p>
       ) : (
@@ -395,6 +408,7 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
           {chapters.map((ch, i) => (
             <ChapterDraftCard
               key={ch.id}
+              path={path}
               pathId={path.id}
               chapter={ch}
               index={i}

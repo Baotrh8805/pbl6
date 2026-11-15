@@ -83,7 +83,8 @@ def _examples(ch: str, levels: Optional[list[str]]) -> list[dict]:
         if term in seen:
             continue
         seen.add(term)
-        items.append({"term": term, "reading": reading or None, "meaning": meaning or None, "level": level})
+        items.append({"term": term, "reading": reading or None, "meaning": meaning or None, "level": level,
+                      "key": han_viet_graph.word_key(term, reading)})
     items.sort(key=lambda ex: (0 if ex["level"] in wanted else 1, classifier.level_index(ex["level"]),
                                -han_viet_graph.word_frequency(ex["term"])))
     return items[:MAX_EXAMPLES]

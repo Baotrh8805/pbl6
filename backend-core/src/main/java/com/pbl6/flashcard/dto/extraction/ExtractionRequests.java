@@ -22,7 +22,13 @@ public final class ExtractionRequests {
                             @Size(max = 200) String reading,
                             @Size(max = 1000) String meaningVi,
                             @Size(max = 1000) String meaningEn,
-                            @Pattern(regexp = "N[1-5]|") String level) {}
+                            @Pattern(regexp = "N[1-5]|") String level,
+                            @Size(max = 500) String example,
+                            @Size(max = 500) String exampleVi) {
+        public ItemPatch(UUID id, Boolean selected, String term, String reading, String meaningVi, String meaningEn, String level) {
+            this(id, selected, term, reading, meaningVi, meaningEn, level, null, null);
+        }
+    }
 
     /** POST /decks: mỗi loại (từ vựng / ngữ pháp) một bộ thẻ; null = không tạo loại đó. */
     public record CreateDecks(@Valid DeckSpec vocab, @Valid DeckSpec grammar) {}

@@ -298,7 +298,7 @@ export const KanjiDiagramCanvas: React.FC<KanjiDiagramCanvasProps> = ({
             const r = radiusOf(n);
             const isCenter = n.id === centerId;
             const selected = selectedId === n.id;
-            const tip = `${n.label}${n.hanViet ? ` (${n.hanViet})` : ""}${n.meaningVi ? ` — ${n.meaningVi}` : n.meaningEn ? ` — ${n.meaningEn}` : ""} · ${roleText(n)}${canExpand(n) ? " · có thể mở thêm (phím +)" : ""}`;
+            const tip = `${n.label}${n.hanViet ? ` (${n.hanViet})` : ""}${n.meaningVi ? ` — ${n.meaningVi}` : ""} · ${roleText(n)}${canExpand(n) ? " · có thể mở thêm (phím +)" : ""}`;
             const isWord = n.type === "word";
             const w = isWord ? pillWidth(n.label, wordPx(n), 20) : r * 2;
             const radicalRing = n.type === "component" && (n.role === "radical" || n.isRadical);

@@ -1,4 +1,5 @@
 import React from "react";
+import { ChapterDayDisclosure } from "./ChapterDayCards";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import type { Review } from "@/lib/srs";
@@ -28,6 +29,8 @@ interface ChapterTimelineProps {
   onStartQuiz: (chapterId: string) => void;
   /** Lỗi mở lượt kiểm tra gần nhất: hiện ngay dưới hàng nút của chương đó (role="alert"). */
   quizError?: { chapterId: string; message: string } | null;
+  onChanged?: () => void;
+  scheduleRevision?: number;
 }
 
 const STATE_TONE: Record<LearningPathChapterState, string> = {
@@ -49,6 +52,8 @@ export const ChapterTimeline: React.FC<ChapterTimelineProps> = ({
   quizBusy,
   onStartQuiz,
   quizError = null,
+  onChanged,
+  scheduleRevision = 0,
 }) => {
   const chapters = path.chapters ?? [];
   if (chapters.length === 0) return <p className="text-slate-500 text-sm">Lộ trình chưa có chương nào.</p>;
@@ -188,6 +193,9 @@ export const ChapterTimeline: React.FC<ChapterTimelineProps> = ({
                     </div>
                   )}
                 </div>
+                {ch.deckId && <ChapterDayDisclosure pathId={path.id} chapter={ch} chapters={chapters}
+                  reloadKey={String(scheduleRevision)}
+                  startDate={path.startDate} totalDays={path.totalDays} studyDays={path.studyDays} onChanged={onChanged} />}
                 {quizError?.chapterId === ch.id && (
                   <p role="alert" className="flex items-start gap-1.5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
                     <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0">error</span>

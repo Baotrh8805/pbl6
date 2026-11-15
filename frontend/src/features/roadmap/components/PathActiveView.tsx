@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import type { Review } from "@/lib/srs";
 import { dayKey } from "@/lib/learningStats";
 import type { Deck, LearningPath, LearningPathTodayState } from "@/types/api.types";
@@ -19,6 +19,8 @@ import { TodaySessionPanel } from "./TodaySessionPanel";
 import { BehindBanner } from "./BehindBanner";
 import { WorkloadChart } from "./WorkloadChart";
 import { ChapterTimeline } from "./ChapterTimeline";
+import { PathActualProgress } from "./PathActualProgress";
+import { ActiveDailySchedule } from "./ActiveDailySchedule";
 
 interface PathActiveViewProps {
   path: LearningPath;
@@ -35,6 +37,7 @@ interface PathActiveViewProps {
   /** Lỗi mở "Kiểm tra chương" gần nhất, hiện dưới nút của đúng chương đó. */
   quizError: { chapterId: string; message: string } | null;
   onOpenSettings: () => void;
+  onChanged?: () => void;
 }
 
 /**
@@ -55,7 +58,9 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
   onStartQuiz,
   quizError,
   onOpenSettings,
+  onChanged,
 }) => {
+  const [scheduleRevision, setScheduleRevision] = useState(0);
   const chapters = path.chapters ?? [];
   const total = Math.max(path.totalDays, 1);
   const today = path.today ?? null;
@@ -101,13 +106,23 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
         onRebalance={onRebalance}
       />
 
-      <TodaySessionPanel path={path} state={state} dayIndex={dayIndex} date={date} counts={counts} tasks={tasks} cap={cap} />
+      {state === "after" ? (
+        <PathActualProgress path={path} reloadKey={Object.values(reviews).reduce((sum, review) => sum + review.reps, 0)} />
+      ) : (
+        <TodaySessionPanel path={path} state={state} dayIndex={dayIndex} date={date} counts={counts} tasks={tasks} cap={cap} />
+      )}
+      <ActiveDailySchedule path={path} onChanged={onChanged} />
+      {state !== "after" && (
+        <PathActualProgress path={path} reloadKey={Object.values(reviews).reduce((sum, review) => sum + review.reps, 0)} />
+      )}
 
       {path.forecast && path.forecast.length > 0 && (
         <WorkloadChart forecast={path.forecast} cap={cap} todayIndex={state === "during" ? dayIndex : null} />
       )}
 
       <ChapterTimeline
+        onChanged={() => { setScheduleRevision(n => n + 1); onChanged?.(); }}
+        scheduleRevision={scheduleRevision}
         path={path}
         dayIndex={dayIndex}
         decks={decks}

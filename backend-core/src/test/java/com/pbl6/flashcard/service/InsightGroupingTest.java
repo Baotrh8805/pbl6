@@ -44,16 +44,16 @@ class InsightGroupingTest {
                 weak("c", "ひらがな", null, "grammar", "d1"),
                 weak("d", "火", "N5", null, "d1"));
         assertEquals("Khác", InsightService.groupKey(cards.get(2), "level"));
-        assertEquals("vocab", InsightService.groupKey(cards.get(3), "kind"), "thiếu kind = từ vựng");
-        assertEquals("grammar", InsightService.groupKey(cards.get(2), "kind"));
+        assertEquals("other", InsightService.groupKey(cards.get(3), "kind"), "thiếu từ loại = Khác");
+        assertEquals("other", InsightService.groupKey(cards.get(2), "kind"));
         assertEquals("Khác", InsightService.groupKey(cards.get(2), "kanji"));
         assertEquals("d2", InsightService.groupKey(cards.get(1), "deck"));
         assertThrows(IllegalArgumentException.class, () -> InsightService.groupKey(cards.get(0), "tag"));
 
         Groups g = InsightService.groups(cards);
         assertEquals(List.of("N5:2", "N4:1", "Khác:1"), keys(g.level()));
-        assertEquals(List.of("vocab:3", "grammar:1"), keys(g.kind()));
-        assertEquals(List.of("水:2", "火:1", "Khác:1"), keys(g.kanji()));
+        assertEquals(List.of("other:4"), keys(g.kind()));
+        assertEquals(List.of("水:2", "日:1", "曜:1", "火:1", "道:1", "Khác:1"), keys(g.kanji()));
         assertEquals(List.of("d1:3", "d2:1"), keys(g.deck()));
         assertEquals("Bộ d1", g.deck().get(0).title());
         assertNull(g.level().get(0).title(), "chỉ nhóm theo bộ mới có title");
@@ -63,6 +63,20 @@ class InsightGroupingTest {
         List<String> out = new ArrayList<>();
         for (Group g : groups) out.add(g.key() + ":" + g.count());
         return out;
+    }
+    @Test void level_order_is_n5_to_n1_even_when_harder_groups_have_more_words() {
+        var cards=List.of(weak("a","水","N1","vocab","d"),weak("b","火","N1","vocab","d"),weak("c","日","N5","vocab","d"),weak("d","木","N3","vocab","d"));
+        assertEquals(List.of("N5","N3","N1"),new ArrayList<>(LearningPathService.remedialGroups(cards,"level").keySet()));
+    }
+    @Test void primary_part_of_speech_groups_each_word_once_and_grammar_is_other() {
+        var noun=new WeakCard("noun","deck","Nguồn","学校",null,"trường","N5","vocab",List.of("lapses"),3,2.0,1,null,0,null,List.of("vocab","noun","verb"),null,null);
+        var grammar=new WeakCard("grammar","deck","Nguồn","〜ます",null,"ngữ pháp","N5","grammar",List.of("lapses"),3,2.0,1,null,0,null,List.of("grammar","verb"),null,null);
+        var groups=LearningPathService.remedialGroups(List.of(noun,grammar,weak("unknown","未知")),"kind");
+        assertEquals(List.of("noun","other"),new ArrayList<>(groups.keySet()));
+        assertEquals(1,groups.get("noun").size());assertEquals(2,groups.get("other").size());
+        assertEquals("Danh từ",LearningPathService.remedialChapterTitle("noun","kind",groups.get("noun")));
+        assertEquals("Khác",LearningPathService.remedialChapterTitle("other","kind",groups.get("other")));
+        assertEquals(3,groups.values().stream().mapToInt(List::size).sum());
     }
 
     @Test

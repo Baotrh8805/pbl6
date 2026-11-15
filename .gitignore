@@ -78,7 +78,6 @@ desktop.ini
 # Database / Docker Local Data
 # ==============================================================================
 pgdata/
-neo4jdata/
 
 # ==============================================================================
 # ai-service: dữ liệu từ điển dựng bằng scripts/build_dicts.py (không commit)
@@ -94,6 +93,7 @@ ai-service/app/extract/data/translations.sqlite
 # SDD scratch (executing-plans ledger)
 .superpowers/
 .agents/
+.claude/
 
 # Tài liệu nội bộ (spec, plan, hướng dẫn vận hành): không đưa lên Git
 docs/

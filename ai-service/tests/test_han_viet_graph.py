@@ -117,7 +117,7 @@ def test_graph_reading_kanji_words_and_edges(data):
     assert [w["label"] for w in words] == ["日", "毎日", "日曜日", "一日", "日本", "本日", "日光", "馹"]
     assert next(w for w in words if w["label"] == "日本") == {
         "id": "w:日本", "type": "word", "label": "日本", "reading": "にほん", "meaning": "Japan", "level": "N3",
-        "hanViet": "NHẬT BẢN"}
+        "hanViet": "NHẬT BẢN", "key": "w:jlpt:日本|にほん"}
     assert next(w for w in words if w["label"] == "日光")["level"] is None
     edges = g["edges"]
     assert edges[:2] == [{"from": "r:NHẬT", "to": "k:日", "type": "has_kanji"},

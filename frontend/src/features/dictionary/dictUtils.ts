@@ -45,7 +45,7 @@ export const translateStateNote = (
     engine?: DictTranslateEngine | null
 ): string | null => {
     if (state === "TOO_LONG") return "Câu quá dài để dịch ổn định. Hãy chia thành các câu ngắn hơn rồi thử lại.";
-    if (state === "BUSY") return "Bạn dịch hơi nhanh. Đợi vài giây rồi bấm Dịch lại nhé.";
+    if (state === "BUSY") return "Dịch đang bận. Đợi vài giây rồi bấm Dịch lại nhé.";
     if (engine === "local") {
         if (state === "OK") return null;
         return state === "UNAVAILABLE"
@@ -80,13 +80,12 @@ export const looksLikeSentence = (q: string): boolean => {
     return hasJapanese(s) && (/[。、！？!?,.「」]/.test(s) || s.length >= 10);
 };
 
-/** Nghĩa hiện cho một cụm: AI theo ngữ cảnh → nghĩa Việt của từ điển → gloss Anh; trợ từ không có nghĩa thì nhãn từ loại. */
+/** Nghĩa hiện cho một cụm: AI theo ngữ cảnh → nghĩa Việt của từ điển; trợ từ có thể dùng nhãn từ loại. */
 export const tokenMeaning = (
     t: Pick<DictTranslateToken, "meaning" | "dictVi" | "glossEn" | "posVi" | "particle">
 ): { text: string; lang: "vi" | "en"; source: "ai" | "dict" | "en" | "pos" } | null => {
     if (t.meaning) return { text: t.meaning, lang: "vi", source: "ai" };
     if (t.dictVi) return { text: t.dictVi, lang: "vi", source: "dict" };
-    if (t.glossEn) return { text: t.glossEn, lang: "en", source: "en" };
     if (t.particle && t.posVi) return { text: t.posVi, lang: "vi", source: "pos" };
     return null;
 };
@@ -102,17 +101,16 @@ export const headOf = (e: Pick<DictSummary, "headKanji" | "headKana" | "reading"
     return { main, reading: reading && reading !== main ? reading : null };
 };
 
-/** Nghĩa chính hiển thị: Việt nếu có, không thì gloss Anh (không gắn nhãn "máy dịch", D23). */
+/** Chỉ trả nghĩa Việt thật; thông báo lỗi không được coi là nghĩa để tạo thẻ. */
 export const primaryMeaning = (e: Pick<DictSummary, "meaningVi" | "glossShort">): { text: string; lang: "vi" | "en" } | null => {
     if (e.meaningVi && e.meaningVi.trim()) return { text: e.meaningVi.trim(), lang: "vi" };
-    if (e.glossShort && e.glossShort.trim()) return { text: e.glossShort.trim(), lang: "en" };
     return null;
 };
 
 /** Dòng phụ dưới nghĩa khi đang hiện nghĩa Anh — chỉ nói khi hết lượt / AI lỗi, không nói "bản dịch máy". */
 export const viStateNote = (state: DictViState | undefined, aiLeft?: number, aiLimit?: number): string | null => {
-    if (state === "LIMIT") return `Đã hết lượt dịch trong giờ này (${aiLeft ?? 0}/${aiLimit ?? 0}). Đang hiện nghĩa tiếng Anh.`;
-    if (state === "AI_DOWN") return "Chưa dịch được lúc này. Đang hiện nghĩa tiếng Anh, thử mở lại sau.";
+    if (state === "LIMIT") return `Đã hết lượt dịch ví dụ trong giờ này (${aiLeft ?? 0}/${aiLimit ?? 0}).`;
+    if (state === "AI_DOWN") return "Dịch vụ dịch ví dụ tạm thời chưa khả dụng.";
     return null;
 };
 

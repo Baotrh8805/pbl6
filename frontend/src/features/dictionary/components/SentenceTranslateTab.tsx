@@ -41,6 +41,7 @@ export const SentenceTranslateTab: React.FC<{
     setDir(direction);
   }
   const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState(false);
 
   // gõ xong 350 ms mới tìm câu ví dụ (và đẩy lên URL, thay mục lịch sử hiện tại)
   useEffect(() => {
@@ -55,7 +56,7 @@ export const SentenceTranslateTab: React.FC<{
   const stale = !!text && trimmed !== text;
 
   const submit = () => {
-    if (!trimmed) return;
+    if (!trimmed || pending) return;
     const next = trimmed.slice(0, TRANSLATE_MAX_CHARS);
     if (next === text && dir === direction) setAttempt((n) => n + 1); // cùng câu: bấm Dịch lại vẫn gửi lại (vd. sau BUSY / lỗi mạng)
     else onTranslate(next, dir);
@@ -96,7 +97,7 @@ export const SentenceTranslateTab: React.FC<{
             {trimmed && dir === "auto" ? `${translateDirectionLabel(previewDir)} · ` : ""}
             {input.length}/{TRANSLATE_MAX_CHARS} · Ctrl + Enter để dịch
           </span>
-          <Button type="submit" variant="primary" size="sm" disabled={!trimmed}>
+          <Button type="submit" variant="primary" size="sm" disabled={!trimmed || pending} isLoading={pending}>
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">g_translate</span>
             Dịch
           </Button>
@@ -136,12 +137,12 @@ export const SentenceTranslateTab: React.FC<{
             <p role="status" className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
               <span aria-hidden="true" className="material-symbols-outlined text-[16px]">history</span>
               Bản dịch dưới đây là của câu trước.
-              <button type="button" onClick={submit} disabled={!trimmed} className="font-semibold text-primary hover:underline">
+              <button type="button" onClick={submit} disabled={!trimmed || pending} className="font-semibold text-primary hover:underline">
                 Dịch câu đang nhập
               </button>
             </p>
           )}
-          <TranslationPanel text={text} direction={direction} attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onOpen={onOpen} />
+          <TranslationPanel text={text} direction={direction} attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onPendingChange={setPending} onOpen={onOpen} />
         </section>
       )}
 

@@ -99,8 +99,7 @@ export const KanjiInfoCardView: React.FC<KanjiInfoCardViewProps> = ({ card, radi
             <span className="text-label-sm text-outline">Chưa có âm Hán-Việt</span>
           )}
           <p className={`text-body-sm text-on-surface-variant break-words ${expanded ? "" : "line-clamp-1"}`}>
-            {card.meaningEn ?? <span className="text-outline">Chưa có nghĩa</span>}
-            {card.meaningEn && <span className="text-outline"> (tiếng Anh)</span>}
+            {card.meaningVi?.trim() || <span className="text-outline">Không tải được nghĩa tiếng Việt.</span>}
           </p>
           {!expanded && readingsSummary && (
             <p lang="ja" className="text-label-sm text-on-surface-variant font-japanese truncate">{readingsSummary}</p>

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useDialog } from "@/components/ui/dialogContext";
@@ -42,6 +42,14 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
   const inFlight = useRef(new Set<string>());
 
   const refresh = () => setReload((n) => n + 1);
+  const hasPending = list.data?.items.some((c) => c.mine && c.moderation?.status === "PENDING") ?? false;
+  useEffect(() => {
+    if (!hasPending) return;
+    const refreshPending = () => { if (document.visibilityState === "visible") setReload((n) => n + 1); };
+    const timer = window.setInterval(refreshPending, 15_000);
+    window.addEventListener("focus", refreshPending);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshPending); };
+  }, [hasPending]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

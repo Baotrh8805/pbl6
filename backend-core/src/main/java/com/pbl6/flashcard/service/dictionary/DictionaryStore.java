@@ -48,6 +48,11 @@ public class DictionaryStore {
         return jdbc.query("SELECT * FROM dict_meanings WHERE entry_key = ?", MEANING, key).stream().findFirst();
     }
 
+    /** Startup seed checks actual keys, since an equal row count does not prove that all CSV entries exist. */
+    public java.util.Set<String> meaningKeys() {
+        return new java.util.HashSet<>(jdbc.queryForList("SELECT entry_key FROM dict_meanings", String.class));
+    }
+
     public Map<String, Meaning> meanings(Collection<String> keys) {
         Map<String, Meaning> out = new HashMap<>();
         if (keys.isEmpty()) return out;
@@ -199,11 +204,19 @@ public class DictionaryStore {
     /** Lô seed: chèn nếu chưa có (ON CONFLICT DO NOTHING). rows = [key, term, reading, level, meaningVi]. */
     public int insertSeed(List<String[]> rows) {
         int[] r = jdbc.batchUpdate("INSERT INTO dict_meanings (entry_key, term, reading, level, meaning_vi, status, source, model) "
-                + "VALUES (?,?,?,?,?,'MACHINE','SEED','claude-fable-5-1') ON CONFLICT (entry_key) DO NOTHING", rows.stream()
+                + "VALUES (?,?,?,?,?,'MACHINE','SEED','seed-csv') ON CONFLICT (entry_key) DO NOTHING", rows.stream()
                 .map(a -> new Object[]{a[0], cut(a[1], 100), cut(a[2], 100), a[3], a[4]}).toList());
         int n = 0;
         for (int x : r) n += Math.max(0, x);
         return n;
+    }
+
+    /** Repair reviewed seed rows already imported, preserving all administrator and verified edits. */
+    public int correctSeedMeanings(List<String[]> rows) {
+        int[] result=jdbc.batchUpdate("UPDATE dict_meanings SET meaning_vi=?,model='reviewed-reference',updated_at=now() "
+                +"WHERE entry_key=? AND status='MACHINE' AND source='SEED' AND meaning_vi IS DISTINCT FROM ?",
+                rows.stream().map(r->new Object[]{r[4],r[0],r[4]}).toList());
+        return java.util.Arrays.stream(result).map(n->Math.max(0,n)).sum();
     }
 
     /** Tìm trong nghĩa tiếng Việt (ILIKE, đã kiểm trước, nghĩa ngắn trước). */

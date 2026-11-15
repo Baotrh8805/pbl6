@@ -44,6 +44,6 @@ export interface RadicalCardsWithSources {
  * phải qua kiểm duyệt, người học xin ở thẻ chữ Hán ("Nhờ AI gợi ý").
  */
 export const fetchRadicalCardsWithSources = async (kanji: string[]): Promise<RadicalCardsWithSources> => {
-    const raw: unknown = (await apiClient.post("/nlp/radicals/cards", { kanji, withMnemonic: false }, { timeout: 30_000 })).data;
+    const raw: unknown = (await apiClient.post("/nlp/radicals/cards", { kanji, withMnemonic: false }, { timeout: 120_000 })).data;
     return { cards: parseRadicalCards(raw), sources: parseRadicalMnemonicSources(raw) };
 };

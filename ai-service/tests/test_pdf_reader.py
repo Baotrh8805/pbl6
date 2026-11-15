@@ -3,7 +3,7 @@ import io
 import pytest
 from pypdf import PdfReader, PdfWriter
 
-from app.extract.readers import OcrUnavailable, read_source
+from app.extract.readers import OcrUnavailable, pdf_reader, read_source
 from app.extract.readers.pdf_reader import read_pdf
 from app.extract.readers.text_reader import normalize
 
@@ -67,6 +67,23 @@ def test_pdf_with_non_japanese_text_layer_keeps_text_instead_of_ocr():
     result = read_pdf(_text_pdf("TRUONG DAI HOC BACH KHOA - CHUONG 1. KHAO SAT BAI TOAN"))
     assert result.needs_ocr is False
     assert "KHAO SAT BAI TOAN" in result.text
+
+
+def test_plain_latin_pdf_does_not_trigger_japanese_recovery():
+    from app.extract.readers import pdf_reader
+    assert not pdf_reader.may_hide_japanese(_text_pdf("TRUONG DAI HOC BACH KHOA - CHUONG 1. KHAO SAT BAI TOAN"))
+
+
+@pytest.mark.parametrize("recovered,expected",[("日本語を勉強します。","日本語を勉強します。"),("OCR English only","Original Latin layer text")])
+def test_mixed_pdf_recovers_japanese_without_discarding_a_plain_latin_layer(monkeypatch,recovered,expected):
+    from app.extract.readers import Block, TextResult, pdf_reader, image_reader
+    original=TextResult(text="Original Latin layer text",source_type="pdf",engine="pdf-text",blocks=[Block(text="Original Latin layer text",page=1)],pages=1)
+    monkeypatch.setattr(pdf_reader,"read_pdf",lambda *a:original)
+    monkeypatch.setattr(pdf_reader,"may_hide_japanese",lambda *a:True)
+    monkeypatch.setattr(pdf_reader,"_render_pages",lambda *a:[b"image"])
+    monkeypatch.setattr(image_reader,"available",lambda:True)
+    monkeypatch.setattr(image_reader,"ocr_pages",lambda *a,**kw:TextResult(text=recovered,source_type="pdf",engine="tesseract",blocks=[Block(text=recovered,page=1)],pages=1))
+    assert read_source("mixed.pdf",b"%PDF-fake",None).text == expected
 
 
 # --- B3: furigana trong text layer --------------------------------------------
@@ -183,13 +200,23 @@ def test_pdf_char_api_failure_falls_back_to_extract_text(monkeypatch):
     assert result.blocks[0].rubies == []
 
 
-def test_pdf_reports_truncated_pages_beyond_limit():
+def test_pdf_reports_truncated_pages_beyond_limit(monkeypatch):
+    monkeypatch.setattr(pdf_reader, "MAX_PAGES", 20)
     result = read_pdf(_blank_pdf(22))
     assert result.pages == 20 and len(result.page_images) == 20
     assert result.truncated is True and result.truncated_pages == 2
     assert result.to_dict()["meta"]["truncatedPages"] == 2
     small = read_pdf(_ja_pdf(RUBY_RUNS))
     assert small.truncated is False and small.truncated_pages == 0
+
+
+def test_pdf_page_range_selection():
+    # PDF 5 trang blank
+    pdf = _blank_pdf(5)
+    # Lấy từ trang 2 đến 4 -> 3 trang (trang 2, 3, 4)
+    res = read_pdf(pdf, start_page=2, end_page=4)
+    assert res.pages == 3
+    assert len(res.page_images) == 3
 
 
 def test_pdf_ruby_overhang_and_single_kana_ruby():

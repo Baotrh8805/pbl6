@@ -57,6 +57,7 @@ export type StudyKeyAction =
     | { kind: "shuffle" }
     | { kind: "help" }
     | { kind: "replay" }
+    | { kind: "edit" }
     | { kind: "openAudio" }
     | { kind: "none" };
 
@@ -81,6 +82,7 @@ export const studyKeyAction = (e: KeyInput, s: KeyState): StudyKeyAction | null 
     const z = e.key === "z" || e.key === "Z" || e.code === "KeyZ";
     if (z && !e.altKey && !e.shiftKey) return { kind: "undo" }; // Z, Ctrl+Z, Cmd+Z
     if (e.ctrlKey || e.metaKey || e.altKey) return null; // Ctrl+R, Ctrl+C... của trình duyệt
+    if (e.key === "e" || e.key === "E" || e.code === "KeyE") return e.repeat ? null : { kind: "edit" };
     if (e.key === "?" || e.key === "/" || e.code === "Slash") return { kind: "help" };
     if (e.key === "r" || e.key === "R" || e.code === "KeyR") return { kind: "replay" };
     if (e.key === "s" || e.key === "S" || e.code === "KeyS") return { kind: "shuffle" };

@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Quét lại bình luận PENDING (ai-service lỗi lúc gửi, hoặc dòng cũ trước V38) mỗi 5 phút, 50 dòng một lượt
+ * Quét lại bình luận PENDING (ai-service lỗi lúc gửi, hoặc dòng cũ trước V38) mỗi phút, 50 dòng một lượt
  * (`app.moderation.rescan-cron`, "-" = tắt ở profile test). Admin cũng có nút quét ngay (POST /api/admin/moderation/rescan).
  */
 @Component
@@ -21,7 +21,7 @@ public class ModerationRescanJob {
         this.moderation = moderation;
     }
 
-    @Scheduled(cron = "${app.moderation.rescan-cron:0 */5 * * * *}", zone = "Asia/Ho_Chi_Minh")
+    @Scheduled(cron = "${app.moderation.rescan-cron:0 * * * * *}", zone = "Asia/Ho_Chi_Minh")
     public void run() {
         try {
             var r = moderation.rescan(BATCH);

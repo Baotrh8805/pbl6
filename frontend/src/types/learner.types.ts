@@ -79,6 +79,7 @@ export interface IPlusOneTarget {
     reading: string | null;
     level: string | null;
     meaningEn: string | null;
+    meaningVi?: string | null;
     /** Furigana từng đoạn của lemma (như ExtractionItem.readingSegments). */
     readingSegments: ReadingSegment[] | null;
 }

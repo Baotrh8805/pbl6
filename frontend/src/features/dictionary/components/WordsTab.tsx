@@ -187,7 +187,7 @@ const DictDiscoveryShowcase: React.FC<{
         <h4 className="text-xs font-bold uppercase tracking-wider text-outline">
           Bộ từ vựng trọng tâm theo cấp độ
         </h4>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
           {[
             { level: "N5", label: "Căn bản khởi đầu", sample: "食べる" },
             { level: "N4", label: "Giao tiếp hàng ngày", sample: "約束" },

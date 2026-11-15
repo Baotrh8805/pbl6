@@ -22,7 +22,8 @@ from app.extract.jachars import has_kanji, is_kana, is_kanji
 from app.extract.readers import Block, ReaderError, TextResult
 from app.extract.readers.text_reader import extract_paren_rubies, normalize
 
-MAX_PAGES = 20
+MAX_PAGES = 100
+MAX_TEXT_PAGES = 300
 RENDER_DPI = 200
 MAX_RENDER_PIXELS = 25_000_000   # trang khổ lớn (poster, khổ A0, MediaBox giả 200 inch) hạ dpi để ảnh render ≤ 25 MP
 MIN_CHARS_PER_PAGE = 30   # ít hơn mức này (vd. chỉ watermark "Scanned by ...") → coi là scan
@@ -65,12 +66,21 @@ def _render_scale(width_pt: float, height_pt: float) -> float:
     return scale
 
 
-def _render_pages(data: bytes, n_pages: int) -> list[bytes]:
+def _render_pages(data: bytes, n_pages: Optional[int] = None, start_idx: int = 0, end_idx: Optional[int] = None) -> list[bytes]:
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument(data)
     images: list[bytes] = []
+    total = len(pdf)
+    if end_idx is None:
+        if n_pages is not None:
+            end_idx = min(total, start_idx + n_pages)
+        else:
+            end_idx = min(total, start_idx + MAX_PAGES)
+    else:
+        end_idx = min(total, end_idx)
+    start_idx = max(0, min(start_idx, total))
     try:
-        for i in range(min(len(pdf), n_pages)):
+        for i in range(start_idx, end_idx):
             page = pdf[i]
             bitmap = page.render(scale=_render_scale(*page.get_size()))
             pil = bitmap.to_pil()
@@ -373,7 +383,7 @@ def _open_pdfium(data: bytes):
         return None
 
 
-def read_pdf(data: bytes, ocr_mode: str = "auto") -> TextResult:
+def read_pdf(data: bytes, ocr_mode: str = "auto", start_page: Optional[int] = None, end_page: Optional[int] = None) -> TextResult:
     try:
         from pypdf import PdfReader
         reader = PdfReader(io.BytesIO(data))
@@ -388,12 +398,27 @@ def read_pdf(data: bytes, ocr_mode: str = "auto") -> TextResult:
     except Exception as exc:
         raise ReaderError(f"Không đọc được file PDF: {exc}") from exc
 
-    n_pages = min(total, MAX_PAGES)
+    start_idx = max(0, (start_page - 1) if (start_page is not None and start_page > 0) else 0)
+    if end_page is not None and end_page > 0:
+        end_idx = min(total, end_page)
+    else:
+        end_idx = min(total, start_idx + MAX_PAGES)
+
+    if start_idx >= total:
+        return TextResult(text="", source_type="pdf", engine="pdf-text", blocks=[], pages=0,
+                          truncated=False, truncated_pages=0)
+    if end_idx <= start_idx:
+        end_idx = min(total, start_idx + 1)
+
+    if end_idx - start_idx > MAX_PAGES:
+        end_idx = start_idx + MAX_PAGES
+
+    n_pages = end_idx - start_idx
     blocks: list[Block] = []
     layer_chars = 0                 # ký tự (khác khoảng trắng) của text layer GỐC, kể cả furigana đã bỏ
     pdf, pdf_opened = None, False   # PDFium chỉ mở khi gặp trang đầu tiên có thể có furigana
     try:
-        for i in range(n_pages):
+        for i in range(start_idx, end_idx):
             try:
                 raw = reader.pages[i].extract_text() or ""
             except Exception:
@@ -417,7 +442,7 @@ def read_pdf(data: bytes, ocr_mode: str = "auto") -> TextResult:
         if pdf is not None:
             pdf.close()
     full = "\n".join(b.text for b in blocks)
-    truncated_pages = max(0, total - MAX_PAGES)
+    truncated_pages = max(0, total - end_idx)
 
     # Chỉ OCR khi text layer gần như rỗng. Không xét tỉ lệ chữ Nhật: PDF tiếng Việt/Anh có chữ thật
     # từng bị coi là scan rồi OCR bằng jpn → văn bản rác khác hẳn file gốc. Đếm trên text layer TRƯỚC khi bỏ furigana:
@@ -426,6 +451,45 @@ def read_pdf(data: bytes, ocr_mode: str = "auto") -> TextResult:
     if layer_chars < MIN_CHARS_PER_PAGE * n_pages:
         return TextResult(text="", source_type="pdf", engine="pdf-text", blocks=[], pages=n_pages,
                           truncated=truncated_pages > 0, truncated_pages=truncated_pages, needs_ocr=True,
-                          page_images=_render_pages(data, n_pages))
+                          page_images=_render_pages(data, start_idx=start_idx, end_idx=end_idx))
     return TextResult(text=full, source_type="pdf", engine="pdf-text", blocks=blocks, pages=n_pages,
                       truncated=truncated_pages > 0, truncated_pages=truncated_pages)
+
+
+def may_hide_japanese(data: bytes, start_page: Optional[int] = None, end_page: Optional[int] = None) -> bool:
+    """Image content or fonts without a Unicode map can hide Japanese from text extraction.
+
+    Used only when the extracted layer contains NO Japanese. Ordinary Latin-only PDFs
+    with standard fonts stay on the text path; OCR never replaces them unconditionally.
+    """
+    from pypdf import PdfReader
+    standard = {"Helvetica", "Times-Roman", "Times-Bold", "Times-Italic", "Times-BoldItalic",
+                "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique", "Courier",
+                "Courier-Bold", "Courier-Oblique", "Courier-BoldOblique", "Symbol", "ZapfDingbats"}
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted:
+            try:
+                reader.decrypt("")
+            except Exception:
+                pass
+        start_idx = max(0, (start_page - 1) if (start_page is not None and start_page > 0) else 0)
+        if end_page is not None and end_page > 0:
+            end_idx = min(len(reader.pages), end_page)
+        else:
+            end_idx = min(len(reader.pages), start_idx + MAX_PAGES)
+        for page in list(reader.pages)[start_idx:end_idx]:
+            resources = page.get("/Resources")
+            resources = resources.get_object() if resources else {}
+            objects = resources.get("/XObject")
+            if objects and objects.get_object():
+                return True
+            fonts = resources.get("/Font")
+            for ref in (fonts.get_object().values() if fonts else []):
+                font = ref.get_object()
+                name = str(font.get("/BaseFont", "")).lstrip("/").split("+")[-1]
+                if not font.get("/ToUnicode") and name not in standard:
+                    return True
+    except Exception:
+        return False
+    return False

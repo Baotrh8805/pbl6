@@ -22,13 +22,13 @@ export const HanVietWordList: React.FC<HanVietWordListProps> = ({ buckets, selec
           {bucket.label}
           <span className="text-label-sm font-medium text-outline">({bucket.words.length} từ)</span>
         </h3>
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {bucket.words.map((w) => {
             const selected = selectedId === w.id;
             return (
               <li
                 key={w.id}
-                className={`flex flex-col gap-2 p-3 rounded-xl border transition-colors ${
+                className={`min-w-0 flex flex-col gap-2 p-3 rounded-xl border transition-colors ${
                   selected
                     ? "bg-primary/5 border-primary"
                     : "bg-surface-container-lowest border-surface-container-high hover:border-outline-variant"
@@ -50,7 +50,7 @@ export const HanVietWordList: React.FC<HanVietWordListProps> = ({ buckets, selec
                     {w.meaning || <span className="text-outline">Chưa có nghĩa</span>}
                   </span>
                 </button>
-                <WordActions word={w} onAdd={onAddWord} />
+                <div className="mt-auto pt-1"><WordActions word={w} onAdd={onAddWord} /></div>
               </li>
             );
           })}

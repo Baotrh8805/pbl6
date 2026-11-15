@@ -290,6 +290,21 @@ class ExtractionIT extends IntegrationTest {
     }
 
     @Test
+    void upload_accepts_exactly_twenty_mebibytes_and_rejects_one_byte_more() throws Exception {
+        String token = newUser();
+        Mockito.doReturn(new AiDtos.TextResult(TEXT,
+                Map.of("engine", "text", "sourceType", "text", "pages", 1), List.of())).when(ai).extractText(any(), any(), any(), any(), any());
+        byte[] exact = new byte[20 * 1024 * 1024];
+        java.util.Arrays.fill(exact, (byte)' ');
+        byte[] prefix = TEXT.getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(prefix,0,exact,0,prefix.length);
+        JsonNode job=read(call(multipart("/api/extractions").file(new MockMultipartFile("file","twenty.txt","text/plain",exact)),token,null).andExpect(status().isAccepted()));
+        awaitTerminal(token,job.path("id").asText());
+        call(multipart("/api/extractions").file(new MockMultipartFile("file","too-large.txt","text/plain",new byte[exact.length+1])),token,null)
+                .andExpect(status().isPayloadTooLarge());
+    }
+
+    @Test
     void jobs_are_private_and_daily_limit_applies() throws Exception {
         String owner = newUser();
         String other = newUser();

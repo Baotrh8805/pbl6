@@ -70,7 +70,17 @@ export const Modal: React.FC<ModalProps> = ({
         onClose();
       }}
       onClick={(e) => {
-        if (closeOnBackdrop && e.target === dialogRef.current) onClose();
+        if (!closeOnBackdrop || !dialogRef.current) return;
+        const rect = dialogRef.current.getBoundingClientRect();
+        const isInDialog = (
+          rect.top <= e.clientY &&
+          e.clientY <= rect.top + rect.height &&
+          rect.left <= e.clientX &&
+          e.clientX <= rect.left + rect.width
+        );
+        if (!isInDialog) {
+          onClose();
+        }
       }}
       className={`backdrop:bg-black/50 backdrop:backdrop-blur-xs p-0 rounded-2xl border border-surface-container-high bg-surface-container-lowest shadow-2xl ${SIZES[size]} w-[92vw] max-h-[90vh] text-on-surface m-auto`}
     >

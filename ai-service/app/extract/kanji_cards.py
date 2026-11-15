@@ -120,7 +120,8 @@ def _examples(ch: str, on: list[dict], kun: list[dict], user_level: Optional[str
                 continue
             seen.add((term, *hit))
             bucket = (buckets_on if hit[0] == "on" else buckets_kun)[hit[1]]
-            bucket.append({"term": term, "reading": reading, "meaning": meaning or None, "level": level})
+            bucket.append({"term": term, "reading": reading, "meaning": meaning or None, "level": level,
+                           "key": han_viet_graph.word_key(term, reading)})
     rank = _example_rank(user_level)
     return ([sorted(b, key=rank)[:MAX_EXAMPLES] for b in buckets_on],
             [sorted(b, key=rank)[:MAX_EXAMPLES] for b in buckets_kun])

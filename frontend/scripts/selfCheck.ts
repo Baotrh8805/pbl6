@@ -1,5 +1,8 @@
 // Chạy: node scripts/selfCheck.ts (Node 22.6+ tự bỏ type). Không nằm trong src/ để không vào bundle.
+import "./selfcheck/remedialPreview.ts";
+import "./selfcheck/weaknessView.ts";
 import { extractErrorMessage } from "../src/services/apiClient.ts";
+import { autoAlignFurigana, furiganaSegments, hasRubyKanji } from "../src/lib/jaUtils.ts";
 import { isDue, parseReviews } from "../src/lib/srs.ts";
 import {
   calcDeckProgress,
@@ -152,11 +155,16 @@ import {
   pillWidth,
   radialLayout,
   wordToCardDto,
+  wordNodesOf,
 } from "../src/lib/hanVietUtils.ts";
 
 // Insights / bổ khuyết (F3, F4), chữ Hán & bộ thủ (C4, C5), cấu hình G5 — import riêng, không chạm các khối trên.
 import {
   defaultRemedialDays,
+  emptyWeaknessFilters,
+  filterWeakCards,
+  weaknessFilterGroups,
+  mergeWeaknessPool,
   formatRatio,
   formatSeconds,
   groupLabel,
@@ -210,6 +218,7 @@ import { runManualChecks } from "./selfcheck/manual.ts";
 import { runLearningPathChecks } from "./selfcheck/learningPath.ts";
 // Thao tác trang học (spec 25/10): file riêng.
 import { runStudyChecks } from "./selfcheck/study.ts";
+import { runTranslationRequestChecks } from "./selfcheck/translationRequests.ts";
 import { runDictionaryChecks } from "./selfcheck/dictionary.ts";
 import { runDeckShareChecks } from "./selfcheck/deckShare.ts";
 import { runQa2710Checks } from "./selfcheck/qa2710.ts";
@@ -1098,6 +1107,29 @@ async function runSelfCheck() {
   });
   assertStrictEqual(`${wk.total},${wk.cards.length},${wk.canRemedial},${wk.suggestedDays}`, "9,2,true,30", "Điểm yếu: bỏ thẻ hỏng, suggestedDays kẹp 3..30");
   const [wk1, wk2] = wk.cards;
+  const filterCards = [{ ...wk1, types: ["vocab", "noun"], level: "N2" }, { ...wk2, types: ["grammar", "adverb"], level: "N2" }];
+  assertStrictEqual(filterWeakCards(filterCards, { ...emptyWeaknessFilters(), reasons: ["lapses", "quiz_wrong"], level: ["N2"] }).length, 2, "Lý do lấy hợp, cấp lấy giao");
+  assertStrictEqual(filterWeakCards(filterCards, { ...emptyWeaknessFilters(), reasons: ["lapses"], kind: ["adverb"] }).length, 0, "Loại và lý do phải cùng khớp");
+  assertStrictEqual(filterWeakCards(filterCards, { ...emptyWeaknessFilters(), kanji: ["生"], kind: ["noun"], deck: ["d1"], query: "hoc sinh" })[0]?.cardId, "c1", "Lọc mọi chữ Hán, loại giao nhau, bộ và tìm kiếm bỏ dấu");
+  assertStrictEqual(filterWeakCards(filterCards, { ...emptyWeaknessFilters(), kind: ["noun", "adverb"] }).length, 2, "Chọn nhiều loại ngang hàng lấy hợp, không lặp thẻ");
+  assertStrictEqual(filterWeakCards(filterCards, { ...emptyWeaknessFilters(), kind: ["vocab", "adverb"] }).length, 0, "Nhóm thẻ và loại từ lấy giao");
+  const multiCards = [...filterCards, { ...wk1, cardId:"c3", deckId:"d2", term:"時々", level:"N3", types:["vocab","adverb","reduplicative"] }];
+  assertStrictEqual(filterWeakCards(multiCards, { ...emptyWeaknessFilters(), kind:["vocab","reduplicative"] }).map(c=>c.cardId).join(), "c3", "Từ vựng + Từ láy phải ra đúng từ láy");
+  assertStrictEqual(filterWeakCards(multiCards, { ...emptyWeaknessFilters(), level:["N2","N3"], kanji:["生","時"], deck:["d1","d2"] }).map(c=>c.cardId).join(), "c1,c3", "Nhiều cấp, chữ Hán, bộ thẻ lấy hợp trong từng mục, giao giữa các mục");
+  const pending = [{...wk1,cardId:"p1",remedialPathId:"path1"},{...wk2,cardId:"p2",remedialPathId:"path1"},{...wk1,cardId:"p3",remedialPathId:"path2"}];
+  const combined = mergeWeaknessPool([wk1],pending,new Set(["path1"]));
+  assertStrictEqual(`${combined.cards.length},${combined.mergedIds.size},${filterWeakCards(combined.cards,{...emptyWeaknessFilters(),reasons:["lapses"]}).length}`, "3,2,2", "Gộp phải tăng tổng và kết quả Hay quên, chỉ lấy lộ trình được chọn");
+  assertStrictEqual(mergeWeaknessPool([wk1],[{...wk1,remedialPathId:"path1"}],new Set(["path1"])).mergedIds.size, 0, "Không đếm trùng thẻ vừa có trong điểm yếu vừa có trong phần tồn");
+  assertStrictEqual(mergeWeaknessPool([wk1],pending,new Set()).cards.length, 1, "Bỏ gộp phải bỏ phần tồn khỏi danh sách và bộ đếm");
+  const rubyText = (term:string,reading:string) => autoAlignFurigana(term,reading).filter(s=>hasRubyKanji(s.kanji)&&s.kana!==s.kanji).map(s=>`${s.kanji}:${s.kana}`).join();
+  assertStrictEqual(rubyText("～に至るまで","にいたるまで"), "至:いた", "Furigana phải nằm trên 至, không phải dấu ~ hay trợ từ に");
+  assertStrictEqual(rubyText("～を抜きにしては","をぬきにしては"), "抜:ぬ", "Furigana của 抜 là ぬ, trợ từ を không có ruby");
+  assertStrictEqual(rubyText("取り入れる","とりいれる"), "取:と,入:い", "Căn chữ Hán qua okurigana ở giữa");
+  assertStrictEqual(rubyText("お祝い","オイワイ"), "祝:いわ", "Căn furigana với đọc Katakana và kana đầu/đuôi");
+  assertStrictEqual(rubyText("にを","ニヲ"), "", "Kana và trợ từ không cần furigana");
+  assertStrictEqual(rubyText("生い生","あいういえ"), "", "Không đoán cách gắn khi có hai cách căn khác nhau");
+  assertStrictEqual(furiganaSegments("～に至るまで","にいたるまで",[{kanji:"～",kana:"に"},{kanji:"に",kana:"い"},{kanji:"至",kana:"た"},{kanji:"るまで",kana:"るまで"}]).filter(s=>hasRubyKanji(s.kanji)&&s.kana!==s.kanji).map(s=>`${s.kanji}:${s.kana}`).join(), "至:いた", "Dữ liệu phân đoạn cũ bị lệch phải được căn lại");
+  assertStrictEqual(weaknessFilterGroups(filterCards, "level").map(g=>g.key).join(), "N5,N4,N3,N2,N1,Khác", "Hiện đủ cấp dù số kết quả bằng không");
   assertStrictEqual(`${wk1.reasons.join("+")}|${wk1.ease}|${wk1.medianReactionMs}|${wk2.reading}|${wk2.level}|${wk2.deckTitle}|${wk2.ease}`, "lapses+slow|null|null|null|null|null|1.5", "NON_NULL: trường thiếu -> null; lý do lạ bị bỏ");
   assertStrictEqual(`${wk.groups.kanji.length},${wk.groups.level.map((g) => g.key).join()}`, "0,N5,Khác", "Nhóm hỏng -> rỗng; giữ thứ tự server");
   assertStrictEqual(parseWeaknesses(null).suggestedDays + parseWeaknesses({ suggestedDays: 1 }).suggestedDays, 10, "Thiếu gợi ý -> 7 ngày; dưới 3 -> 3");
@@ -1130,9 +1162,9 @@ async function runSelfCheck() {
   const kc = parseKanjiCards({
     items: [
       {
-        kanji: "学", hanViet: "HỌC", radical: { no: 39, strokes: 3 }, meaningEn: "study", strokeCount: 8,
-        on: [{ reading: "ガク", examples: [{ term: "学生", reading: "がくせい", meaning: "student", level: "N5" }, { term: "大学", reading: "だいがく", meaning: "university", level: "N5" }, { term: "bad", level: "N9" }, { reading: "x" }] }, { reading: "", examples: [] }],
-        kun: [{ reading: "まな", okurigana: "ぶ", examples: [{ term: "学ぶ", reading: "まなぶ", meaning: "to learn", level: "N4" }] }],
+        kanji: "学", hanViet: "HỌC", radical: { no: 39, strokes: 3 }, meaningEn: "study", meaningVi: "học", strokeCount: 8,
+        on: [{ reading: "ガク", examples: [{ term: "学生", reading: "がくせい", meaning: "student", meaningVi: "học sinh", level: "N5" }, { term: "大学", reading: "だいがく", meaning: "university", meaningVi: "đại học", level: "N5" }, { term: "bad", level: "N9" }, { reading: "x" }] }, { reading: "", examples: [] }],
+        kun: [{ reading: "まな", okurigana: "ぶ", examples: [{ term: "学ぶ", reading: "まなぶ", meaning: "to learn", meaningVi: "học", level: "N4" }] }],
       },
       { kanji: "学" },
       { kanji: "々", on: [], kun: [] },
@@ -1142,31 +1174,31 @@ async function runSelfCheck() {
   assertStrictEqual(`${kc.length},${kc[0].on.length},${kc[0].on[0].examples.length},${kc[0].on[0].examples[2].level},${kc[0].radical?.no},${kc[1].hanViet}`, "2,1,3,null,39,null", "Thẻ chữ Hán: bỏ chữ trùng / thiếu, cách đọc rỗng, ví dụ thiếu term; cấp lạ -> null");
   const oc = onKunDeckCards(kc);
   assertStrictEqual(oc.map((c) => `${c.term}|${c.reading}|${c.level}|${c.hanViet}`).join(" / "), "学|ガク|N5|HỌC / 学|まなぶ|N4|HỌC", "Bộ On/Kun: hai thẻ mỗi chữ, reading là kana thật của âm chính (Kun: gốc + okurigana, không dấu chấm); cấp = cấp dễ nhất trong ví dụ của thẻ");
-  assertStrictEqual(oc[0].meaning, "HỌC – study\nÂm On: ガク\n学生 (がくせい): student [N5]\n大学 (だいがく): university [N5]\nbad", "Mặt sau: dòng đầu Hán-Việt + nghĩa (đáp án quiz), dòng hai nhãn Âm On, sau đó từ ví dụ");
-  assertStrictEqual(oc[1].meaning, "HỌC – study\nÂm Kun: まな.ぶ\n学ぶ (まなぶ): to learn [N4]", "Thẻ Kun: nhãn Âm Kun ở mặt sau, chỉ mang ví dụ âm Kun");
+  assertStrictEqual(oc[0].meaning, "HỌC – học\nÂm On: ガク\n学生 (がくせい): học sinh [N5]\n大学 (だいがく): đại học [N5]\nbad", "Mặt sau: dòng đầu Hán-Việt + nghĩa (đáp án quiz), dòng hai nhãn Âm On, sau đó từ ví dụ");
+  assertStrictEqual(oc[1].meaning, "HỌC – học\nÂm Kun: まな.ぶ\n学ぶ (まなぶ): học [N4]", "Thẻ Kun: nhãn Âm Kun ở mặt sau, chỉ mang ví dụ âm Kun");
   // Chữ chỉ có âm On / chỉ có âm Kun -> đúng một thẻ; chữ không có dữ liệu gì -> không thẻ, không lọt vào tiêu đề bộ.
   const onKunOnly = onKunDeckCards(
     parseKanjiCards({
       items: [
-        { kanji: "茶", hanViet: "TRÀ", meaningEn: "tea", on: [{ reading: "チャ", examples: [] }, { reading: "サ", examples: [] }], kun: [] },
-        { kanji: "畑", meaningEn: "field", on: [], kun: [{ reading: "はたけ", okurigana: "", examples: [] }, { reading: "はた" }] },
+        { kanji: "茶", hanViet: "TRÀ", meaningEn: "tea", meaningVi: "trà", on: [{ reading: "チャ", examples: [] }, { reading: "サ", examples: [] }], kun: [] },
+        { kanji: "畑", meaningEn: "field", meaningVi: "cánh đồng", on: [], kun: [{ reading: "はたけ", okurigana: "", examples: [] }, { reading: "はた" }] },
         { kanji: "丼", on: [], kun: [] },
       ],
     })
   );
-  assertStrictEqual(onKunOnly.map((c) => `${c.term}|${c.reading}|${c.meaning.replace(/\n/g, "¶")}`).join(" / "), "茶|チャ|TRÀ – tea¶Âm On: チャ、サ / 畑|はたけ|field¶Âm Kun: はたけ、はた", "Chỉ On / chỉ Kun -> một thẻ mỗi chữ, các âm khác ở dòng hai mặt sau");
+  assertStrictEqual(onKunOnly.map((c) => `${c.term}|${c.reading}|${c.meaning.replace(/\n/g, "¶")}`).join(" / "), "茶|チャ|TRÀ – trà¶Âm On: チャ、サ / 畑|はたけ|cánh đồng¶Âm Kun: はたけ、はた", "Chỉ On / chỉ Kun -> một thẻ mỗi chữ, các âm khác ở dòng hai mặt sau");
   assertStrictEqual(onKunDeckTitle([...new Set(onKunOnly.map((c) => c.term))]), "Chữ Hán On/Kun: 茶・畑", "Tiêu đề bộ On/Kun chỉ nêu chữ có thẻ (KanjiLookupTab)");
   assertStrictEqual(`${extractKanji("").length},${extractKanji("がっこう abc 々〆〇").length}`, "0,0", "Không có chữ Hán (rỗng / kana / Latin / 々〆〇) -> []");
   // Giới hạn cột DeckRequest (@Size đếm đơn vị UTF-16): meaning 2000, reading 200, hanViet 100, title 200.
   const longCard = onKunDeckCards(
-    parseKanjiCards({ items: [{ kanji: "学", hanViet: "H".repeat(150), meaningEn: "m".repeat(5000), on: [{ reading: "ア".repeat(300) }], kun: [] }] })
+    parseKanjiCards({ items: [{ kanji: "学", hanViet: "H".repeat(150), meaningVi: "m".repeat(5000), on: [{ reading: "ア".repeat(300) }], kun: [] }] })
   )[0];
   assertStrictEqual(
     [longCard.meaning.length, longCard.meaning.endsWith("…"), longCard.reading?.length, longCard.reading?.endsWith("…"), longCard.hanViet?.length, longCard.hanViet?.endsWith("…")].join(),
     "2000,true,200,true,100,true",
     "Cắt meaning / reading / hanViet đúng giới hạn, kết thúc bằng …"
   );
-  const wideMeaning = onKunDeckCards(parseKanjiCards({ items: [{ kanji: "叱", meaningEn: "𠮟".repeat(2000), on: [{ reading: "シツ" }], kun: [] }] }))[0].meaning;
+  const wideMeaning = onKunDeckCards(parseKanjiCards({ items: [{ kanji: "叱", meaningVi: "𠮟".repeat(2000), on: [{ reading: "シツ" }], kun: [] }] }))[0].meaning;
   assertStrictEqual(
     `${wideMeaning.length <= 2000},${wideMeaning.endsWith("…")},${Array.from(wideMeaning).every((cp) => cp.length === 2 || !/[\uD800-\uDFFF]/.test(cp))}`,
     "true,true,true",
@@ -1189,9 +1221,9 @@ async function runSelfCheck() {
   const rcRad = { no: 85, char: "水", nameVi: "thủy", meaningVi: "nước", hanViet: "THỦY" };
   const rc = parseRadicalCards({
     items: [
-      { kanji: "海", hanViet: "HẢI", meaningEn: "sea", strokeCount: 9, radical: rcRad, mnemonicVi: "Nước mênh mông là biển.", mnemonicSource: "template", examples: [{ term: "海", reading: "うみ", meaning: "sea", level: "N5" }] },
-      { kanji: "池", hanViet: "TRÌ", meaningEn: "pond", radical: rcRad, mnemonicVi: null, mnemonicSource: null, examples: [] },
-      { kanji: "一", hanViet: "NHẤT", meaningEn: "one", radical: null, mnemonicSource: "gemini", examples: [] },
+      { kanji: "海", hanViet: "HẢI", meaningEn: "sea", meaningVi: "biển", strokeCount: 9, radical: rcRad, mnemonicVi: "Nước mênh mông là biển.", mnemonicSource: "template", examples: [{ term: "海", reading: "うみ", meaning: "sea", meaningVi: "biển", level: "N5" }] },
+      { kanji: "池", hanViet: "TRÌ", meaningEn: "pond", meaningVi: "ao", radical: rcRad, mnemonicVi: null, mnemonicSource: null, examples: [] },
+      { kanji: "一", hanViet: "NHẤT", meaningEn: "one", meaningVi: "một", radical: null, mnemonicSource: "gemini", examples: [] },
     ],
     groups: [{ radical: rcRad, kanji: ["海", "池", "湖"] }, { radical: null, kanji: ["一"] }],
     reason: "quota",
@@ -1199,17 +1231,17 @@ async function runSelfCheck() {
   assertStrictEqual(`${rc.items.length},${rc.items[2].mnemonicSource},${rc.groups.map((g) => g.kanji.join("")).join("|")},${rc.reason}`, "3,null,海池|一,quota", "Thẻ bộ thủ: nguồn mẹo chỉ giữ khi có mẹo; nhóm chỉ giữ chữ có thẻ");
   const rd = radicalDeckCards(rc);
   assertStrictEqual(rd.map((d) => `${d.title}#${d.level}#${d.cards.length}`).join(" / "), "Bộ thủ 水 THỦY (nước): 海・池#N5#2 / Chữ Hán chưa rõ bộ thủ: 一#null#1", "Một bộ thẻ mỗi nhóm bộ thủ, cấp = cấp dễ nhất");
-  assertStrictEqual(rd[0].cards[0].meaning, "HẢI – sea\nBộ thủ: 水 (THỦY – nước)\nMẹo nhớ: Nước mênh mông là biển.\n海 (うみ): sea [N5]", "Mặt sau thẻ bộ thủ: Hán-Việt + nghĩa, bộ thủ, mẹo nhớ, ví dụ");
-  assertStrictEqual(`${rd[0].cards[1].meaning}|${rd[1].cards[0].meaning}`, "TRÌ – pond\nBộ thủ: 水 (THỦY – nước)|NHẤT – one", "Không mẹo / không bộ thì bỏ dòng đó");
+  assertStrictEqual(rd[0].cards[0].meaning, "HẢI – biển\nBộ thủ: 水 (THỦY – nước)\nMẹo nhớ: Nước mênh mông là biển.\n海 (うみ): biển [N5]", "Mặt sau thẻ bộ thủ: Hán-Việt + nghĩa, bộ thủ, mẹo nhớ, ví dụ");
+  assertStrictEqual(`${rd[0].cards[1].meaning}|${rd[1].cards[0].meaning}`, "TRÌ – ao\nBộ thủ: 水 (THỦY – nước)|NHẤT – một", "Không mẹo / không bộ thì bỏ dòng đó");
   assertStrictEqual(parseRadicalCards({ items: [{ kanji: "海", radical: { no: 85, char: "水" } }, { kanji: "一" }] }).groups.map((g) => `${g.radical?.no ?? "-"}:${g.kanji.join("")}`).join(), "85:海,-:一", "Thiếu groups -> tự gom theo bộ của thẻ");
   assertStrictEqual(
     `${rd.map((d) => d.hasMnemonic).join()}|${radicalDeckDescription(rd[0])}|${radicalDeckDescription({ radical: rcRad, hasMnemonic: false })}|${radicalDeckDescription(rd[1])}`,
     "true,false|Thẻ bộ thủ 水 (THỦY – nước): Hán-Việt, nghĩa, mẹo nhớ và từ ví dụ JLPT.|Thẻ bộ thủ 水 (THỦY – nước): Hán-Việt, nghĩa và từ ví dụ JLPT.|Thẻ chữ Hán chưa tra được bộ thủ: Hán-Việt, nghĩa và từ ví dụ JLPT.",
     "Mô tả bộ thẻ bộ thủ chỉ nhắc mẹo nhớ khi có thẻ mang mẹo"
   );
-  const dupGroup = radicalDeckCards(parseRadicalCards({ items: [{ kanji: "海", meaningEn: "sea" }], groups: [{ radical: rcRad, kanji: ["海", "海"] }] }));
+  const dupGroup = radicalDeckCards(parseRadicalCards({ items: [{ kanji: "海", meaningEn: "sea", meaningVi: "biển" }], groups: [{ radical: rcRad, kanji: ["海", "海"] }] }));
   assertStrictEqual(`${dupGroup.length},${dupGroup[0].cards.length}`, "1,1", "Nhóm lặp chữ -> một thẻ, không nhân đôi");
-  const longRad = radicalDeckCards(parseRadicalCards({ items: [{ kanji: "海", meaningEn: "sea" }], groups: [{ radical: { ...rcRad, meaningVi: "n".repeat(300) }, kanji: ["海"] }] }))[0];
+  const longRad = radicalDeckCards(parseRadicalCards({ items: [{ kanji: "海", meaningEn: "sea", meaningVi: "biển" }], groups: [{ radical: { ...rcRad, meaningVi: "n".repeat(300) }, kanji: ["海"] }] }))[0];
   assertStrictEqual(`${longRad.title.length <= 200},${longRad.title.endsWith("…")}`, "true,true", "Tiêu đề bộ thẻ bộ thủ ≤ 200");
   assertStrictEqual(`${mnemonicSourceLabel("template")}|${mnemonicSourceLabel(null)}|${mnemonicReasonLabel(null)}|${!!mnemonicReasonLabel("quota")}|${radicalLabel({ char: "水", hanViet: "THỦY", meaningVi: "" })}`, "Mẹo gợi ý tự động|null|null|true|水 (THỦY)", "Nhãn nguồn mẹo / lý do / bộ thủ");
 
@@ -1254,6 +1286,7 @@ async function runSelfCheck() {
   await runLearningPathChecks(assertTrue);
   runStudyChecks(assertTrue);
   runDictionaryChecks(assertTrue);
+  await runTranslationRequestChecks(assertTrue);
   runDeckShareChecks(assertTrue);
   runQa2710Checks(assertTrue);
   runDiagramChecks(assertTrue);
@@ -1280,6 +1313,13 @@ async function runSelfCheck() {
   assertStrictEqual(estMins(20, 10), 15, "30 thẻ = 15 phút học");
   assertStrictEqual(estMins(120, 40), 45, "Nhiều thẻ kẹp trần tối đa 45 phút");
 
+  const viGraph = parseHanVietGraph({ nodes: [{ id: "w:人", type: "word", label: "人", meaningVi: "người", meaning: "person" }] });
+  assertStrictEqual(wordNodesOf(viGraph)[0]?.meaning, "người", "Hán-Việt ưu tiên nghĩa Việt");
+  const viKanji = parseKanjiCards({ items: [{ kanji: "人", meaningVi: "người", meaningEn: "person", on: [], kun: [] }] });
+  assertStrictEqual(onKunDeckCards(viKanji)[0]?.meaning, "người", "Thẻ Kanji tạo từ nghĩa Việt");
+  const viRadical = parseRadicalCards({ items: [{ kanji: "人", meaningVi: "người", meaningEn: "person", examples: [{ term: "大人", meaningVi: "người lớn", meaning: "adult" }] }] });
+  assertStrictEqual(viRadical.items[0]?.examples[0]?.meaning, "người lớn", "Ví dụ bộ thủ ưu tiên nghĩa Việt");
+  assertStrictEqual(radicalDeckCards(viRadical)[0]?.cards[0]?.meaning.includes("người"), true, "Thẻ bộ thủ giữ nghĩa Việt khi lưu");
   console.log(" All self-check assertions passed successfully!");
 }
 

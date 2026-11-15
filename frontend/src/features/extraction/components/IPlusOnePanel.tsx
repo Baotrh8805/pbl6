@@ -162,7 +162,7 @@ export const IPlusOnePanel: React.FC<IPlusOnePanelProps> = ({ jobId, items, user
                       {s.target.reading && s.target.reading !== s.target.lemma && ` (${s.target.reading})`}
                     </span>
                     <LevelChip level={s.target.level} />
-                    {s.target.meaningEn && <span className="break-words min-w-0">{s.target.meaningEn}</span>}
+                    <span className="break-words min-w-0">{s.target.meaningVi?.trim() || "Chưa có nghĩa tiếng Việt"}</span>
                     <span aria-hidden="true">·</span>
                     <span className="text-outline">{sentenceCountsLabel(s)}</span>
                   </div>

@@ -23,10 +23,12 @@ public class DictionaryController {
 
     private final DictionaryService dictionary;
     private final DictionaryCommunityService community;
+    private final com.pbl6.flashcard.service.dictionary.VietnameseMeaningService vietnamese;
 
-    public DictionaryController(DictionaryService dictionary, DictionaryCommunityService community) {
+    public DictionaryController(DictionaryService dictionary, DictionaryCommunityService community,com.pbl6.flashcard.service.dictionary.VietnameseMeaningService vietnamese) {
         this.dictionary = dictionary;
         this.community = community;
+        this.vietnamese=vietnamese;
     }
 
     private static long uid(CustomUserDetails me) {
@@ -35,9 +37,9 @@ public class DictionaryController {
 
     /** {items, total, page, size, modeUsed: ja | en | vi | vi+en}; mode auto: có chữ Nhật → ja, không thì Việt + Anh. */
     @GetMapping("/search")
-    public ObjectNode search(@RequestParam String q, @RequestParam(defaultValue = "auto") String mode,
+    public ObjectNode search(@AuthenticationPrincipal CustomUserDetails me,@RequestParam String q, @RequestParam(defaultValue = "auto") String mode,
                              @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return dictionary.search(q, mode, page, size);
+        return (ObjectNode)vietnamese.enrich(uid(me),dictionary.search(q, mode, page, size));
     }
 
     /** Tab Câu: {items[{id, jpn, eng, vi, words[{key, form, head}]}], total, page, size} — câu ví dụ chứa cụm q. */
@@ -51,7 +53,9 @@ public class DictionaryController {
     @GetMapping("/entries/{key}")
     public ObjectNode entry(@AuthenticationPrincipal CustomUserDetails me, @PathVariable String key,
                             @RequestParam(required = false) String q) {
-        return dictionary.entry(uid(me), key, q);
+        ObjectNode result=(ObjectNode)vietnamese.enrich(uid(me),dictionary.entry(uid(me), key, q));
+        if(result.hasNonNull("meaningVi")) result.put("viState","OK");
+        return result;
     }
 
     @PostMapping("/entries/{key}/translate-examples")
@@ -79,7 +83,9 @@ public class DictionaryController {
      */
     @PostMapping("/translate")
     public ObjectNode translate(@AuthenticationPrincipal CustomUserDetails me, @Valid @RequestBody DictDtos.TranslateTextRequest body) {
-        return dictionary.translateText(uid(me), body.text(), body.direction());
+        ObjectNode result=(ObjectNode)vietnamese.enrich(uid(me),dictionary.translateText(uid(me), body.text(), body.direction()));
+        for(var token:result.path("tokens")) if(token instanceof ObjectNode node && node.hasNonNull("meaningVi")) node.set("dictVi",node.get("meaningVi"));
+        return result;
     }
 
     @GetMapping("/stats")
@@ -147,7 +153,7 @@ public class DictionaryController {
     @GetMapping("/favorites")
     public ObjectNode favorites(@AuthenticationPrincipal CustomUserDetails me, @RequestParam(defaultValue = "0") int page,
                                 @RequestParam(defaultValue = "50") int size) {
-        return dictionary.favorites(uid(me), page, size);
+        return (ObjectNode)vietnamese.enrich(uid(me),dictionary.favorites(uid(me), page, size));
     }
 
     @PutMapping("/favorites/{key}")
@@ -164,7 +170,7 @@ public class DictionaryController {
 
     @GetMapping("/history")
     public ObjectNode history(@AuthenticationPrincipal CustomUserDetails me, @RequestParam(defaultValue = "100") int size) {
-        return dictionary.history(uid(me), size);
+        return (ObjectNode)vietnamese.enrich(uid(me),dictionary.history(uid(me), size));
     }
 
     @DeleteMapping("/history")

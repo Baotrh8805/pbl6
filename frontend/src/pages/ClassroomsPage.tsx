@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { ProBadge } from "@/components/ui/ProBadge";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { fetchMyTeachingClassrooms, fetchMyEnrolledClassrooms } from "@/services/classroomService";
@@ -92,9 +93,7 @@ export const ClassroomsPage: React.FC = () => {
                         <span className="material-symbols-outlined text-[18px]">add</span>
                         <span>Tạo lớp học mới</span>
                         {!isPremium && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 font-bold text-[10px] ml-1">
-                                PRO
-                            </span>
+                            <ProBadge />
                         )}
                     </button>
                 </div>

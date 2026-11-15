@@ -287,6 +287,9 @@ export interface ExtractionOptions {
     ocrMode: ExtractionOcrMode;
     /** Bố cục tài liệu: danh sách từ vựng (cụm + nghĩa in sẵn) hay văn xuôi. */
     extractMode: ExtractionExtractMode;
+    splitChapters?: boolean;
+    startPage?: number;
+    endPage?: number;
 }
 
 export type ExtractionStatus = "QUEUED" | "RUNNING" | "DONE" | "FAILED" | "CANCELLED";
@@ -402,6 +405,8 @@ export interface ExtractionItem {
 export interface ExtractionItemPatch {
     id: string;
     selected?: boolean;
+    example?: string;
+    exampleVi?: string;
     term?: string;
     reading?: string | null;
     meaningVi?: string | null;
@@ -598,8 +603,8 @@ export interface LearningPathForecastDay {
     overCap: boolean;
 }
 
-/** GET /{id}/session?kind=: today = đến hạn -> nợ -> mới; catchup = mọi thẻ nợ; due = mọi thẻ đến hạn; chapter = cả chương. */
-export type SessionKind = "today" | "catchup" | "due" | "chapter";
+/** GET /{id}/session?kind=: today = đến hạn -> nợ -> mới; catchup = mọi thẻ nợ; due = mọi thẻ đến hạn; chapter = cả chương; review = ôn tập củng cố. */
+export type SessionKind = "today" | "catchup" | "due" | "chapter" | "review";
 
 /** new = chưa chấm lần nào; due = đến hạn ôn; cram = đã ôn nhưng chưa đến hạn (chỉ ghi log, không đổi SRS). */
 export type SessionCardMode = "new" | "due" | "cram";
@@ -784,8 +789,6 @@ export interface AdminHealth {
     aiService: "ok" | "down";
     /** 27/10: SMTP đã cấu hình chưa (thiếu -> email xác thực / quên mật khẩu / nhắc học chỉ ghi log). */
     mail?: "ok" | "missing";
-    /** Đồ thị tri thức (spec 2026-10-27): ai-service nối được Neo4j không; chi tiết ở /admin/graph/status. */
-    graph?: "ok" | "down";
     version: string;
     /** Sao lưu (file LAST_OK của scripts/backup.*): unmonitored = chưa cấu hình app.backup.marker. */
     backup: "ok" | "stale" | "missing" | "unmonitored";
@@ -1036,7 +1039,7 @@ export interface HanVietSuggestion {
 export type LearningPathSourceType = ExtractionSourceType | "remedial";
 
 /** lapses = hay quên (≥ 3 lần "again" / 14 ngày hoặc ease < 1.8); low_ease = khó nhớ; slow = phản xạ chậm; quiz_wrong = sai quiz ≥ 2 lần. */
-export type WeaknessReason = "lapses" | "low_ease" | "slow" | "quiz_wrong" | "low_recall";
+export type WeaknessReason = "lapses" | "very_lapses" | "low_ease" | "slow" | "quiz_wrong" | "low_recall";
 
 /** Cách gom thẻ yếu thành chương của lộ trình bổ khuyết (cũng là các nhóm của GET /weaknesses). */
 export type WeaknessGroupBy = "level" | "kind" | "kanji" | "deck";
@@ -1060,6 +1063,9 @@ export interface WeakCard {
     quizWrong: number;
     /** HLR (V38): p nhớ dự đoán bây giờ; có khi lý do low_recall. */
     recall?: number | null;
+    types?: string[];
+    remedialPathId?: string | null;
+    remedialTitle?: string | null;
 }
 
 /** Một nhóm: level "N5".."N1" | "Khác"; kind vocab | grammar; kanji một chữ Hán | "Khác"; deck = deckId (+ title). */
@@ -1073,10 +1079,12 @@ export interface WeaknessResponse {
     total: number;
     cards: WeakCard[];
     groups: Record<WeaknessGroupBy, WeaknessGroup[]>;
-    /** Đủ 8 thẻ yếu để tạo lộ trình bổ khuyết. */
+    /** Có ít nhất 1 thẻ yếu để tạo lộ trình bổ khuyết. */
     canRemedial: boolean;
     /** Gợi ý số ngày cho lộ trình bổ khuyết, đã kẹp 3..30. */
     suggestedDays: number;
+    pendingPaths?: { pathId: string; title: string; remaining: number; overdue: boolean; transferred: number }[];
+    pendingCards?: WeakCard[];
 }
 
 /** FrictionResponse.FrictionCard: ratio = trung vị thẻ / trung vị cá nhân (null khi chưa có trung vị cá nhân). */
@@ -1111,6 +1119,25 @@ export interface CreateRemedialDto {
     days: number;
     groupBy: WeaknessGroupBy;
     title?: string;
+    cardIds?: string[];
+    mergePathIds?: string[];
+    placements?: RemedialPlacement[];
+}
+
+export interface RemedialPlacement {
+    cardId: string;
+    chapterKey: string;
+    chapterTitle: string;
+    chapterPosition: number;
+    day: number;
+    position: number;
+}
+export interface RemedialPreview {
+    startDate: string;
+    days: number;
+    dailyCap: number;
+    overflow: boolean;
+    chapters: { key: string; title: string; position: number; scheduledDay?: number; groupLabel?: string; cards: { source: WeakCard; day: number; position: number; weight: number }[] }[];
 }
 
 // ===== Chữ Hán & bộ thủ (C4, C5 — proxy /api/nlp/kanji-cards, /api/nlp/radicals*) =====
@@ -1144,6 +1171,7 @@ export interface KanjiInfoCard {
     on: KanjiOnReading[];
     kun: KanjiKunReading[];
     meaningEn: string | null;
+    meaningVi?: string | null;
     strokeCount: number | null;
 }
 
@@ -1188,6 +1216,7 @@ export interface RadicalCard {
     kanji: string;
     hanViet: string | null;
     meaningEn: string | null;
+    meaningVi?: string | null;
     strokeCount: number | null;
     radical: RadicalRef | null;
     mnemonicVi: string | null;

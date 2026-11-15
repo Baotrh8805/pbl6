@@ -10,7 +10,7 @@ from typing import Optional
 from app.core.config import settings
 
 MAX_TEXT_CHARS = 50_000
-MAX_FILE_BYTES = 15 * 1024 * 1024
+MAX_FILE_BYTES = 30 * 1024 * 1024
 
 
 class ReaderError(ValueError):
@@ -98,7 +98,7 @@ def read_upload(fp) -> bytes:
     trước khi biết là quá cỡ."""
     data = fp.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES:
-        raise FileTooLarge("File vượt quá 15 MB")
+        raise FileTooLarge("File vượt quá 30 MB")
     return data
 
 
@@ -125,7 +125,8 @@ def _sniff(filename: Optional[str], data: bytes) -> str:
 
 def read_source(filename: Optional[str], data: Optional[bytes], text: Optional[str],
                 ocr_mode: str = "auto", ocr_fallback_confidence: Optional[float] = None,
-                gemini_model: Optional[str] = None) -> TextResult:
+                gemini_model: Optional[str] = None,
+                start_page: Optional[int] = None, end_page: Optional[int] = None) -> TextResult:
     """``ocr_fallback_confidence``: ngưỡng conf Tesseract (0..1) dưới đó nhờ Gemini chép lại, cho ảnh và PDF scan;
     None → settings.OCR_FALLBACK_CONFIDENCE. ``gemini_model``: model Gemini chính cho lượt chép lại đó (gemini.resolve_model;
     None → GEMINI_MODEL)."""
@@ -134,7 +135,7 @@ def read_source(filename: Optional[str], data: Optional[bytes], text: Optional[s
     from app.extract.readers import docx_reader, image_reader, pdf_reader, text_reader
 
     if data is not None and len(data) > MAX_FILE_BYTES:
-        raise FileTooLarge("File vượt quá 15 MB")
+        raise FileTooLarge("File vượt quá 30 MB")
     if data:
         kind = _sniff(filename, data)
         # Ngân sách Gemini chung cho mọi trang của tài liệu này (gemini.OCR_PROFILE), tính từ lúc bắt đầu đọc
@@ -144,11 +145,21 @@ def read_source(filename: Optional[str], data: Optional[bytes], text: Optional[s
         elif kind == "docx":
             result = docx_reader.read_docx(data)
         elif kind == "pdf":
-            result = pdf_reader.read_pdf(data, ocr_mode)
+            result = pdf_reader.read_pdf(data, ocr_mode, start_page, end_page)
             if result.needs_ocr:
                 # Điểm cắm OCR giai đoạn 2: image_reader.ocr_pages(result.page_images, ocr_mode)
                 result = image_reader.ocr_pages(result, ocr_mode, fallback_confidence=ocr_fallback_confidence,
                                                 gemini_model=gemini_model, deadline=deadline)
+            elif not has_japanese(result.text) and pdf_reader.may_hide_japanese(data, start_page, end_page) and image_reader.available():
+                ocr_target = pdf_reader.read_pdf(data, ocr_mode, start_page, end_page)
+                ocr_target.needs_ocr = True
+                s_idx = max(0, (start_page - 1) if (start_page is not None and start_page > 0) else 0)
+                e_idx = s_idx + ocr_target.pages
+                ocr_target.page_images = pdf_reader._render_pages(data, ocr_target.pages, s_idx, e_idx)
+                ocr_res = image_reader.ocr_pages(ocr_target, ocr_mode, fallback_confidence=ocr_fallback_confidence,
+                                                 gemini_model=gemini_model, deadline=deadline)
+                if has_japanese(ocr_res.text):
+                    result = ocr_res
         elif kind == "image":
             result = image_reader.read_image(data, ocr_mode, fallback_confidence=ocr_fallback_confidence,
                                              gemini_model=gemini_model, deadline=deadline)

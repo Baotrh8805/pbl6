@@ -28,7 +28,7 @@ import { extractKanji, hasCjkIdeograph } from "@/lib/textUtils";
 import { HanVietBadge } from "@/features/hanviet/components/HanVietBadge";
 import { useDeckLearningPath } from "@/features/roadmap/useDeckLearningPath";
 import { DeckPathNotice } from "@/features/roadmap/components/DeckPathNotice";
-import { deleteCardMessage, deleteDeckMessage } from "@/features/roadmap/roadmapUtils";
+import { deleteCardMessage } from "@/features/roadmap/roadmapUtils";
 
 const LEVEL_BADGES: Record<string, string> = {
   N5: "bg-blue-100 text-blue-900 border-blue-300",
@@ -163,9 +163,29 @@ export const DeckDetailPage: React.FC = () => {
     };
 
     const handleDeleteDeck = async () => {
+        const message = (
+          <div className="flex flex-col gap-2.5 text-sm text-slate-600">
+            <p>Bộ thẻ <strong>"{deck.title}"</strong> và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn.</p>
+            {pathLink ? (
+              <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-xs flex flex-col gap-1">
+                <div className="font-bold flex items-center gap-1.5 text-amber-800">
+                  <span className="material-symbols-outlined text-[16px]">info</span>
+                  Lưu ý về lộ trình học:
+                </div>
+                <p>
+                  Bộ thẻ này thuộc lộ trình <strong>«{pathLink.pathTitle}»</strong>. Khi xoá bộ thẻ, hệ thống chỉ xoá các từ vựng thuộc bộ thẻ này khỏi lộ trình; toàn bộ từ vựng thuộc các bộ thẻ khác và lộ trình học vẫn được giữ nguyên vẹn.
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 italic">
+                * Lưu ý: Nếu bộ thẻ này thuộc bất kỳ lộ trình học nào, chỉ các từ vựng của bộ thẻ này bị xoá khỏi lộ trình, các từ vựng thuộc các bộ thẻ khác và lộ trình vẫn được bảo lưu nguyên vẹn.
+              </p>
+            )}
+          </div>
+        );
         const ok = await dialog.confirm({
             title: "Xoá bộ thẻ?",
-            message: deleteDeckMessage(deck.title, pathLink),
+            message,
             confirmLabel: "Xoá bộ thẻ",
             tone: "danger",
             action: () => deleteDeck(deck.id),

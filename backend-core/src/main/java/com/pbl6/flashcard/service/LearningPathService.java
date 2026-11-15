@@ -12,6 +12,8 @@ import com.pbl6.flashcard.dto.folder.FolderRequest;
 import com.pbl6.flashcard.dto.insights.WeaknessResponse.WeakCard;
 import com.pbl6.flashcard.dto.learningpath.LearningPathChapterResponse;
 import com.pbl6.flashcard.dto.learningpath.LearningPathRequests;
+import com.pbl6.flashcard.dto.learningpath.PathPlacement;
+import com.pbl6.flashcard.repository.DeckRepository;
 import com.pbl6.flashcard.dto.learningpath.LearningPathResponse;
 import com.pbl6.flashcard.dto.learningpath.LearningPathResponse.Completion;
 import com.pbl6.flashcard.dto.learningpath.LearningPathResponse.Day;
@@ -78,6 +80,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 /**
@@ -105,8 +109,8 @@ public class LearningPathService {
     static final int MAX_TOTAL_DAYS = 365;
     /** Số câu tối đa của bài kiểm tra chương (spec §4.1: size = min(10, số thẻ)). */
     static final int CHAPTER_QUIZ_SIZE = 10;
-    /** Lộ trình bổ khuyết (§3.8): từ 8 thẻ yếu mới đề xuất / tạo, tối đa 150 thẻ, 3..30 ngày, tối đa 12 chương (nhóm). */
-    public static final int REMEDIAL_MIN_CARDS = 8;
+    /** Lộ trình bổ khuyết: từ 1 thẻ yếu, tối đa 150 thẻ, 3..30 ngày, tối đa 12 chương (nhóm). */
+    public static final int REMEDIAL_MIN_CARDS = 1;
     static final int REMEDIAL_MAX_CARDS = 150;
     public static final int REMEDIAL_MIN_DAYS = 3;
     public static final int REMEDIAL_MAX_DAYS = 30;
@@ -123,6 +127,8 @@ public class LearningPathService {
     private final FolderService folderService;
     private final FolderRepository folders;
     private final FlashcardRepository flashcards;
+    private final DeckRepository placementDecks;
+    private final RemedialTracking remedialTracking;
     private final UserRepository users;
     private final SettingsService settings;
     private final NotificationService notifications;
@@ -138,12 +144,13 @@ public class LearningPathService {
     public LearningPathService(LearningPathRepository paths, LearningPathChapterRepository chapters,
                                LearningPathCardRepository cards, ExtractionJobRepository jobs,
                                ExtractionItemRepository items, ExtractionService extraction, DeckService deckService,
-                               FolderService folderService, FolderRepository folders, FlashcardRepository flashcards,
+                               FolderService folderService, FolderRepository folders, FlashcardRepository flashcards, DeckRepository placementDecks,
                                UserRepository users, SettingsService settings, NotificationService notifications,
                                QuizAttemptService quizAttempts, PlatformTransactionManager txm, InstanceId instance,
-                               com.pbl6.flashcard.service.hlr.RecallService recall,
+                               com.pbl6.flashcard.service.hlr.RecallService recall, RemedialTracking remedialTracking,
                                @Value("${app.learning-path.zone:Asia/Ho_Chi_Minh}") String zone) {
         this.recall = recall;
+        this.remedialTracking = remedialTracking;
         this.notifications = notifications;
         this.instance = instance;
         this.quizAttempts = quizAttempts;
@@ -157,6 +164,7 @@ public class LearningPathService {
         this.folderService = folderService;
         this.folders = folders;
         this.flashcards = flashcards;
+        this.placementDecks = placementDecks;
         this.users = users;
         this.settings = settings;
         this.tx = new TransactionTemplate(txm);
@@ -299,6 +307,7 @@ public class LearningPathService {
             chapters.flush();
         }
         Map<String, Object> stats = job.getStats() != null ? job.getStats() : Map.of();
+        path.setManualLayout(false);
         boolean detected = Boolean.TRUE.equals(stats.get("chaptersDetected"));
         List<LearningPathChapter> built = detected ? draftFromStats(path, stats.get("chapters"), all) : draftByDays(path, all);
         path.setChaptersDetected(detected);
@@ -610,7 +619,7 @@ public class LearningPathService {
      */
     private List<LearningPathChapter> fitDayChapters(LearningPath path, List<LearningPathChapter> rows,
                                                      List<ExtractionItem> all, String userLevel) {
-        if (Boolean.TRUE.equals(path.getChaptersDetected()) || rows.isEmpty()) return rows;
+        if (path.isManualLayout() || Boolean.TRUE.equals(path.getChaptersDetected()) || rows.isEmpty()) return rows;
         List<LearningPathChapter> next = layoutDayChapters(path, rows, all, userLevel);
         // id gán tay → save() là merge: chương mới nhận bản managed TRẢ VỀ (sửa tiếp — deckId khi kích hoạt — phải trên bản đó)
         List<LearningPathChapter> saved = chapters.saveAll(next);
@@ -717,7 +726,7 @@ public class LearningPathService {
      * nghĩa, các lần ấy vẫn chỉ đọc, không khoá dòng.
      */
     private boolean dayLayoutDue(LearningPath p) {
-        if (!LearningPath.DRAFT.equals(p.getStatus()) || Boolean.TRUE.equals(p.getChaptersDetected()) || p.getJobId() == null) {
+        if (p.isManualLayout() || !LearningPath.DRAFT.equals(p.getStatus()) || Boolean.TRUE.equals(p.getChaptersDetected()) || p.getJobId() == null) {
             return false;
         }
         return jobs.findById(p.getJobId()).map(ExtractionJob::isTerminal).orElse(false);
@@ -1031,6 +1040,16 @@ public class LearningPathService {
         LearningPath path = lockedOwned(uid, id);
         requireDraft(path);
         ExtractionJob job = jobIfIdle(path, ENRICHING);
+        if (patches.stream().anyMatch(p -> p.term() != null || p.reading() != null || p.meaningVi() != null
+                || p.example() != null || p.exampleVi() != null)) {
+            List<ExtractionItem> all = items.findByJobIdOrderByPositionAsc(requireJobId(path));
+            DraftSchedule schedule = draftSchedule(path, chapters.findByPathIdOrderByPositionAsc(id), all, userLevel(path));
+            for (ExtractionItem item : all) {
+                Integer day = schedule.result() == null ? null : schedule.result().dayOf().get(item.getId().toString());
+                if (day != null) item.setScheduledDay(day);
+            }
+            path.setManualLayout(true);
+        }
         List<ExtractionItemResponse> out = extraction.patchPathItems(uid, requireJobId(path), patches);
         fitAfterEdit(path, job);
         return out;
@@ -1048,11 +1067,181 @@ public class LearningPathService {
      * chỉ hỏi id chương lấy từ GET /{id} hay response của lối ghi (đều đã đúng bố cục); chia lại ở đây có thể xoá đúng chương mà thẻ
      * đang mở hỏi tới (404) khi job vừa xong giữa hai lời gọi, trong khi danh sách chương client đang hiện vẫn là bản cũ.
      */
-    @Transactional(readOnly = true)
     public List<ExtractionItemResponse> chapterItems(Long uid, UUID id, UUID cid) {
         LearningPath path = owned(uid, id);
         ownedChapter(path, cid);
-        return items.findByChapterIdOrderByPositionAsc(cid).stream().map(ExtractionItemResponse::of).toList();
+        var rows=items.findByChapterIdOrderByPositionAsc(cid);
+        extraction.fillReferenceMeanings(rows);
+        return rows.stream().map(ExtractionItemResponse::of).toList();
+    }
+
+    private static void requireMovable(LearningPath path) {
+        if (!LearningPath.DRAFT.equals(path.getStatus()) && !LearningPath.ACTIVE.equals(path.getStatus()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ chuyển thẻ trong bản nháp hoặc lộ trình đang học.");
+    }
+
+    public record ChapterRepair(boolean needed, int chapterCount, int cardCount, String title) {}
+
+    @Transactional(readOnly = true)
+    public ChapterRepair chapterRepair(Long uid, UUID id) {
+        LearningPath path = owned(uid, id);
+        requireMovable(path);
+        var rows = chapters.findByPathIdOrderByPositionAsc(id);
+        ExtractionJob job = path.getJobId() == null ? null : jobs.findById(path.getJobId()).orElse(null);
+        String text = job == null || job.getExtractedText() == null ? "" : job.getExtractedText();
+        var body = Pattern.compile("(?im)^\\s*step\\s*1\\s*$").matcher(text);
+        boolean needed = false;
+        if (rows.size() > 1 && body.find()) {
+            String front = text.substring(0, body.start());
+            String rest = text.substring(body.end());
+            needed = Pattern.compile("(?im)^\\s*contents\\s*$").matcher(front).find()
+                    && rows.stream().allMatch(c -> c.getTitle().matches("(?i)^UNIT.*"))
+                    && !Pattern.compile("(?im)^\\s*unit\\s*[0-9IOS]+").matcher(rest).find();
+        }
+        return new ChapterRepair(needed, rows.size(), placements(uid, id).size(), "Từ vựng trong tài liệu");
+    }
+
+    /** Explicit repair of legacy OCR contents headings; preserve every card identity, date and review. */
+    @Transactional
+    public LearningPathResponse repairChapters(Long uid, UUID id, LocalDate date) {
+        LearningPath path = lockedOwned(uid, id);
+        ChapterRepair proposal = chapterRepair(uid, id);
+        if (!proposal.needed()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Cấu trúc chương đã thay đổi. Hãy tải lại bản xem trước.");
+        jobIfIdle(path, ENRICHING);
+        var rows = chapters.findByPathIdOrderByPositionAsc(id);
+        LearningPathChapter target = rows.stream().max(Comparator.comparingInt(c -> c.getCardCount() == null ? 0 : c.getCardCount())).orElseThrow();
+        List<String> moved = placements(uid, id).stream().filter(p -> !target.getId().equals(p.chapterId())).map(PathPlacement::id).toList();
+        if (!moved.isEmpty()) moveCards(uid, id, new LearningPathRequests.MoveCards(moved, target.getId(), null), date);
+        // Also retain excluded draft words and provenance instead of dropping them with their old heading.
+        for (ExtractionItem item : items.findByJobIdOrderByPositionAsc(requireJobId(path))) item.setChapterId(target.getId());
+        items.flush();
+        chapters.deleteAll(rows.stream().filter(c -> !c.getId().equals(target.getId())).toList());
+        target.setTitle(proposal.title()); target.setPosition(1);
+        if (target.getDeckId() != null) {
+            var deck = placementDecks.findByIdForUpdate(target.getDeckId()).orElseThrow();
+            if (!uid.equals(deck.getOwnerId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền sửa bộ thẻ này.");
+            deck.setTitle(proposal.title()); deck.touch();
+        }
+        path.setChaptersDetected(false); path.setManualLayout(true);
+        chapters.flush();
+        return toResponse(path, date, true, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PathPlacement> placements(Long uid, UUID id) {
+        LearningPath path = owned(uid, id);
+        requireMovable(path);
+        if (LearningPath.DRAFT.equals(path.getStatus())) {
+            List<ExtractionItem> all = items.findByJobIdOrderByPositionAsc(requireJobId(path));
+            DraftSchedule schedule = draftSchedule(path, chapters.findByPathIdOrderByPositionAsc(id), all, userLevel(path));
+            return all.stream().filter(i -> i.isSelected() && i.getChapterId() != null).map(i -> new PathPlacement(
+                    i.getId().toString(), i.getChapterId(), i.getTerm(), i.getReading(),
+                    i.getMeaningVi() != null && !i.getMeaningVi().isBlank() ? i.getMeaningVi() : i.getMeaningEn(),
+                    schedule.result().dayOf().getOrDefault(i.getId().toString(), 1), false)).toList();
+        }
+        Map<String, Flashcard> content = new HashMap<>();
+        List<CardRow> rows = cards.findRowsWithLearned(id, uid);
+        flashcards.findAllById(rows.stream().map(CardRow::getCardId).toList()).forEach(c -> content.put(c.getId(), c));
+        return rows.stream().map(r -> {
+            Flashcard c = content.get(r.getCardId());
+            return new PathPlacement(c.getId(), r.getChapterId(), c.getTerm(), c.getReading(), c.getMeaning(), r.getScheduledDay(), r.getLearned());
+        }).toList();
+    }
+
+    @Transactional
+    public LearningPathResponse reorderCards(Long uid, UUID id, LearningPathRequests.DayOrder req, LocalDate date) {
+        LearningPath path = lockedOwned(uid, id);
+        requireMovable(path);
+        ownedChapter(path, req.chapterId());
+        List<PathPlacement> current = placements(uid, id).stream()
+                .filter(p -> p.chapterId().equals(req.chapterId()) && p.dayIndex() == req.dayIndex()).toList();
+        Set<String> ids = new HashSet<>(req.ids());
+        if (ids.size() != req.ids().size() || !ids.equals(current.stream().map(PathPlacement::id).collect(Collectors.toSet())))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Danh sách thẻ của ngày đã thay đổi. Hãy tải lại trước khi sắp xếp.");
+        if (LearningPath.DRAFT.equals(path.getStatus())) {
+            jobIfIdle(path, ENRICHING);
+            List<ExtractionItem> all = items.findByJobIdOrderByPositionAsc(requireJobId(path));
+            Map<String, ExtractionItem> byId = all.stream().collect(Collectors.toMap(i -> i.getId().toString(), Function.identity()));
+            // Freeze all dates before changing the document order.
+            for (PathPlacement p : placements(uid, id)) byId.get(p.id()).setScheduledDay(p.dayIndex());
+            List<Integer> slots = current.stream().map(p -> byId.get(p.id()).getPosition()).sorted().toList();
+            for (int i = 0; i < req.ids().size(); i++) byId.get(req.ids().get(i)).setPosition(slots.get(i));
+            path.setManualLayout(true);
+            items.flush();
+        } else {
+            Map<String, LearningPathCard> byId = cards.findByPathIdOrderBySeqAsc(id).stream()
+                    .collect(Collectors.toMap(LearningPathCard::getCardId, Function.identity()));
+            List<Integer> slots = current.stream().map(p -> byId.get(p.id()).getSeq()).sorted().toList();
+            for (int i = 0; i < req.ids().size(); i++) byId.get(req.ids().get(i)).setSeq(slots.get(i));
+            cards.flush();
+        }
+        return toResponse(path, date, true, null);
+    }
+
+    /** Move existing identities: reviews and review logs remain attached to the same card IDs. */
+    @Transactional
+    public LearningPathResponse moveCards(Long uid, UUID id, LearningPathRequests.MoveCards req, LocalDate date) {
+        LearningPath path = lockedOwned(uid, id);
+        requireMovable(path);
+        if (req.chapterId() == null && req.dayIndex() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hãy chọn chương hoặc ngày học đích.");
+        if (req.dayIndex() != null && req.dayIndex() > path.getTotalDays())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ngày đích nằm ngoài lộ trình.");
+        LearningPathChapter target = req.chapterId() == null ? null : ownedChapter(path, req.chapterId());
+        Set<String> ids = new LinkedHashSet<>(req.ids());
+        List<LearningPathChapter> chapterRows = chapters.findByPathIdOrderByPositionAsc(id);
+        if (LearningPath.DRAFT.equals(path.getStatus())) {
+            jobIfIdle(path, ENRICHING);
+            List<ExtractionItem> all = items.findByJobIdOrderByPositionAsc(requireJobId(path));
+            List<ExtractionItem> moved = all.stream().filter(i -> ids.contains(i.getId().toString()) && i.isSelected()).toList();
+            if (moved.size() != ids.size()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Có thẻ không thuộc bản nháp này.");
+            DraftSchedule schedule = draftSchedule(path, chapterRows, all, userLevel(path));
+            // Freeze the preview before moving, so other words keep their chapter and day.
+            for (ExtractionItem i : all) {
+                Integer day = schedule.result().dayOf().get(i.getId().toString());
+                if (day != null) i.setScheduledDay(day);
+            }
+            for (ExtractionItem i : moved) {
+                if (target != null) i.setChapterId(target.getId());
+                if (req.dayIndex() != null) i.setScheduledDay(req.dayIndex());
+            }
+            path.setManualLayout(true);
+            items.flush();
+        } else {
+            List<LearningPathCard> all = cards.findByPathIdOrderBySeqAsc(id);
+            List<LearningPathCard> moved = all.stream().filter(c -> ids.contains(c.getCardId())).toList();
+            if (moved.size() != ids.size()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Có thẻ không thuộc lộ trình này.");
+            Map<String, Flashcard> content = new HashMap<>();
+            flashcards.findAllById(ids).forEach(c -> content.put(c.getId(), c));
+            if (target != null) {
+                Set<String> deckIds = new java.util.TreeSet<>();
+                if (target.getDeckId() == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Bộ thẻ đích không còn tồn tại.");
+                deckIds.add(target.getDeckId());
+                content.values().forEach(c -> deckIds.add(c.getDeck().getId()));
+                Map<String, com.pbl6.flashcard.model.Deck> locked = new HashMap<>();
+                for (String deckId : deckIds) {
+                    var deck = placementDecks.findByIdForUpdate(deckId).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Bộ thẻ không còn tồn tại."));
+                    if (!uid.equals(deck.getOwnerId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền chuyển thẻ trong bộ này.");
+                    locked.put(deckId, deck);
+                }
+                var targetDeck = locked.get(target.getDeckId());
+                int nextPosition = flashcards.findByDeck_IdOrderByPositionAsc(targetDeck.getId()).stream().map(Flashcard::getPosition).filter(Objects::nonNull).max(Integer::compare).orElse(0);
+                for (LearningPathCard c : moved) {
+                    if (c.getChapterId().equals(target.getId())) continue;
+                    Flashcard card = content.get(c.getCardId());
+                    card.getDeck().touch();
+                    card.setDeck(targetDeck);
+                    card.setPosition(++nextPosition);
+                    c.setChapterId(target.getId());
+                }
+                targetDeck.touch();
+                flashcards.flush();
+            }
+            for (LearningPathCard c : moved) if (req.dayIndex() != null) c.setScheduledDay(req.dayIndex());
+            writeChapterRanges(chapterRows, all);
+            cards.flush();
+        }
+        return toResponse(path, date, true, null);
     }
 
     // ---------- kích hoạt ----------
@@ -1067,6 +1256,8 @@ public class LearningPathService {
     @Transactional
     public LearningPathResponse activate(Long uid, UUID id, LearningPathRequests.Activate req, LocalDate date) {
         LearningPath path = lockedOwned(uid, id);
+        // A response can be lost after commit. Retrying must return that result, never create more decks.
+        if (LearningPath.ACTIVE.equals(path.getStatus())) return toResponse(path, date, true, null);
         requireDraft(path);
         if (req != null && req.startDate() != null) path.setStartDate(req.startDate());
         if (req != null && req.totalDays() != null) path.setTotalDays(req.totalDays());
@@ -1124,12 +1315,20 @@ public class LearningPathService {
         for (LearningPathChapter c : kept) {
             List<ExtractionItem> chosen = byChapter.get(c.getId()).stream().filter(ExtractionItem::isSelected).toList();
             List<ExtractionItem> ordered = new ArrayList<>();
-            chosen.stream().filter(i -> !ExtractionItem.GRAMMAR.equals(i.getKind())).forEach(ordered::add);
-            chosen.stream().filter(i -> ExtractionItem.GRAMMAR.equals(i.getKind())).forEach(ordered::add);
+            if (path.isManualLayout()) ordered.addAll(chosen);
+            else {
+                chosen.stream().filter(i -> !ExtractionItem.GRAMMAR.equals(i.getKind())).forEach(ordered::add);
+                chosen.stream().filter(i -> ExtractionItem.GRAMMAR.equals(i.getKind())).forEach(ordered::add);
+            }
             DeckRequest deckReq = new DeckRequest(c.getTitle(), ExtractionService.dominantLevel(ordered, job),
                     ExtractionWorker.cut("Chương " + c.getPosition() + " của lộ trình " + path.getTitle(), 1000),
                     folderId, null, "goi", ordered.stream().map(ExtractionService::toCard).toList(), true);
+            int start = plan.size();
             deckIds.add(createChapterDeck(uid, c, deckReq, user.getJlptLevel(), plan).id());
+            for (int j = 0; j < ordered.size(); j++) {
+                CardIn card = plan.get(start + j);
+                plan.set(start + j, new CardIn(card.cardId(), card.chapterId(), card.seq(), card.weight(), false, ordered.get(j).getScheduledDay()));
+            }
         }
         // UPDATE một cột, không sửa entity job: flush entity là UPDATE cả dòng mang status / stage / stats đọc ở đầu giao dịch này
         // (dài: thư mục + bộ thẻ + lịch) và sẽ ghi đè DONE / enrichedAt mà worker "Dịch lại nghĩa" có thể vừa ghi xong
@@ -1178,7 +1377,7 @@ public class LearningPathService {
      * thấy ngay các dòng vừa thêm. Trả PlanResult để caller báo overflow.
      */
     private PlanResult writeSchedule(LearningPath path, List<LearningPathChapter> chapterRows, List<CardIn> plan) {
-        PlanResult r = LearningPathScheduler.plan(plan, path.getTotalDays(), path.getDailyCap());
+        PlanResult r = planWithManualDays(plan, path.getTotalDays(), path.getDailyCap());
         List<LearningPathCard> cardRows = new ArrayList<>(plan.size());
         for (CardIn c : plan) {
             LearningPathCard e = new LearningPathCard();
@@ -1197,6 +1396,37 @@ public class LearningPathService {
     }
 
     // ---------- lộ trình bổ khuyết (§3.8) ----------
+    public com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse previewRemedial(Long uid, LearningPathRequests.Remedial req, List<WeakCard> weak, LocalDate date) {
+        var user=users.findById(uid).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,NOT_FOUND));
+        var layout=RemedialPlan.chapters(weak,req);
+        int cap=settings.getInt(SettingsService.KEY_LP_DAILY_CAP);
+        Map<String,Integer> days=new HashMap<>();if(req.placements()!=null) req.placements().forEach(p->days.put(p.cardId(),p.day()));
+        List<CardIn> inputs=new ArrayList<>();
+        for(var chapter:layout) for(var card:chapter.cards()) inputs.add(new CardIn(card.cardId(),UUID.nameUUIDFromBytes(chapter.key().getBytes(java.nio.charset.StandardCharsets.UTF_8)),inputs.size()+1,
+                LearningPathScheduler.weight(card.level(),user.getJlptLevel(),Flashcard.KIND_GRAMMAR.equals(card.kind())),false,days.get(card.cardId())));
+        var plan=planWithManualDays(inputs,req.days(),cap);
+        Map<String,Double> weights=new HashMap<>();inputs.forEach(c->weights.put(c.cardId(),c.weight()));
+        List<com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse.Chapter> out=new ArrayList<>();
+        for(var chapter:layout) {
+            List<com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse.Card> cards=new ArrayList<>();
+            for(var card:chapter.cards()) cards.add(new com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse.Card(card,plan.dayOf().get(card.cardId()),cards.size()+1,weights.get(card.cardId())));
+            out.add(new com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse.Chapter(chapter.key(),chapter.title(),out.size()+1,cards));
+        }
+        return new com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse(date,req.days(),cap,plan.overflow(),out);
+    }
+
+    static PlanResult planWithManualDays(List<CardIn> ins, int days, int cap) {
+        PlanResult automatic = LearningPathScheduler.plan(ins, days, cap);
+        if (ins.stream().noneMatch(c -> c.scheduledDay() != null)) return automatic;
+        Map<String, Integer> dayOf = new LinkedHashMap<>(automatic.dayOf());
+        Map<Integer, List<CardIn>> byDay = new HashMap<>();
+        for (CardIn c : ins) {
+            if (c.scheduledDay() != null) dayOf.put(c.cardId(), Math.min(days, Math.max(1, c.scheduledDay())));
+            byDay.computeIfAbsent(dayOf.get(c.cardId()), k -> new ArrayList<>()).add(c);
+        }
+        boolean overflow = LearningPathScheduler.forecast(byDay, days, cap, null).stream().anyMatch(ForecastDay::overCap);
+        return new PlanResult(dayOf, automatic.daysUsed(), overflow, automatic.quota());
+    }
 
     /**
      * Lộ trình bổ khuyết từ thẻ yếu (đã tính ở {@link InsightService#weakCards}, theo thứ tự ưu tiên): 8..150 thẻ (ít hơn 8 → 409,
@@ -1222,10 +1452,11 @@ public class LearningPathService {
                     + REMEDIAL_MIN_CARDS + ", hiện có " + weak.size() + ").");
         }
         List<WeakCard> picked = weak.size() > REMEDIAL_MAX_CARDS ? weak.subList(0, REMEDIAL_MAX_CARDS) : weak;
-        Map<String, List<WeakCard>> groups = remedialGroups(picked, groupBy);
+        var layout = RemedialPlan.chapters(picked,req);
         User user = users.findById(uid).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NOT_FOUND));
         Map<String, Flashcard> source = new HashMap<>();
         flashcards.findAllById(picked.stream().map(WeakCard::cardId).toList()).forEach(f -> source.put(f.getId(), f));
+        if(source.size()!=picked.size()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Từ nguồn đã thay đổi. Hãy tải lại bản xem trước.");
 
         String label = DateTimeFormatter.ofPattern("dd/MM/yyyy").format(date);
         String title = ExtractionWorker.cut(req.title(), MAX_TITLE);
@@ -1250,14 +1481,17 @@ public class LearningPathService {
         // id gán tay → save() là merge: bản managed là bản TRẢ VỀ, bản vừa dựng vẫn detached (sửa tiếp trên nó sẽ không được ghi)
         LearningPath path = paths.save(draft);
 
-        List<LearningPathChapter> rows = new ArrayList<>(groups.size());
-        for (Map.Entry<String, List<WeakCard>> g : groups.entrySet()) {
-            rows.add(newChapter(path, rows.size() + 1, remedialChapterTitle(g.getKey(), groupBy, g.getValue())));
+        List<LearningPathChapter> rows = new ArrayList<>(layout.size());
+        for (var group : layout) {
+            rows.add(newChapter(path, rows.size() + 1, group.title()));
         }
         rows = chapters.saveAll(rows); // cùng lý do: dùng bản managed để ghi deckId / dải ngày
         List<CardIn> plan = new ArrayList<>(picked.size());
         int i = 0;
-        for (List<WeakCard> group : groups.values()) {
+        Map<String,Integer> manualDays=new HashMap<>();
+        if(req.placements()!=null) req.placements().forEach(p->manualDays.put(p.cardId(),p.day()));
+        for (var entry : layout) {
+            List<WeakCard> group=entry.cards();
             LearningPathChapter c = rows.get(i++);
             List<DeckRequest.Card> cardReqs = new ArrayList<>(group.size());
             List<Flashcard> copied = new ArrayList<>(group.size());
@@ -1266,13 +1500,128 @@ public class LearningPathService {
                 if (f == null) continue; // thẻ vừa bị xoá giữa hai truy vấn: bỏ qua, không 500
                 copied.add(f);
                 // pos (V22) đi theo bản sao như DeckService.cloneDeck: thiếu nó bộ bổ khuyết mất loại quiz chia động từ
-                cardReqs.add(new DeckRequest.Card(null, f.getTerm(), f.getReading(), f.getMeaning(), f.getLevel(), f.getKind(),
+                cardReqs.add(new DeckRequest.Card(null, f.getTerm(), f.getReading(), f.getMeaning(), w.level(), f.getKind(),
                         f.getReadingSegments(), f.getHanViet(), f.getPos()));
             }
             DeckRequest deckReq = new DeckRequest(c.getTitle(), dominantLevel(group, user),
                     ExtractionWorker.cut("Chương " + c.getPosition() + " của lộ trình " + title, 1000), path.getFolderId(),
                     null, remedialCategory(group, groupBy), cardReqs, true);
-            copyDistractors(createChapterDeck(uid, c, deckReq, user.getJlptLevel(), plan), copied);
+            int planStart=plan.size();
+            DeckResponse created=createChapterDeck(uid, c, deckReq, user.getJlptLevel(), plan);
+            if(!manualDays.isEmpty()) {
+                Map<String,Integer> byCopy=new HashMap<>();
+                for(var card:created.cards()) byCopy.put(card.id(),manualDays.get(copied.get(card.position()-1).getId()));
+                for(int at=planStart;at<plan.size();at++) { var card=plan.get(at);plan.set(at,new CardIn(card.cardId(),card.chapterId(),card.seq(),card.weight(),false,byCopy.get(card.cardId()))); }
+            }
+            copyDistractors(created, copied);
+            // JDBC lineage inserts must see cards/path persisted by JPA in this transaction.
+            flashcards.flush();
+            remedialTracking.link(uid,path.getId(),created,copied);
+        }
+        path.setManualLayout(req.placements()!=null);
+        PlanResult r = writeSchedule(path, rows, plan);
+        return toResponse(path, date, true, r.overflow() ? Boolean.TRUE : null);
+    }
+
+    @Transactional
+    public LearningPathResponse createCurriculum(Long uid, LearningPathRequests.CurriculumPath req, LocalDate date) {
+        int totalDays = req.totalDays() != null ? req.totalDays() : req.chapters().size();
+        if (totalDays < 1 || totalDays > MAX_TOTAL_DAYS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số ngày học phải từ 1 đến " + MAX_TOTAL_DAYS + ".");
+        }
+        String mask = requireMask(req.studyDays() != null ? req.studyDays() : ALL_WEEK);
+        int cap = req.dailyCap() != null ? req.dailyCap() : settings.getInt(SettingsService.KEY_LP_DAILY_CAP);
+        requireCap(cap);
+
+        LocalDate startDate = req.startDate() != null ? req.startDate() : date;
+        String label = DateTimeFormatter.ofPattern("dd/MM/yyyy").format(startDate);
+        String title = ExtractionWorker.cut(req.title(), MAX_TITLE);
+        if (title == null || title.isBlank()) {
+            title = "Lộ trình " + label;
+        }
+        String sourceName = ExtractionWorker.cut(req.sourceName(), 255);
+        String sourceType = "pdf";
+        if (sourceName != null) {
+            String lower = sourceName.toLowerCase(Locale.ROOT);
+            if (lower.endsWith(".docx")) sourceType = "docx";
+            else if (lower.endsWith(".txt")) sourceType = "txt";
+            else if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")) sourceType = "image";
+            else if (lower.endsWith(".pdf")) sourceType = "pdf";
+        }
+
+        User user = users.findById(uid).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NOT_FOUND));
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+
+        LearningPath draft = new LearningPath();
+        draft.setId(UUID.randomUUID());
+        draft.setUserId(uid);
+        draft.setTitle(title);
+        draft.setSourceType(sourceType);
+        draft.setSourceName(sourceName != null ? sourceName : title);
+        draft.setStatus(LearningPath.ACTIVE);
+        draft.setTotalDays(totalDays);
+        draft.setStartDate(startDate);
+        draft.setDailyCap(cap);
+        draft.setStudyDays(mask);
+        draft.setCreatedAt(now);
+        draft.setActivatedAt(now);
+        draft.setManualLayout(true);
+
+        FolderRequest folderReq = new FolderRequest(
+                uniqueRootTitle(uid, title),
+                null,
+                "private",
+                user.getJlptLevel() != null ? user.getJlptLevel() : "N5",
+                false,
+                "{\"learningPathId\":\"" + draft.getId() + "\"}"
+        );
+        draft.setFolderId(folderService.createFolder(folderReq, user).getId());
+        LearningPath path = paths.save(draft);
+
+        List<LearningPathChapter> rows = new ArrayList<>(req.chapters().size());
+        for (int i = 0; i < req.chapters().size(); i++) {
+            var chReq = req.chapters().get(i);
+            rows.add(newChapter(path, i + 1, ExtractionWorker.cut(chReq.title(), 100)));
+        }
+        rows = chapters.saveAll(rows);
+
+        List<CardIn> plan = new ArrayList<>();
+        for (int i = 0; i < req.chapters().size(); i++) {
+            var chReq = req.chapters().get(i);
+            LearningPathChapter c = rows.get(i);
+            List<DeckRequest.Card> cardReqs = new ArrayList<>(chReq.cards().size());
+            for (var card : chReq.cards()) {
+                cardReqs.add(new DeckRequest.Card(
+                        null,
+                        card.term(),
+                        card.reading(),
+                        card.meaning(),
+                        card.level() != null ? card.level() : (user.getJlptLevel() != null ? user.getJlptLevel() : "N5"),
+                        "vocabulary",
+                        null,
+                        card.hanViet(),
+                        null
+                ));
+            }
+            DeckRequest deckReq = new DeckRequest(
+                    c.getTitle(),
+                    user.getJlptLevel() != null ? user.getJlptLevel() : "N5",
+                    ExtractionWorker.cut("Chương " + c.getPosition() + " của lộ trình " + title, 1000),
+                    path.getFolderId(),
+                    null,
+                    "goi",
+                    cardReqs,
+                    true
+            );
+            int planStart = plan.size();
+            DeckResponse created = createChapterDeck(uid, c, deckReq, user.getJlptLevel(), plan);
+            int dayIndex = chReq.dayIndex() > 0 ? chReq.dayIndex() : Math.min(i + 1, totalDays);
+            for (int j = 0; j < created.cards().size(); j++) {
+                var cardReq = j < chReq.cards().size() ? chReq.cards().get(j) : null;
+                int cardDay = cardReq != null && cardReq.dayIndex() != null && cardReq.dayIndex() > 0 ? cardReq.dayIndex() : dayIndex;
+                var pCard = plan.get(planStart + j);
+                plan.set(planStart + j, new CardIn(pCard.cardId(), pCard.chapterId(), pCard.seq(), pCard.weight(), false, cardDay));
+            }
         }
         PlanResult r = writeSchedule(path, rows, plan);
         return toResponse(path, date, true, r.overflow() ? Boolean.TRUE : null);
@@ -1309,7 +1658,8 @@ public class LearningPathService {
         Map<String, List<WeakCard>> by = new LinkedHashMap<>();
         for (WeakCard c : cards) by.computeIfAbsent(InsightService.groupKey(c, groupBy), k -> new ArrayList<>()).add(c);
         List<String> keys = new ArrayList<>(by.keySet());
-        keys.sort(Comparator.comparingInt((String k) -> InsightService.OTHER.equals(k) ? 1 : 0)
+        keys.sort(Comparator.comparingInt((String k) -> InsightService.OTHER.equals(k) || "other".equals(k) ? 1 : 0)
+                .thenComparingInt(k -> "level".equals(groupBy) ? List.of("N5","N4","N3","N2","N1").indexOf(k) < 0 ? 5 : List.of("N5","N4","N3","N2","N1").indexOf(k) : 0)
                 .thenComparing(Comparator.comparingInt((String k) -> by.get(k).size()).reversed())
                 .thenComparing(Comparator.naturalOrder()));
         Map<String, List<WeakCard>> out = new LinkedHashMap<>();
@@ -1327,10 +1677,10 @@ public class LearningPathService {
     }
 
     /** Tên chương của một nhóm: cấp ("N5"), loại ("Từ vựng" / "Ngữ pháp"), "Chữ 水", tên bộ thẻ gốc; nhóm gộp là "Khác". */
-    private static String remedialChapterTitle(String key, String groupBy, List<WeakCard> group) {
+    static String remedialChapterTitle(String key, String groupBy, List<WeakCard> group) {
         if (InsightService.OTHER.equals(key)) return InsightService.OTHER;
         return switch (groupBy) {
-            case "kind" -> Flashcard.KIND_GRAMMAR.equals(key) ? "Ngữ pháp" : "Từ vựng";
+            case "kind" -> WeaknessMetadata.typeLabel(key);
             case "kanji" -> "Chữ " + key;
             case "deck" -> {
                 String t = group.isEmpty() ? null : ExtractionWorker.cut(group.get(0).deckTitle(), MAX_TITLE);
@@ -2152,17 +2502,18 @@ public class LearningPathService {
         for (LearningPathChapter c : rows) {
             List<ExtractionItem> l = chosen.getOrDefault(c.getId(), List.of());
             int n = 0;
-            for (boolean grammar : new boolean[]{false, true}) {
+            for (boolean pass : p.isManualLayout() ? new boolean[]{false} : new boolean[]{false, true}) {
                 for (ExtractionItem i : l) {
-                    if (ExtractionItem.GRAMMAR.equals(i.getKind()) != grammar) continue;
+                    boolean grammar = ExtractionItem.GRAMMAR.equals(i.getKind());
+                    if (!p.isManualLayout() && grammar != pass) continue;
                     String id = i.getId().toString();
                     ins.add(new CardIn(id, c.getId(), ins.size() + 1,
-                            LearningPathScheduler.weight(i.getLevel(), userLevel, grammar), false, null));
+                            LearningPathScheduler.weight(i.getLevel(), userLevel, grammar), false, i.getScheduledDay()));
                     pos.put(id, ++n);
                 }
             }
         }
-        PlanResult r = ins.isEmpty() ? null : LearningPathScheduler.plan(ins, p.getTotalDays(), p.getDailyCap());
+        PlanResult r = ins.isEmpty() ? null : planWithManualDays(ins, p.getTotalDays(), p.getDailyCap());
         Map<UUID, int[]> span = new HashMap<>(); // [min, max] ngày theo chương
         if (r != null) {
             for (CardIn c : ins) {

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
-import { fetchDeck } from "@/services/deckService";
+import { fetchDeck, updateCard } from "@/services/deckService";
+import { CardModal } from "@/features/decks/components/DeckModals";
+import { canEditDeck } from "@/lib/deckUtils";
 import { fetchReviews } from "@/services/studyService";
 import { completeClassroomLesson } from "@/services/classroomService";
 import { useReviewQueue } from "@/features/study/reviewQueue";
-import { fetchSession } from "@/services/learningPathService";
+import { fetchLearningPath, fetchPathPlacements, fetchSession } from "@/services/learningPathService";
 import { Ruby } from "@/lib/ja";
 import { type FuriganaStyle, splitTermPos } from "@/lib/jaUtils";
 import { canSpeak, speakSequence, stopSpeaking, type SpeechItem } from "@/lib/speech";
@@ -15,13 +17,14 @@ import { loadLearningSettings } from "@/features/dashboard/lib/dashboardUtils";
 import { useAsync } from "@/lib/useAsync";
 import { isDue, estimateNextInterval, clampEase, DEFAULT_EASE, type Grade, type Review } from "@/lib/srs";
 import { extractKanji, hasCjkIdeograph } from "@/lib/textUtils";
-import type { Card, Deck, SessionCardMode, SessionResponse } from "@/types/api.types";
+import type { Card, CardDto, Deck, SessionCardMode, SessionResponse } from "@/types/api.types";
 import { PronunciationPanel } from "@/features/practice/components/PronunciationPanel";
 import { KanjiWritePanel } from "@/features/practice/components/KanjiWritePanel";
 import {
     SESSION_KIND_LABELS,
     SESSION_MODE_LABELS,
     clampReactionMs,
+    computeSpacedRepetitionReviews,
     deckCardMode,
     parseRange,
     parseSessionKind,
@@ -143,9 +146,11 @@ export const StudyPage: React.FC = () => {
     // GET /{path}/session (thẻ của nhiều bộ, server đã xếp đến hạn -> nợ -> mới và gán mode từng thẻ).
     const sessionKind = parseSessionKind(params.get("session"));
     const chapterId = params.get("chapter");
-    const sessionReq = sessionKind !== null && pathId ? { pathId, kind: sessionKind, chapterId: chapterId ?? undefined } : null;
+    const dayParam = params.get("day");
+    const dayNum = dayParam ? parseInt(dayParam, 10) : undefined;
+    const sessionReq = sessionKind !== null && pathId ? { pathId, kind: sessionKind, chapterId: chapterId ?? undefined, day: dayNum } : null;
     const baseKey = sessionReq
-        ? `session|${sessionReq.pathId}|${sessionReq.kind}|${sessionReq.chapterId ?? ""}`
+        ? `session|${sessionReq.pathId}|${sessionReq.kind}|${sessionReq.chapterId ?? ""}|${sessionReq.day ?? ""}`
         : `${deckId}|${cram ? "cram" : ""}|${range ? `${range.from}-${range.to}` : ""}`;
     // "Luyện lại n thẻ này" ở màn tổng kết (§3.5): hàng đợi mới ngay trên trang, ép chế độ Luyện; đổi bộ/dải/phiên thì bỏ.
     const [retry, setRetry] = useState<{ base: string; n: number; ids: string[] } | null>(null);
@@ -154,8 +159,57 @@ export const StudyPage: React.FC = () => {
     const queueKey = activeRetry ? `${baseKey}|retry${activeRetry.n}` : baseKey;
     // Bộ thẻ chỉ tải lại khi đổi bộ (đổi dải dùng lại dữ liệu); phiên lộ trình tải lại theo đúng khoá phiên.
     const fetchKey = sessionReq ? baseKey : deckId;
-    const { data, error, loading } = useAsync<StudyData>(async () => {
+    const { data: sourceData, error, loading } = useAsync<StudyData>(async () => {
         if (sessionReq) {
+            if (sessionReq.kind === "review") {
+                let sessionCards: SessionResponse["cards"] = [];
+                const savedKey = `path_review_${sessionReq.pathId}_day_${sessionReq.day ?? 1}`;
+                try {
+                    const raw = sessionStorage.getItem(savedKey);
+                    if (raw) {
+                        sessionCards = JSON.parse(raw);
+                    }
+                } catch {}
+
+                if (sessionCards.length === 0) {
+                    try {
+                        const [placements, p] = await Promise.all([
+                            fetchPathPlacements(sessionReq.pathId),
+                            fetchLearningPath(sessionReq.pathId),
+                        ]);
+                        const reviewsByDay = computeSpacedRepetitionReviews(
+                            placements,
+                            p.totalDays || 1,
+                            p.chapters ?? []
+                        );
+                        const dayCards = reviewsByDay.get(sessionReq.day ?? 1) ?? [];
+                        sessionCards = dayCards.map((c) => ({
+                            cardId: c.cardId || "",
+                            deckId: sessionReq.pathId,
+                            chapterTitle: c.sourceChapterTitle,
+                            term: c.term,
+                            reading: c.reading || null,
+                            readingSegments: null,
+                            meaning: c.meaning,
+                            hanViet: null,
+                            level: null,
+                            kind: "vocab",
+                            mode: "due",
+                        }));
+                    } catch {}
+                }
+
+                const session: SessionResponse = {
+                    kind: "review",
+                    date: new Date().toISOString().split("T")[0],
+                    dayIndex: sessionReq.day ?? 1,
+                    state: "during",
+                    counts: { new: 0, due: sessionCards.length, catchup: 0, total: sessionCards.length },
+                    cards: sessionCards,
+                };
+                return { cards: session.cards.map(sessionCardToCard), deck: null, reviews: {}, session };
+            }
+
             const session = await fetchSession(sessionReq.pathId, sessionReq.kind, sessionReq.chapterId);
             return { cards: session.cards.map(sessionCardToCard), deck: null, reviews: {}, session };
         }
@@ -163,6 +217,13 @@ export const StudyPage: React.FC = () => {
         const deck = await fetchDeck(deckId);
         return { cards: deck.cards, deck, reviews: await fetchReviews(), session: null };
     }, [fetchKey]);
+    // Cập nhật nội dung tại chỗ, không tải lại phiên (server có thể trả hàng đợi khác sau khi chấm).
+    const [updatedCards, setUpdatedCards] = useState<Record<string, Card>>({});
+    const data = useMemo(() => sourceData && ({
+        ...sourceData,
+        cards: sourceData.cards.map((card) => updatedCards[card.id] ?? card),
+    }), [sourceData, updatedCards]);
+    const [editingCard, setEditingCard] = useState<{ card: Card; deckId: string } | null>(null);
 
     // Hàng đợi gắn với deckId + dải thẻ (hoặc khoá phiên): sang bộ/dải/phiên khác thì chốt lại hàng đợi mới.
     // openedAt: mốc kiểm hạn 12 giờ của phiên dở trong sessionStorage (lazy init, không gọi Date.now() mỗi lần render).
@@ -394,6 +455,28 @@ export const StudyPage: React.FC = () => {
     const queue = live?.ids ?? null;
     const current = data?.cards.find((c) => c.id === queue?.[0]);
     const sessionCard = current && data?.session ? data.session.cards.find((c) => c.cardId === current.id) : undefined;
+    const currentDeckId = sessionCard?.deckId ?? data?.deck?.id;
+    // Phiên lộ trình có thể chứa nhiều bộ: kiểm tra quyền trên đúng bộ của thẻ hiện tại.
+    const { data: editableDeck } = useAsync(async () => {
+        if (!currentDeckId) return null;
+        return data?.deck ?? await fetchDeck(currentDeckId);
+    }, [fetchKey, currentDeckId]);
+    const canEditCurrent = !!editableDeck && canEditDeck(editableDeck);
+    const openCurrentCardEditor = () => {
+        if (!current || !currentDeckId || !canEditCurrent) return;
+        stopAudio();
+        setEditingCard({ card: current, deckId: currentDeckId });
+    };
+    const closeCardEditor = () => {
+        setEditingCard(null);
+        shownAt.current = performance.now();
+    };
+    const saveCurrentCard = async (dto: CardDto) => {
+        if (!editingCard) return;
+        const saved = await updateCard(editingCard.deckId, editingCard.card.id, dto);
+        setUpdatedCards((cards) => ({ ...cards, [saved.id]: saved }));
+        setNotice("Đã cập nhật nội dung thẻ.");
+    };
     // Thẻ "Luyện" (đã học, chưa đến hạn) server không đếm vào counts — chỉ có ở kind=chapter; đếm từ chính danh sách thẻ
     // để nhãn "Ôn · Nợ · Mới · Luyện" cộng lại đúng bằng số thẻ của phiên.
     const cramCount = data?.session ? data.session.cards.filter((c) => c.mode === "cram").length : 0;
@@ -605,8 +688,9 @@ export const StudyPage: React.FC = () => {
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
+            if (e.isComposing || e.defaultPrevented) return;
             // Modal luyện tập đang mở: Space / 1–4 là của nút, ô vẽ trong modal — không lật thẻ, không chấm.
-            if (practice !== null) return;
+            if (practice !== null || editingCard !== null) return;
             // Bảng phím tắt đang mở: chỉ "?" hoặc "/" (đóng lại); Esc do Modal xử lý.
             if (helpOpen && e.key !== "?" && e.key !== "/" && e.code !== "Slash") return;
             // Menu tùy chọn đang mở: tạm dừng phím tắt thẻ (Esc do menu xử lý)
@@ -615,6 +699,7 @@ export const StudyPage: React.FC = () => {
             if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
             const action = studyKeyAction(e, { revealed, audioGate: audioOnly && !listening });
             if (!action) return;
+            if (action.kind === "edit" && (!current || !currentDeckId || !canEditCurrent)) return;
             // Enter trên link điều hướng: để trình duyệt mở link đó
             if (e.key === "Enter" && el?.closest("a")) return;
             
@@ -625,6 +710,9 @@ export const StudyPage: React.FC = () => {
             }
 
             switch (action.kind) {
+                case "edit":
+                    openCurrentCardEditor();
+                    break;
                 case "undo":
                     void undoLast();
                     break;
@@ -667,7 +755,7 @@ export const StudyPage: React.FC = () => {
     });
 
     // Vuốt (§3.6): chỉ khi đã lật; trái = Lại, phải = Tốt.
-    const swipe = useSwipe(revealed && practice === null, (g) => void grade(g));
+    const swipe = useSwipe(revealed && practice === null && editingCard === null, (g) => void grade(g));
 
     // E5: thẻ mới hiện ra (hoặc quay vòng về) ở chế độ chỉ nghe -> đọc thuật ngữ + cách đọc; lật thẻ -> đọc thêm dòng đầu
     // của nghĩa bằng tiếng Việt (speakSequence tự bỏ qua khi máy không có giọng Việt). MỘT effect + nhớ lượt (thẻ + turn)
@@ -1278,6 +1366,18 @@ export const StudyPage: React.FC = () => {
                             className="inline-flex items-center gap-0.5 p-1 rounded-full bg-slate-50 border border-slate-200/80 shadow-xs"
                             onClick={(e) => e.stopPropagation()}
                         >
+                            {canEditCurrent && currentDeckId && (
+                                <button
+                                    type="button"
+                                    onClick={openCurrentCardEditor}
+                                    aria-label="Sửa thẻ"
+                                    aria-keyshortcuts="E"
+                                    title="Sửa nội dung thẻ (E)"
+                                    className={iconButton}
+                                >
+                                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                                </button>
+                            )}
                             {canSpeak && (
                                 <button
                                     type="button"
@@ -1592,6 +1692,13 @@ export const StudyPage: React.FC = () => {
                     Nhấn <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-xs">?</kbd> để xem phím tắt
                 </p>
             </div>
+
+            <CardModal
+                isOpen={editingCard !== null}
+                initialCard={editingCard?.card}
+                onClose={closeCardEditor}
+                onSave={saveCurrentCard}
+            />
 
             {/* Luyện tập ngay trên thẻ: modal tự khoá nền + Esc; phím tắt của trang bị tắt khi modal mở (xem onKey). */}
             <Modal isOpen={practice === "speak"} onClose={closePractice} icon="mic" title="Luyện phát âm" subtitle={current.term} size="xl">

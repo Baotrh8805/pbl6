@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { PathChapterRepair } from "@/features/roadmap/components/PathChapterRepair";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { useDialog } from "@/components/ui/dialogContext";
@@ -30,6 +31,7 @@ import { PathDraftEditor, type ActivateValues } from "@/features/roadmap/compone
 import { PathActiveView } from "@/features/roadmap/components/PathActiveView";
 import { PathSettingsDrawer } from "@/features/roadmap/components/PathSettingsDrawer";
 import { PathEffectPanel } from "@/features/roadmap/components/PathEffectPanel";
+import { MovePathCardsModal } from "@/features/roadmap/components/MovePathCardsModal";
 import {
   OVERFLOW_WARNING,
   chapterQuizReplaceNotice,
@@ -79,6 +81,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
   const [decksPending, setDecksPending] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [moveCardsOpen, setMoveCardsOpen] = useState(false);
   // Mốc (ms) tới đó vòng poll vẫn chạy dù lộ trình không "bận" — dùng sau "Dịch lại nghĩa".
   const pollExtraUntil = useRef(0);
   // LP-13: thao tác ghi đang chạy theo loại (kích hoạt, gộp chương, cân lại...). Nút có disabled theo state, nhưng state chỉ
@@ -203,6 +206,18 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
       // GET /{id} -> tải thêm một lần để biểu đồ khối lượng hiện ngay.
       void refreshPath();
     } catch (e) {
+      // Activation may have committed before a gateway/connection failure. Read back before offering a retry.
+      try {
+        const saved = await fetchLearningPath(id);
+        if (saved.status === "ACTIVE") {
+          refreshSeq.current++;
+          setPath(saved);
+          setActionError(null);
+          setNotice("Lộ trình đã được tạo thành công.");
+          reloadStats();
+          return;
+        }
+      } catch { /* Keep the original error when the server is still unavailable. */ }
       setActionError(extractErrorMessage(e));
     } finally {
       setActivating(false);
@@ -481,6 +496,9 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
       )}
 
       {processing && <PathProcessingPanel path={path} />}
+      {(path.status === "DRAFT" || path.status === "ACTIVE") && <PathChapterRepair path={path} onRepaired={next => {
+        refreshSeq.current++; setPath(next); reloadStats(); void refreshPath();
+      }} />}
 
       {path.status === "FAILED" && (
         <PathFailedPanel
@@ -493,6 +511,13 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
           error={actionError}
         />
       )}
+
+
+      {moveCardsOpen && <MovePathCardsModal path={path} onClose={() => setMoveCardsOpen(false)} onMoved={(next) => {
+        ++refreshSeq.current;
+        setPath(next);
+        reloadStats();
+      }} />}
 
       {path.status === "DRAFT" && (
         <PathDraftEditor
@@ -515,6 +540,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
       {path.status === "ACTIVE" && (
         <>
           <PathActiveView
+            onChanged={() => { void refreshPath(); reloadStats(); }}
             path={path}
             decks={decks}
             reviews={reviews}

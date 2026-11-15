@@ -13,7 +13,7 @@ export const searchDictionary = async (
     size = 20,
     signal?: AbortSignal
 ): Promise<DictSearchResult> =>
-    (await apiClient.get<DictSearchResult>("/dictionary/search", { params: { q, mode, page, size }, signal })).data;
+    (await apiClient.get<DictSearchResult>("/dictionary/search", { params: { q, mode, page, size }, signal, timeout: 120_000 })).data;
 
 /** Tab Câu: câu ví dụ chứa cụm q (Nhật đúng chuỗi, Anh từ đầu một từ, Việt có / không dấu); câu ngắn trước. */
 export const searchDictSentences = async (q: string, page = 0, size = 20, signal?: AbortSignal): Promise<DictSentenceResult> =>
@@ -24,7 +24,7 @@ export const recognizeHandwriting = async (strokes: { x: number; y: number }[][]
     (await apiClient.post<{ candidates: { char: string; score: number }[] }>("/dictionary/handwriting", { strokes })).data.candidates ?? [];
 
 export const fetchDictEntry = async (key: DictKey, q?: string): Promise<DictEntry> =>
-    (await apiClient.get<DictEntry>(`/dictionary/entries/${enc(key)}`, { params: q ? { q } : undefined })).data;
+    (await apiClient.get<DictEntry>(`/dictionary/entries/${enc(key)}`, { params: q ? { q } : undefined, timeout: 120_000 })).data;
 
 export const translateDictExamples = async (
     key: DictKey,

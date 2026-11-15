@@ -12,8 +12,9 @@ import type {
 import { JLPT_LEVELS } from "../../lib/deckUtils.ts";
 
 export const UPLOAD_ACCEPT = ".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp";
-export const UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
+export const UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
 export const TEXT_MAX_CHARS = 50_000;
+export const canViewExtractionDiagnostics = (role: string | null | undefined): boolean => role === "ADMIN" || role === "SUPER_ADMIN";
 
 /** Khoá "chưa rõ cấp" dùng chung cho chip lọc và stats.byLevel. */
 export const UNKNOWN_LEVEL = "unknown";
@@ -142,9 +143,9 @@ export const formatBytes = (bytes: number): string =>
 export const formatDateTime = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "";
 
-/** Nghĩa hiển thị: ưu tiên tiếng Việt (bước ENRICH), không có thì tiếng Anh (JMdict). */
+/** Nghĩa Việt dùng chung với từ điển; không dùng nghĩa Anh làm định nghĩa của thẻ. */
 export const itemMeaning = (item: Pick<ExtractionItem, "meaningVi" | "meaningEn">): string =>
-  item.meaningVi?.trim() || item.meaningEn?.trim() || "";
+  item.meaningVi?.trim() || "";
 
 /** Cấp trong chuỗi nguồn "jlpt_list:N4" -> "N4"; không có dấu ':' -> nguyên chuỗi. */
 const sourceLevel = (src: string): string => src.slice(src.indexOf(":") + 1);

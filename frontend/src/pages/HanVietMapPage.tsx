@@ -57,6 +57,7 @@ export const HanVietMapPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const go = (nextReading: string, nextLevel: string = level) => {
     const r = normalizeHanVietQuery(nextReading);
     const next: Record<string, string> = {};
+    if (embedded) next.tab = "hanviet";
     if (r) next.reading = r;
     if (nextLevel) next.level = nextLevel;
     setParams(next);

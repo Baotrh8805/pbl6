@@ -17,6 +17,8 @@ import type { Deck, ExtractionItem, ExtractionItemPatch, ExtractionJob } from "@
 import { StageStepper } from "@/features/extraction/components/StageStepper";
 import { ExtractionStatusBadge } from "@/features/extraction/components/ExtractionStatusBadge";
 import { ExtractedTextPanel } from "@/features/extraction/components/ExtractedTextPanel";
+import { useAuth } from "@/context/useAuth";
+import { canViewExtractionDiagnostics } from "@/features/extraction/extractionUtils";
 import { ExtractionItemsPanel } from "@/features/extraction/components/ExtractionItemsPanel";
 import { CreateDecksModal } from "@/features/extraction/components/CreateDecksModal";
 import { LevelDistributionBar } from "@/features/extraction/components/LevelDistributionBar";
@@ -49,6 +51,8 @@ const viewPanelId = (v: ResultView) => `extraction-view-panel-${v}`;
 const doneKey = (job: ExtractionJob | null) => (job?.status === "DONE" ? (job.finishedAt ?? "done") : null);
 
 export const ExtractionPage: React.FC = () => {
+  const { userProfile } = useAuth();
+  const showDiagnostics = canViewExtractionDiagnostics(userProfile?.role);
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const dialog = useDialog();
@@ -552,9 +556,9 @@ export const ExtractionPage: React.FC = () => {
           role="tabpanel"
           id={viewPanelId("items")}
           aria-labelledby={viewTabId("items")}
-          className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5 items-start"
+          className={showDiagnostics ? "grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5 items-start" : "flex flex-col gap-5"}
         >
-          <ExtractedTextPanel key={job.finishedAt ?? "text"} job={job} onReanalyze={handleReanalyze} />
+          {showDiagnostics && <ExtractedTextPanel key={job.finishedAt ?? "text"} job={job} onReanalyze={handleReanalyze} />}
           {itemsError ? (
             <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
               Không tải được kết quả: {itemsError}

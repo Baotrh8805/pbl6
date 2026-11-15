@@ -72,9 +72,9 @@ def test_card_structure_and_examples_easiest_first(data):
     # 科学 N3 / 学問 N2 bị cắt; カク không ví dụ xếp sau
     assert [r["reading"] for r in c["on"]] == ["ガク", "カク"]
     assert c["on"][0]["examples"] == [
-        {"term": "学校", "reading": "がっこう", "meaning": "school", "level": "N5"},   # がっ ~ がく (促音) khớp lỏng
-        {"term": "大学", "reading": "だいがく", "meaning": "university", "level": "N5"},
-        {"term": "学生", "reading": "がくせい", "meaning": "student", "level": "N5"},
+        {"key": "w:jlpt:学校|がっこう", "term": "学校", "reading": "がっこう", "meaning": "school", "level": "N5"},   # がっ ~ がく (促音) khớp lỏng
+        {"key": "w:jlpt:大学|だいがく", "term": "大学", "reading": "だいがく", "meaning": "university", "level": "N5"},
+        {"key": "w:jlpt:学生|がくせい", "term": "学生", "reading": "がくせい", "meaning": "student", "level": "N5"},
     ]
     assert c["on"][1]["examples"] == []
 
@@ -85,7 +85,7 @@ def test_examples_without_frequency_keep_jlpt_csv_order(data, monkeypatch):
     (c,) = kanji_cards.cards(["学"])
     assert _ex(c, "on", "ガク") == ["学校", "学生", "大学"]
     assert c["kun"] == [{"reading": "まなぶ", "okurigana": "", "examples": [
-                            {"term": "学ぶ", "reading": "まなぶ", "meaning": "to learn", "level": "N3"}]},
+                            {"key": "w:jlpt:学ぶ|まなぶ", "term": "学ぶ", "reading": "まなぶ", "meaning": "to learn", "level": "N3"}]},
                         {"reading": "おしえる", "okurigana": "", "examples": []}]
 
 

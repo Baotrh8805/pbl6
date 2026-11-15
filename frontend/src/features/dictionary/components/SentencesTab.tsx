@@ -39,7 +39,7 @@ const SentenceRow: React.FC<{ s: DictSentence; q: string; onOpen: (key: DictKey)
       )}
     </div>
     {s.vi && <Marked text={s.vi} q={q} lang="vi" className="text-body-sm text-on-surface" />}
-    {s.eng && <Marked text={s.eng} q={q} lang="en" className="text-xs text-on-surface-variant" />}
+    {!s.vi && <span className="text-xs text-on-surface-variant">Chưa có bản dịch tiếng Việt.</span>}
     {s.words.length > 0 && (
       <div className="flex flex-wrap gap-1.5 pt-1" aria-label="Từ trong câu">
         {s.words.map((w) => (
