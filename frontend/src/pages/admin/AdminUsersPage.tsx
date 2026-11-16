@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
+import gsap from "gsap";
+import { useGsap } from "@/features/admin/useGsap";
 import { datedFileName } from "@/lib/dateFile";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -95,8 +97,26 @@ export const AdminUsersPage: React.FC = () => {
   const currentVerified = q.get("verified");
   const hasFilters = Boolean(q.get("q") || currentRole || currentPremium || currentLocked);
 
+  const containerRef = useRef<HTMLElement>(null);
+  useGsap(
+    containerRef,
+    () => {
+      if (users.length > 0) {
+        gsap.from(".admin-user-row", {
+          opacity: 0,
+          y: 8,
+          duration: 0.35,
+          stagger: 0.03,
+          ease: "power2.out",
+          clearProps: "all",
+        });
+      }
+    },
+    [users.length, q.page, q.key]
+  );
+
   return (
-    <section className="flex flex-col gap-space-lg pb-space-xl">
+    <section ref={containerRef} className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Quản lý Người dùng"
         description="Tra cứu, quản trị tài khoản học viên, cấp gói Pro và kiểm soát quyền hạn Staff."
@@ -285,7 +305,7 @@ export const AdminUsersPage: React.FC = () => {
             const avatarColor = stringToTextColor(u.email);
 
             return (
-              <tr key={u.id} className="hover:bg-surface-container-low/50 transition-colors">
+              <tr key={u.id} className="admin-user-row hover:bg-surface-container-low/50 transition-colors">
                 <td className="text-outline font-mono text-label-sm">{u.id}</td>
                 <td>
                   <div className="flex items-center gap-3">

@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useRef } from "react";
+import gsap from "gsap";
+import { useGsap } from "../useGsap";
 import type { AdminStats } from "@/types/api.types";
 import { extractionBreakdown, learningPathBreakdown } from "../adminUtils.ts";
 import { AdminPathBreakdown } from "./AdminPathBreakdown";
@@ -43,10 +45,26 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
   // 4. Lộ trình học tập theo trạng thái (thiếu ở backend cũ -> không có thẻ)
   const paths = learningPathBreakdown(stats.learningPaths, stats.learningPathBreakdown);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  useGsap(
+    containerRef,
+    () => {
+      gsap.from(".breakdown-card", {
+        opacity: 0,
+        y: 12,
+        duration: 0.45,
+        stagger: 0.08,
+        ease: "power2.out",
+        clearProps: "all",
+      });
+    },
+    [extTotal, userTotal, deckTotal]
+  );
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div ref={containerRef} className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* Cột 1: Cơ cấu Tác vụ Bóc tách AI (Thanh ngang xếp chồng) */}
-      <div className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-space-md flex flex-col justify-between shadow-xs">
+      <div className="breakdown-card rounded-2xl border border-surface-container-high bg-surface-container-lowest p-space-md flex flex-col justify-between shadow-xs">
         <div>
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-headline-sm text-title-md font-bold text-on-surface">
@@ -124,7 +142,7 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
       </div>
 
       {/* Cột 2: Tỉ lệ Người dùng (3 thanh độc lập) */}
-      <div className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-space-md flex flex-col justify-between shadow-xs">
+      <div className="breakdown-card rounded-2xl border border-surface-container-high bg-surface-container-lowest p-space-md flex flex-col justify-between shadow-xs">
         <div>
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-headline-sm text-title-md font-bold text-on-surface">
@@ -197,7 +215,7 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
       </div>
 
       {/* Cột 3: Tỉ lệ Bộ thẻ (2 thanh độc lập) */}
-      <div className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-space-md flex flex-col justify-between shadow-xs">
+      <div className="breakdown-card rounded-2xl border border-surface-container-high bg-surface-container-lowest p-space-md flex flex-col justify-between shadow-xs">
         <div>
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-headline-sm text-title-md font-bold text-on-surface">

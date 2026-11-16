@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
+import gsap from "gsap";
+import { useGsap } from "@/features/admin/useGsap";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { useDialog } from "@/components/ui/dialogContext";
@@ -54,8 +56,27 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
   const curOff = q.get("official");
   const curFeat = q.get("featured");
 
+  const decksContainerRef = useRef<HTMLDivElement>(null);
+  useGsap(
+    decksContainerRef,
+    () => {
+      if (rows.length > 0) {
+        const target = viewMode === "cards" ? ".admin-deck-card" : ".admin-deck-row";
+        gsap.from(target, {
+          opacity: 0,
+          y: 10,
+          duration: 0.35,
+          stagger: 0.03,
+          ease: "power2.out",
+          clearProps: "all",
+        });
+      }
+    },
+    [rows.length, viewMode, q.page, q.key]
+  );
+
   return (
-    <>
+    <div ref={decksContainerRef} className="flex flex-col gap-space-md">
       {/* Quick filter pills */}
       <div className="flex items-center gap-1.5 p-1 bg-surface-container-low rounded-xl border border-surface-container-high w-fit flex-wrap">
         <button
@@ -236,7 +257,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
               {rows.map((d) => (
                 <div
                   key={d.id}
-                  className={`p-4 rounded-2xl border bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between ${
+                  className={`admin-deck-card p-4 rounded-2xl border bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between ${
                     d.featured ? "border-amber-400 ring-1 ring-amber-300" : "border-surface-container-high"
                   }`}
                 >
@@ -316,7 +337,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
           </thead>
           <tbody>
             {rows.map((d) => (
-              <tr key={d.id} className="hover:bg-surface-container-low/50 transition-colors">
+              <tr key={d.id} className="admin-deck-row hover:bg-surface-container-low/50 transition-colors">
                 <td>
                   <div className="font-semibold text-on-surface text-body-md">
                     <Link to={`/admin/decks/${encodeURIComponent(d.id)}`} className="hover:text-primary hover:underline">
@@ -390,7 +411,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         </AdminTableShell>
       )}
       {data && <Pager page={data.page} size={data.size} total={data.total} onPage={q.setPage} />}
-    </>
+    </div>
   );
 };
 
