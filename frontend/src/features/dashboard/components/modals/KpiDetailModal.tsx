@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -6,6 +6,8 @@ import type { Deck, QuizResult } from "@/types/api.types";
 import type { ReviewActivity, ActivityDay } from "@/types/learner.types";
 import type { UserMetrics } from "../../types/dashboard.types";
 import type { Review } from "@/lib/srs";
+import { activityWords } from "@/lib/learningStats";
+import { fetchReviewedCards, type ReviewedCardHistory } from "@/services/activityService";
 
 export type KpiTab = "reviews" | "quiz" | "streak";
 
@@ -189,9 +191,9 @@ export const KpiDetailModal: React.FC<KpiDetailModalProps> = ({
             >
               event_repeat
             </span>
-            <span>Lượt Ôn Tập &amp; Lịch</span>
+            <span>Ôn Tập &amp; Lịch</span>
             <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold">
-              {weekTotal} lượt / 7 ngày
+              {weekTotal} từ / 7 ngày
             </span>
           </button>
 
@@ -357,8 +359,8 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
     gridCells.forEach((c) => {
       if (c.isCurrentMonth) {
         const act = activityMap.get(c.dateStr);
-        if (act && act.reviews > 0) {
-          totalReviews += act.reviews;
+        if (act && activityWords(act) > 0) {
+          totalReviews += activityWords(act);
           activeDays++;
         }
       }
@@ -368,8 +370,8 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
 
   // Thông tin ngày được chọn
   const selectedDayActivity = activityMap.get(selectedDate);
-  const selectedDayReviews = selectedDayActivity?.reviews ?? 0;
-  const selectedDayQuizzes = selectedDayActivity?.quizzes ?? 0;
+  const selectedDayReviews = activityWords(selectedDayActivity);
+  const selectedDayDecks = selectedDayActivity?.reviewedDecks ?? [];
 
   // Danh sách các bộ thẻ có thẻ đang chờ ôn
   const dueDecks = useMemo(() => {
@@ -387,7 +389,7 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
     return list.slice(0, 5);
   }, [decks, reviews]);
 
-  // Màu sắc theo số lượt ôn
+  // Màu sắc theo số từ đã ôn
   const getReviewCellClass = (count: number) => {
     if (count === 0) return "bg-white hover:bg-slate-100 text-slate-700 border-slate-200/80";
     if (count <= 5) return "bg-emerald-50 hover:bg-emerald-100/90 text-emerald-900 border-emerald-300";
@@ -406,10 +408,10 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
           </span>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-slate-900">{weekTotal}</span>
-            <span className="text-xs text-slate-500 font-medium">lượt ôn</span>
+            <span className="text-xs text-slate-500 font-medium">từ đã ôn</span>
           </div>
           <span className="text-[11px] text-slate-500 mt-1">
-            TB {(weekTotal / 7).toFixed(1)} lượt/ngày
+            TB {(weekTotal / 7).toFixed(1)} từ/ngày
           </span>
         </div>
 
@@ -464,10 +466,10 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
               <span className="material-symbols-outlined text-emerald-600 text-[24px]">
                 calendar_month
               </span>
-              Lịch Lượt Ôn Tập Theo Tháng
+              Lịch Ôn Tập Theo Tháng
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Ô càng đậm màu thể hiện ôn càng nhiều lượt • Bấm vào từng ngày để xem chi tiết
+              Ô càng đậm màu thể hiện ôn càng nhiều từ • Bấm vào từng ngày để xem chi tiết
             </p>
           </div>
 
@@ -510,16 +512,16 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
             <span className="font-semibold text-slate-700">Tháng {currentMonth + 1}:</span>
             <span>{monthStats.activeDays} ngày học tập</span>
             <span>•</span>
-            <span className="font-bold text-emerald-700">{monthStats.totalReviews} lượt ôn tổng cộng</span>
+            <span className="font-bold text-emerald-700">{monthStats.totalReviews} từ đã ôn tổng cộng</span>
           </div>
 
           <div className="flex items-center gap-1.5 text-[11px] font-medium">
             <span>Ít</span>
-            <span className="w-4 h-4 rounded-md bg-white border border-slate-200 inline-block text-center text-[10px]" title="0 lượt" />
-            <span className="w-4 h-4 rounded-md bg-emerald-50 border border-emerald-300 inline-block" title="1-5 lượt" />
-            <span className="w-4 h-4 rounded-md bg-emerald-100 border border-emerald-400 inline-block" title="6-15 lượt" />
-            <span className="w-4 h-4 rounded-md bg-emerald-300 border border-emerald-500 inline-block" title="16-30 lượt" />
-            <span className="w-4 h-4 rounded-md bg-emerald-500 border border-emerald-600 inline-block" title=">30 lượt" />
+            <span className="w-4 h-4 rounded-md bg-white border border-slate-200 inline-block text-center text-[10px]" title="0 từ" />
+            <span className="w-4 h-4 rounded-md bg-emerald-50 border border-emerald-300 inline-block" title="1-5 từ" />
+            <span className="w-4 h-4 rounded-md bg-emerald-100 border border-emerald-400 inline-block" title="6-15 từ" />
+            <span className="w-4 h-4 rounded-md bg-emerald-300 border border-emerald-500 inline-block" title="16-30 từ" />
+            <span className="w-4 h-4 rounded-md bg-emerald-500 border border-emerald-600 inline-block" title=">30 từ" />
             <span>Nhiều</span>
           </div>
         </div>
@@ -539,8 +541,7 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
         <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {gridCells.map((c) => {
             const act = activityMap.get(c.dateStr);
-            const reviewCount = act?.reviews ?? 0;
-            const quizCount = act?.quizzes ?? 0;
+            const reviewCount = activityWords(act);
             const isSelected = selectedDate === c.dateStr;
 
             return (
@@ -553,53 +554,57 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
                 } ${
                   c.isToday ? "ring-2 ring-emerald-600 ring-offset-2 z-10 font-bold" : ""
                 } ${
-                  isSelected ? "ring-3 ring-blue-600 ring-offset-2 shadow-md scale-[1.02] z-20" : ""
+                  isSelected
+                    ? "!border-blue-600 !bg-blue-100 ring-4 ring-blue-500/80 ring-offset-2 shadow-xl scale-[1.04] z-30 font-black"
+                    : ""
                 }`}
               >
                 {/* Dòng trên: Số ngày & icon nếu có */}
                 <div className="flex items-center justify-between w-full">
                   <span
                     className={`text-sm sm:text-base font-extrabold ${
-                      c.isCurrentMonth ? (reviewCount > 30 ? "text-white" : "text-slate-900") : "text-slate-400"
+                      isSelected
+                        ? "text-blue-900"
+                        : c.isCurrentMonth
+                        ? (reviewCount > 30 ? "text-white" : "text-slate-900")
+                        : "text-slate-400"
                     }`}
                   >
                     {c.dayNumber}
                   </span>
 
-                  {c.isToday && (
+                  {isSelected ? (
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-blue-600 text-white uppercase tracking-wider shadow-xs animate-in fade-in">
+                      Đang chọn
+                    </span>
+                  ) : c.isToday ? (
                     <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-600 text-white font-bold">
                       Hôm nay
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
-                {/* Dòng dưới: Huy hiệu số lượt ôn */}
+                {/* Dòng dưới: Huy hiệu số từ đã ôn */}
                 <div className="mt-1 flex flex-col gap-0.5">
                   {reviewCount > 0 ? (
                     <span
                       className={`text-[11px] sm:text-xs font-bold px-1.5 py-0.5 rounded-md inline-block w-fit ${
-                        reviewCount > 30
+                        isSelected
+                          ? "bg-blue-200 text-blue-900"
+                          : reviewCount > 30
                           ? "bg-white/20 text-white"
                           : reviewCount > 15
                           ? "bg-emerald-600 text-white"
                           : "bg-emerald-700/10 text-emerald-900"
                       }`}
                     >
-                      {reviewCount} lượt
+                      {reviewCount} từ
                     </span>
                   ) : (
                     <span className="text-[10px] text-slate-300 opacity-60">--</span>
                   )}
 
-                  {quizCount > 0 && (
-                    <span
-                      className={`text-[10px] font-medium px-1 py-0.2 rounded inline-block w-fit ${
-                        reviewCount > 30 ? "bg-white/30 text-white" : "bg-indigo-100 text-indigo-800"
-                      }`}
-                    >
-                      {quizCount} quiz
-                    </span>
-                  )}
+
                 </div>
               </button>
             );
@@ -619,44 +624,41 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
               <h4 className="font-extrabold text-slate-900 text-base">
                 {formatFullDateVi(selectedDate)}
               </h4>
-              <p className="text-xs text-slate-600 mt-0.5">
-                {selectedDayReviews > 0
-                  ? `Đã hoàn thành ${selectedDayReviews} lượt ôn thẻ`
-                  : "Chưa có lượt ôn thẻ nào trong ngày này"}
-                {selectedDayQuizzes > 0 ? ` & ${selectedDayQuizzes} bài quiz đã nộp` : ""}
-              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span
-              className={`px-3 py-1.5 rounded-full font-bold text-xs ${
-                selectedDayReviews >= dailyTarget
-                  ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                  : selectedDayReviews > 0
-                  ? "bg-blue-100 text-blue-800 border border-blue-200"
-                  : "bg-slate-200 text-slate-600"
-              }`}
-            >
-              {selectedDayReviews >= dailyTarget
-                ? "✓ Đạt mục tiêu ngày"
-                : selectedDayReviews > 0
-                ? "Đã học một phần"
-                : "Chưa học"}
-            </span>
-
-            {selectedDayReviews === 0 && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => onNavigate("/study")}
-                className="text-xs"
-              >
-                Ôn tập ngay
-              </Button>
-            )}
-          </div>
         </div>
+        {selectedDayDecks.length > 0 ? (
+          <div className="mt-3 space-y-2" aria-live="polite">
+            <h5 className="text-sm font-bold text-slate-800">Bộ thẻ đã học và ôn trong ngày</h5>
+            {selectedDayDecks.map((deck) => (
+              <div key={deck.deckId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 px-4 py-3">
+                <span className="min-w-0 break-words font-semibold text-sm text-slate-900">{deck.deckTitle}</span>
+                <div className="flex flex-wrap gap-2 text-xs font-bold">
+                  {deck.newWords !== undefined ? (
+                    <>
+                      <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-800">
+                        Đã học mới {deck.newWords} từ
+                      </span>
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800">
+                        Đã ôn lại {Math.max(0, deck.words - deck.newWords)} từ
+                      </span>
+                    </>
+                  ) : (
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">
+                      Đã học/ôn {deck.words} từ
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-slate-500">
+            {selectedDayReviews > 0 ? "Chưa có dữ liệu chi tiết bộ thẻ cho ngày này." : "Chưa học hoặc ôn bộ thẻ nào trong ngày này."}
+          </p>
+        )}
+
       </div>
 
       {/* Danh sách các bộ thẻ cần ôn tập */}
@@ -981,23 +983,29 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
                 } ${
                   c.isToday ? "ring-2 ring-indigo-600 ring-offset-2 z-10 font-bold" : ""
                 } ${
-                  isSelected ? "ring-3 ring-blue-600 ring-offset-2 shadow-md scale-[1.02] z-20" : ""
+                  isSelected
+                    ? "!border-blue-600 !bg-blue-100 ring-4 ring-blue-500/80 ring-offset-2 shadow-xl scale-[1.04] z-30 font-black"
+                    : ""
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
                   <span
                     className={`text-sm sm:text-base font-extrabold ${
-                      c.isCurrentMonth ? "text-slate-900" : "text-slate-400"
+                      isSelected ? "text-blue-900" : c.isCurrentMonth ? "text-slate-900" : "text-slate-400"
                     }`}
                   >
                     {c.dayNumber}
                   </span>
 
-                  {c.isToday && (
+                  {isSelected ? (
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-blue-600 text-white uppercase tracking-wider shadow-xs animate-in fade-in">
+                      Đang chọn
+                    </span>
+                  ) : c.isToday ? (
                     <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-600 text-white font-bold">
                       Hôm nay
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
                 <div className="mt-1">
@@ -1049,44 +1057,106 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
             </span>
           </div>
 
-          {/* 4 Bài cao nhất của ngày đó */}
+          {/* BIỂU ĐỒ & 4 BÀI THI CAO NHẤT TRONG NGÀY NÀY */}
           {top4DayQuizzes.length > 0 && (
-            <div>
-              <h5 className="font-bold text-slate-800 text-xs mb-2.5 flex items-center gap-1.5 uppercase tracking-wider">
-                <span className="material-symbols-outlined text-amber-500 text-[18px]">
-                  emoji_events
-                </span>
-                4 Bài Thi Cao Nhất Trong Ngày Này
-              </h5>
+            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-indigo-100 shadow-xs flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <h5 className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5 uppercase tracking-wider">
+                  <span className="material-symbols-outlined text-indigo-600 text-[20px]">
+                    bar_chart
+                  </span>
+                  Biểu Đồ Điểm Số ({top4DayQuizzes.length} Bài Thi Cao Nhất Trong Ngày Này)
+                </h5>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="flex items-center gap-3 text-[11px] text-slate-500 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
+                    ≥ 80% (Đạt)
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
+                    50-79%
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />
+                    &lt; 50%
+                  </span>
+                </div>
+              </div>
+
+              {/* Khung Biểu Đồ Cột Trực Quan Của Ngày Này */}
+              <div className="h-36 flex items-end gap-3 pt-3 pb-2 px-3 border-b border-indigo-100 bg-slate-50/50 rounded-xl">
+                {top4DayQuizzes.map((q, idx) => {
+                  const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
+                  const colorClass =
+                    pct >= 80
+                      ? "bg-emerald-500 hover:bg-emerald-600"
+                      : pct >= 50
+                      ? "bg-amber-500 hover:bg-amber-600"
+                      : "bg-rose-500 hover:bg-rose-600";
+                  const title = q.deckTitle || deckTitleMap.get(q.deckId) || `Bài #${idx + 1}`;
+
+                  return (
+                    <div
+                      key={idx}
+                      className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group relative cursor-pointer"
+                      onClick={() => onNavigate(`/decks/${q.deckId}`)}
+                    >
+                      {/* Tooltip khi rê chuột */}
+                      <div className="absolute -top-11 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-slate-900 text-white text-[10px] py-1 px-2.5 rounded-lg whitespace-nowrap z-30 shadow-xl">
+                        #{idx + 1} {title}: {q.score}/{q.total} câu ({pct}%)
+                      </div>
+
+                      <span className="text-[11px] font-extrabold text-slate-700">{pct}%</span>
+                      <div
+                        className={`w-full max-w-[64px] rounded-t-lg transition-all shadow-xs ${colorClass}`}
+                        style={{ height: `${Math.max(12, pct)}%` }}
+                      />
+                      <span className="text-[11px] font-bold text-slate-500 truncate max-w-full">
+                        #{idx + 1}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Danh sách 4 bài thi cao nhất bên dưới */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-1">
                 {top4DayQuizzes.map((q, idx) => {
                   const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
                   const title = q.deckTitle || deckTitleMap.get(q.deckId) || "Bộ thẻ học";
                   return (
                     <div
                       key={idx}
-                      className="bg-white p-3 rounded-xl border border-indigo-100 shadow-xs flex items-center justify-between gap-2"
+                      className="bg-indigo-50/40 p-3 rounded-xl border border-indigo-100 flex items-center justify-between gap-2"
                     >
-                      <div className="min-w-0">
-                        <span className="font-bold text-slate-900 text-xs truncate block" title={title}>
-                          {title}
+                      <div className="min-w-0 flex items-center gap-2.5">
+                        <span className="w-6 h-6 rounded-lg bg-amber-100 text-amber-900 font-black text-xs flex items-center justify-center shrink-0 border border-amber-200">
+                          #{idx + 1}
                         </span>
-                        <span className="text-[11px] text-slate-500">
-                          {q.score}/{q.total} câu • {q.mode === "practice" ? "Luyện tập" : "Thi tính giờ"}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900 text-xs truncate block" title={title}>
+                            {title}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {q.score}/{q.total} câu • {q.mode === "practice" ? "Luyện tập" : "Thi tính giờ"}
+                          </span>
+                        </div>
                       </div>
 
-                      <div
-                        className={`px-2.5 py-1 rounded-lg font-black text-xs shrink-0 ${
-                          pct >= 80
-                            ? "bg-emerald-100 text-emerald-800"
-                            : pct >= 50
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-rose-100 text-rose-800"
-                        }`}
-                      >
-                        {pct}%
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-md font-black text-xs ${
+                            pct >= 80
+                              ? "bg-emerald-100 text-emerald-800"
+                              : pct >= 50
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {pct}%
+                        </span>
+
                       </div>
                     </div>
                   );
@@ -1141,14 +1211,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
                         >
                           {pct}%
                         </span>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="text-xs py-1 px-2"
-                          onClick={() => onNavigate(`/decks/${q.deckId}`)}
-                        >
-                          Thi lại
-                        </Button>
+
                       </div>
                     </div>
                   );
@@ -1222,14 +1285,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
                     >
                       {pct}%
                     </span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="text-xs py-1 px-2.5"
-                      onClick={() => onNavigate(`/decks/${q.deckId}`)}
-                    >
-                      Thi lại
-                    </Button>
+
                   </div>
                 </div>
               );
@@ -1303,6 +1359,88 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
           </div>
         </div>
       )}
+
+      {/* TOÀN BỘ DANH SÁCH LỊCH SỬ BÀI THI ĐÃ LÀM (Khôi phục danh sách đầy đủ) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h4 className="font-bold text-slate-900 text-sm md:text-base flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-indigo-600 text-[22px]">
+                assignment
+              </span>
+              Danh Sách Lịch Sử Bài Thi
+            </h4>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Hiển thị tối đa các bài thi đã làm ({quizResults.length} lượt thi)
+            </p>
+          </div>
+          <span className="text-xs text-slate-500 font-medium">
+            Tất cả bài thi đã hoàn thành
+          </span>
+        </div>
+
+        {quizResults.length > 0 ? (
+          <div className="flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200/80 overflow-hidden bg-white">
+            {quizResults.map((q, idx) => {
+              const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
+              const title = q.deckTitle || deckTitleMap.get(q.deckId) || "Bộ thẻ học tập";
+              const timeStr = q.createdAt
+                ? new Date(q.createdAt).toLocaleString("vi-VN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })
+                : "Không rõ thời gian";
+
+              const badgeColor =
+                pct >= 80
+                  ? "bg-emerald-100 text-emerald-800"
+                  : pct >= 50
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-rose-100 text-rose-800";
+
+              return (
+                <div
+                  key={idx}
+                  className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span
+                      className={`w-12 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${badgeColor}`}
+                    >
+                      {pct}%
+                    </span>
+
+                    <div className="min-w-0">
+                      <h5 className="font-bold text-slate-900 text-sm truncate" title={title}>
+                        {title}
+                      </h5>
+                      <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                        <span>{timeStr}</span>
+                        <span>•</span>
+                        <span>{q.mode === "practice" ? "Luyện tập" : "Thi thử tính giờ"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs font-semibold text-slate-700">
+                      {q.score}/{q.total} câu
+                    </span>
+
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-slate-400">
+            Chưa có lịch sử làm bài thi nào. Hãy bắt đầu kiểm tra để lưu kết quả!
+          </div>
+        )}
+      </div>
     </div>
   );
 };
@@ -1331,6 +1469,49 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+
+  const [showStudyPopup, setShowStudyPopup] = useState(false);
+  const [showDeckPopup, setShowDeckPopup] = useState(false);
+  const [showQuizPopup, setShowQuizPopup] = useState(false);
+  const [deckSearchQuery, setDeckSearchQuery] = useState("");
+  const [quizSearchQuery, setQuizSearchQuery] = useState("");
+  const [studySearchQuery, setStudySearchQuery] = useState("");
+  const [studyHistory, setStudyHistory] = useState<ReviewedCardHistory[]>([]);
+  const [studyLoading, setStudyLoading] = useState(false);
+  const [studyError, setStudyError] = useState(false);
+  const selectedReviewCount = activityWords(activity?.days.find((day) => day.day === selectedDate));
+
+  useEffect(() => {
+    if (!showStudyPopup) return;
+    if (selectedReviewCount === 0) {
+      setStudyHistory([]);
+      setStudyLoading(false);
+      setStudyError(false);
+      return;
+    }
+    let cancelled = false;
+    setStudyLoading(true);
+    setStudyError(false);
+    setStudyHistory([]);
+    fetchReviewedCards(selectedDate)
+      .then((cards) => { if (!cancelled) setStudyHistory(cards); })
+      .catch(() => { if (!cancelled) setStudyError(true); })
+      .finally(() => { if (!cancelled) setStudyLoading(false); });
+    return () => { cancelled = true; };
+  }, [showStudyPopup, selectedDate, selectedReviewCount]);
+
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowStudyPopup(false);
+        setShowDeckPopup(false);
+        setShowQuizPopup(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const isProtectedToday = metrics.reviewedToday > 0;
   const currentStreak = metrics.currentStreak;
@@ -1420,7 +1601,43 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
   const dayCreatedDecks = decksCreatedMap.get(selectedDate) ?? [];
   const dayUpdatedDecks = decksUpdatedMap.get(selectedDate) ?? [];
   const hasActivityOnSelectedDay =
-    (dayActivity?.reviews ?? 0) > 0 || dayQuizzes.length > 0 || dayCreatedDecks.length > 0;
+    (activityWords(dayActivity)) > 0 || dayQuizzes.length > 0 || dayCreatedDecks.length > 0;
+
+  const allDayDecks = useMemo(() => {
+    const list: { deck: Deck; type: "created" | "updated" }[] = [];
+    dayCreatedDecks.forEach((d) => list.push({ deck: d, type: "created" }));
+    dayUpdatedDecks.forEach((d) => {
+      if (!dayCreatedDecks.some((cd) => cd.id === d.id)) {
+        list.push({ deck: d, type: "updated" });
+      }
+    });
+    return list;
+  }, [dayCreatedDecks, dayUpdatedDecks]);
+
+  const filteredDecks = useMemo(() => {
+    if (!deckSearchQuery.trim()) return allDayDecks;
+    const q = deckSearchQuery.toLowerCase();
+    return allDayDecks.filter(
+      (item) =>
+        item.deck.title.toLowerCase().includes(q) ||
+        (item.deck.description && item.deck.description.toLowerCase().includes(q))
+    );
+  }, [allDayDecks, deckSearchQuery]);
+
+  const filteredQuizzes = useMemo(() => {
+    if (!quizSearchQuery.trim()) return dayQuizzes;
+    const q = quizSearchQuery.toLowerCase();
+    return dayQuizzes.filter((item) =>
+      (item.deckTitle || "").toLowerCase().includes(q)
+    );
+  }, [dayQuizzes, quizSearchQuery]);
+
+  const filteredStudyCards = useMemo(() => {
+    const query = studySearchQuery.trim().toLowerCase();
+    return studyHistory.filter((card) =>
+      [card.term, card.reading ?? "", card.meaning, card.deckTitle].some((text) => text.toLowerCase().includes(query))
+    );
+  }, [studyHistory, studySearchQuery]);
 
   // Cột mốc danh hiệu
   const milestones = [
@@ -1597,7 +1814,7 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
             const act = activityMap.get(c.dateStr);
             const quizzes = quizMap.get(c.dateStr) ?? [];
             const created = decksCreatedMap.get(c.dateStr) ?? [];
-            const hasActivity = (act?.reviews ?? 0) > 0 || quizzes.length > 0 || created.length > 0;
+            const hasActivity = (activityWords(act)) > 0 || quizzes.length > 0 || created.length > 0;
             const isSelected = selectedDate === c.dateStr;
 
             return (
@@ -1614,19 +1831,29 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
                 } ${
                   c.isToday ? "ring-2 ring-orange-500 ring-offset-2 z-10 font-bold" : ""
                 } ${
-                  isSelected ? "ring-3 ring-blue-600 ring-offset-2 shadow-md scale-[1.02] z-20" : ""
+                  isSelected
+                    ? "!border-blue-600 !bg-blue-100 ring-4 ring-blue-500/80 ring-offset-2 shadow-xl scale-[1.04] z-30 font-black"
+                    : ""
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
                   <span
                     className={`text-sm sm:text-base font-extrabold ${
-                      c.isCurrentMonth ? "text-slate-900" : "text-slate-400"
+                      isSelected ? "text-blue-900" : c.isCurrentMonth ? "text-slate-900" : "text-slate-400"
                     }`}
                   >
                     {c.dayNumber}
                   </span>
 
-                  {hasActivity ? (
+                  {isSelected ? (
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-blue-600 text-white uppercase tracking-wider shadow-xs animate-in fade-in">
+                      Đang chọn
+                    </span>
+                  ) : c.isToday ? (
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-slate-900 text-white font-bold">
+                      Hôm nay
+                    </span>
+                  ) : hasActivity ? (
                     <span
                       aria-hidden="true"
                       className="material-symbols-outlined text-amber-500 text-[18px]"
@@ -1642,9 +1869,9 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
                 <div className="mt-1">
                   {hasActivity ? (
                     <div className="flex flex-col gap-0.5">
-                      {(act?.reviews ?? 0) > 0 && (
+                      {(activityWords(act)) > 0 && (
                         <span className="text-[11px] font-bold text-amber-800">
-                          {act?.reviews} lượt
+                          {activityWords(act)} từ
                         </span>
                       )}
                       {quizzes.length > 0 && (
@@ -1696,177 +1923,667 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
             {/* 1. HỌC GÌ */}
-            <div className="bg-white p-4 rounded-xl border border-amber-100 shadow-xs flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1 mb-2">
-                  <span className="material-symbols-outlined text-[18px] text-emerald-600">
-                    menu_book
+            <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs flex flex-col justify-between h-full min-h-[250px] transition-all hover:shadow-md hover:border-emerald-300 group">
+              <div
+                className="cursor-pointer"
+                onClick={() => setShowStudyPopup(true)}
+              >
+                <div className="flex items-center justify-between gap-1 mb-3">
+                  <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[20px] text-emerald-600">
+                      menu_book
+                    </span>
+                    Học Gì (Flashcard)
                   </span>
-                  Học Gì (Flashcard)
-                </span>
-
-                {(dayActivity?.reviews ?? 0) > 0 ? (
-                  <div className="space-y-1.5">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-black text-slate-900">
-                        {dayActivity?.reviews}
+                  <div className="flex items-center gap-1.5">
+                    {(activityWords(dayActivity)) > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-[11px]">
+                        {activityWords(dayActivity)} từ
                       </span>
-                      <span className="text-xs text-slate-500 font-medium">lượt ôn thẻ</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowStudyPopup(true);
+                      }}
+                      className="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] border border-emerald-200 transition-colors flex items-center gap-1 cursor-pointer"
+                      title="Xem chi tiết & lịch sử ôn thẻ"
+                    >
+                      Lịch sử ↗
+                    </button>
+                  </div>
+                </div>
+
+                {(activityWords(dayActivity)) > 0 ? (
+                  <div className="space-y-3">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-black text-slate-900">
+                        {activityWords(dayActivity)}
+                      </span>
+                      <span className="text-xs text-slate-500 font-medium">từ đã ôn</span>
                     </div>
-                    <p className="text-xs text-slate-600">
-                      {(dayActivity?.reviews ?? 0) >= metrics.dailyGoalWords
-                        ? `Đạt mục tiêu ngày (${metrics.dailyGoalWords} thẻ). Tốt lắm!`
-                        : `Ôn được ${dayActivity?.reviews}/${metrics.dailyGoalWords} thẻ theo mục tiêu.`}
-                    </p>
+
+                    <div className="space-y-1.5 p-3 rounded-xl bg-emerald-50/50 border border-emerald-100">
+                      <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
+                        <span>Tiến độ ngày ({metrics.dailyGoalWords} thẻ)</span>
+                        <span className="font-bold text-emerald-800">
+                          {Math.min(100, Math.round(((activityWords(dayActivity)) / Math.max(1, metrics.dailyGoalWords)) * 100))}%
+                        </span>
+                      </div>
+                      <div className="w-full bg-emerald-100/70 rounded-full h-2 overflow-hidden">
+                        <div
+                          className="bg-emerald-600 h-2 rounded-full transition-all duration-300"
+                          style={{
+                            width: `${Math.min(100, Math.round(((activityWords(dayActivity)) / Math.max(1, metrics.dailyGoalWords)) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-600">
+                        {(activityWords(dayActivity)) >= metrics.dailyGoalWords
+                          ? `Đạt mục tiêu (${metrics.dailyGoalWords} thẻ). Tốt lắm!`
+                          : `Ôn được ${activityWords(dayActivity)}/${metrics.dailyGoalWords} thẻ theo mục tiêu.`}
+                      </p>
+                    </div>
                   </div>
                 ) : (
-                  <div className="py-3 text-xs text-slate-400">
-                    Không có lượt ôn thẻ nào trong ngày này.
+                  <div className="py-6 flex flex-col items-center justify-center text-center">
+                    <span className="material-symbols-outlined text-slate-300 text-[36px] mb-1 group-hover:text-emerald-500 transition-colors">
+                      school
+                    </span>
+                    <span className="text-xs text-slate-400 group-hover:text-slate-600">
+                      Chưa ôn từ nào trong ngày này.
+                    </span>
                   </div>
                 )}
               </div>
 
-              {(dayActivity?.reviews ?? 0) === 0 && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="mt-3 text-xs justify-center"
-                  onClick={() => onNavigate("/study")}
-                >
-                  Ôn thẻ ngay
-                </Button>
-              )}
+
             </div>
 
             {/* 2. THI GÌ */}
-            <div className="bg-white p-4 rounded-xl border border-amber-100 shadow-xs flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-indigo-800 uppercase tracking-wider flex items-center gap-1 mb-2">
-                  <span className="material-symbols-outlined text-[18px] text-indigo-600">
-                    quiz
+            <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs flex flex-col justify-between h-full min-h-[250px] transition-all hover:shadow-md hover:border-indigo-300 group">
+              <div
+                className="cursor-pointer"
+                onClick={() => setShowQuizPopup(true)}
+              >
+                <div className="flex items-center justify-between gap-1 mb-3">
+                  <span className="text-xs font-bold text-indigo-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[20px] text-indigo-600">
+                      quiz
+                    </span>
+                    Thi Gì (Kiểm Tra Quiz)
                   </span>
-                  Thi Gì (Kiểm Tra Quiz)
-                </span>
+                  <div className="flex items-center gap-1.5">
+                    {dayQuizzes.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 font-extrabold text-[11px]">
+                        {dayQuizzes.length} bài
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowQuizPopup(true);
+                      }}
+                      className="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] border border-indigo-200 transition-colors flex items-center gap-1 cursor-pointer"
+                      title="Xem chi tiết & lịch sử thi quiz"
+                    >
+                      Lịch sử ↗
+                    </button>
+                  </div>
+                </div>
 
                 {dayQuizzes.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-black text-slate-900">
+                      <span className="text-3xl font-black text-slate-900">
                         {dayQuizzes.length}
                       </span>
                       <span className="text-xs text-slate-500 font-medium">bài thi hoàn thành</span>
                     </div>
 
-                    <div className="flex flex-col gap-1.5 max-h-[110px] overflow-y-auto pr-1">
-                      {dayQuizzes.map((q, idx) => {
+                    <div className="flex flex-col gap-2">
+                      {dayQuizzes.slice(0, 2).map((q, idx) => {
                         const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
                         return (
                           <div
                             key={idx}
-                            className="p-1.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between text-[11px]"
+                            className="p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between text-xs"
                           >
-                            <span className="truncate font-semibold text-slate-800 max-w-[130px]">
+                            <span className="truncate font-semibold text-slate-800 max-w-[140px]" title={q.deckTitle}>
                               {q.deckTitle || "Bộ thẻ"}
                             </span>
-                            <span className="font-bold text-indigo-700">
+                            <span className="font-extrabold text-indigo-700 shrink-0">
                               {q.score}/{q.total} ({pct}%)
                             </span>
                           </div>
                         );
                       })}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowQuizPopup(true);
+                      }}
+                      className="w-full py-1.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-indigo-200/80"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">visibility</span>
+                      Xem tất cả {dayQuizzes.length} bài thi (Mở rộng) ↗
+                    </button>
                   </div>
                 ) : (
-                  <div className="py-3 text-xs text-slate-400">
-                    Không có bài thi kiểm tra nào trong ngày này.
+                  <div className="py-6 flex flex-col items-center justify-center text-center">
+                    <span className="material-symbols-outlined text-slate-300 text-[36px] mb-1 group-hover:text-indigo-500 transition-colors">
+                      assignment_turned_in
+                    </span>
+                    <span className="text-xs text-slate-400 group-hover:text-slate-600">
+                      Không có bài thi kiểm tra nào trong ngày này.
+                    </span>
                   </div>
                 )}
               </div>
 
-              {dayQuizzes.length === 0 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-3 text-xs justify-center"
-                  onClick={() => onNavigate("/quizzes")}
-                >
-                  Vào phòng thi
-                </Button>
-              )}
+
             </div>
 
             {/* 3. TẠO BÀI GÌ */}
-            <div className="bg-white p-4 rounded-xl border border-amber-100 shadow-xs flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1 mb-2">
-                  <span className="material-symbols-outlined text-[18px] text-amber-600">
-                    create_new_folder
+            <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs flex flex-col justify-between h-full min-h-[250px] transition-all hover:shadow-md hover:border-amber-300 group">
+              <div
+                className="cursor-pointer"
+                onClick={() => setShowDeckPopup(true)}
+              >
+                <div className="flex items-center justify-between gap-1 mb-3">
+                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[20px] text-amber-600">
+                      create_new_folder
+                    </span>
+                    Tạo Bài Gì (Bộ Thẻ)
                   </span>
-                  Tạo Bài Gì (Bộ Thẻ)
-                </span>
-
-                {dayCreatedDecks.length > 0 || dayUpdatedDecks.length > 0 ? (
-                  <div className="space-y-2">
-                    {dayCreatedDecks.length > 0 && (
-                      <div>
-                        <span className="text-[11px] font-bold text-emerald-800 block mb-1">
-                          Tạo mới: {dayCreatedDecks.length} bộ thẻ
-                        </span>
-                        <div className="flex flex-col gap-1 max-h-[70px] overflow-y-auto pr-1">
-                          {dayCreatedDecks.map((d) => (
-                            <div
-                              key={d.id}
-                              onClick={() => onNavigate(`/decks/${d.id}`)}
-                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-semibold truncate cursor-pointer hover:bg-emerald-100"
-                              title={d.title}
-                            >
-                              + {d.title}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                  <div className="flex items-center gap-1.5">
+                    {allDayDecks.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold text-[11px]">
+                        {allDayDecks.length} bộ
+                      </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDeckPopup(true);
+                      }}
+                      className="px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-[11px] border border-amber-200 transition-colors flex items-center gap-1 cursor-pointer"
+                      title="Xem chi tiết & danh sách bộ thẻ"
+                    >
+                      Lịch sử ↗
+                    </button>
+                  </div>
+                </div>
 
-                    {dayUpdatedDecks.length > 0 && dayCreatedDecks.length === 0 && (
-                      <div>
-                        <span className="text-[11px] font-bold text-slate-700 block mb-1">
-                          Cập nhật: {dayUpdatedDecks.length} bộ thẻ
-                        </span>
-                        <div className="flex flex-col gap-1 max-h-[70px] overflow-y-auto pr-1">
-                          {dayUpdatedDecks.map((d) => (
-                            <div
-                              key={d.id}
-                              onClick={() => onNavigate(`/decks/${d.id}`)}
-                              className="p-1.5 rounded-lg bg-slate-50 text-slate-800 border border-slate-200 text-[11px] font-semibold truncate cursor-pointer hover:bg-slate-100"
-                              title={d.title}
-                            >
-                              ✎ {d.title}
-                            </div>
-                          ))}
+                {dayCreatedDecks.length > 0 ? (
+                  <div className="space-y-3">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-black text-slate-900">
+                        {dayCreatedDecks.length}
+                      </span>
+                      <span className="text-xs text-slate-500 font-medium">
+                        bộ thẻ tạo mới
+                      </span>
+                    </div>
+
+                    {/* Preview 2 bộ thẻ đầu tiên thoáng sạch, không bị squished */}
+                    <div className="flex flex-col gap-1.5">
+                      {dayCreatedDecks.slice(0, 2).map((d) => (
+                        <div
+                          key={d.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNavigate(`/decks/${d.id}`);
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-50/70 hover:bg-amber-100 text-slate-800 border border-amber-200/80 text-xs font-semibold truncate cursor-pointer transition-colors flex items-center gap-2"
+                          title={d.title}
+                        >
+                          <span className="text-amber-700 font-bold shrink-0">+</span>
+                          <span className="truncate flex-1">{d.title}</span>
+                          <span className="text-[10px] text-slate-500 shrink-0 font-normal">
+                            {d.cards?.length ?? 0} thẻ
+                          </span>
                         </div>
-                      </div>
-                    )}
+                      ))}
+                    </div>
+
+                  </div>
+                ) : dayUpdatedDecks.length > 0 ? (
+                  <div className="space-y-3">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-black text-slate-900">
+                        {dayUpdatedDecks.length}
+                      </span>
+                      <span className="text-xs text-slate-500 font-medium">
+                        bộ thẻ cập nhật
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      {dayUpdatedDecks.slice(0, 2).map((d) => (
+                        <div
+                          key={d.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNavigate(`/decks/${d.id}`);
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs font-semibold truncate cursor-pointer transition-colors flex items-center gap-2"
+                          title={d.title}
+                        >
+                          <span className="text-slate-500 font-bold shrink-0">✎</span>
+                          <span className="truncate flex-1">{d.title}</span>
+                          <span className="text-[10px] text-slate-500 shrink-0 font-normal">
+                            {d.cards?.length ?? 0} thẻ
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ) : (
-                  <div className="py-3 text-xs text-slate-400">
-                    Không có bộ thẻ nào được tạo mới vào ngày này.
+                  <div className="py-6 flex flex-col items-center justify-center text-center">
+                    <span className="material-symbols-outlined text-slate-300 text-[36px] mb-1 group-hover:text-amber-500 transition-colors">
+                      folder_open
+                    </span>
+                    <span className="text-xs text-slate-400 group-hover:text-slate-600">
+                      Không có bộ thẻ nào được tạo mới vào ngày này.
+                    </span>
                   </div>
                 )}
               </div>
 
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-3 text-xs justify-center"
-                onClick={() => onNavigate("/decks")}
-              >
-                Quản lý bộ thẻ
-              </Button>
+
             </div>
           </div>
         </div>
+
+        {/* POPUP 1: XEM TOÀN BỘ HOẠT ĐỘNG ÔN FLASHCARD (BẤM RA NGOÀI ĐỂ ĐÓNG) */}
+        {showStudyPopup && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => setShowStudyPopup(false)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <span className="material-symbols-outlined text-[24px]">menu_book</span>
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-slate-900 text-base sm:text-lg">
+                      Chi Tiết Hoạt Động Ôn Thẻ Ngày {formatDateVi(selectedDate)}
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Đã ôn {activityWords(dayActivity)} từ{dayActivity?.newWords !== undefined ? ` · Học mới ${dayActivity.newWords} từ · Ôn lại ${Math.max(0, activityWords(dayActivity) - dayActivity.newWords)} từ` : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowStudyPopup(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Đóng popup (Bấm ra ngoài hoặc ESC)"
+                >
+                  <span className="material-symbols-outlined text-[22px]">close</span>
+                </button>
+              </div>
+
+              {/* Ô tìm kiếm nhanh bộ thẻ */}
+              <div className="px-5 pt-3 pb-2 border-b border-slate-100 bg-slate-50/60">
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    value={studySearchQuery}
+                    onChange={(e) => setStudySearchQuery(e.target.value)}
+                    placeholder="Tìm từ, nghĩa hoặc tên bộ thẻ đã ôn..."
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              <div className="p-5 overflow-y-auto max-h-[50vh] space-y-3" aria-live="polite">
+                {studyLoading ? (
+                  <p className="text-sm text-slate-500 text-center py-6">Đang tải lịch sử ôn thẻ...</p>
+                ) : studyError ? (
+                  <p role="alert" className="text-sm text-rose-600 text-center py-6">Không tải được lịch sử ôn thẻ. Vui lòng đóng và mở lại.</p>
+                ) : filteredStudyCards.length > 0 ? (
+                  <>
+                    <p className="text-xs text-slate-500">{filteredStudyCards.length} thẻ đã ôn trong ngày</p>
+                    {filteredStudyCards.map((card) => (
+                      <div key={card.cardId} className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3">
+                        <div className="flex flex-wrap justify-between gap-2">
+                          <span className="font-bold text-slate-900">{card.term}</span>
+
+                        </div>
+                        {card.reading && <p className="text-sm text-slate-500">{card.reading}</p>}
+                        <p className="text-sm text-slate-700 whitespace-pre-line mt-1">{card.meaning}</p>
+                        <p className="text-xs text-emerald-700 mt-2">Bộ thẻ: {card.deckTitle}</p>
+                      </div>
+                    ))}
+                  </>
+                ) : (
+                  <p className="text-sm text-slate-500 text-center py-6">
+                    {studyHistory.length > 0 ? "Không tìm thấy thẻ phù hợp với từ khóa." : "Không có thẻ đã ôn trong ngày này."}
+                  </p>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  Bấm ra vùng ngoài hoặc phím ESC để thu nhỏ lại
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowStudyPopup(false)}
+                >
+                  Đóng lại
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* POPUP 2: XEM TOÀN BỘ DANH SÁCH BỘ THẺ CỦA NGÀY (BẤM RA NGOÀI ĐỂ ĐÓNG) */}
+        {showDeckPopup && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => setShowDeckPopup(false)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-amber-50/70">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <span className="material-symbols-outlined text-[24px]">create_new_folder</span>
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-slate-900 text-base sm:text-lg">
+                      Danh Sách Bộ Thẻ Ngày {formatDateVi(selectedDate)}
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Tổng cộng ghi nhận {allDayDecks.length} bộ thẻ ({dayCreatedDecks.length} tạo mới, {dayUpdatedDecks.length} cập nhật)
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowDeckPopup(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Đóng popup (Bấm ra ngoài hoặc ESC)"
+                >
+                  <span className="material-symbols-outlined text-[22px]">close</span>
+                </button>
+              </div>
+
+              {/* Ô tìm kiếm nhanh */}
+              <div className="px-5 pt-3 pb-2 border-b border-slate-100 bg-slate-50/60">
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    value={deckSearchQuery}
+                    onChange={(e) => setDeckSearchQuery(e.target.value)}
+                    placeholder="Tìm kiếm nhanh tên bộ thẻ..."
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              {/* Danh sách cuộn mượt mà */}
+              <div className="p-5 overflow-y-auto max-h-[50vh] space-y-2.5">
+                {filteredDecks.length > 0 ? (
+                  filteredDecks.map((item, idx) => (
+                    <div
+                      key={item.deck.id}
+                      className="p-3.5 rounded-2xl border border-slate-200/90 hover:border-amber-300 bg-white hover:bg-amber-50/30 transition-all flex items-center justify-between gap-3 shadow-2xs group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-7 h-7 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <h5 className="font-bold text-slate-900 text-sm truncate" title={item.deck.title}>
+                            {item.deck.title}
+                          </h5>
+                          <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                            <span className="font-medium text-emerald-700">
+                              {item.deck.cards?.length ?? 0} thẻ
+                            </span>
+                            {item.deck.level && (
+                              <>
+                                <span>•</span>
+                                <span className="font-semibold text-amber-800">{item.deck.level}</span>
+                              </>
+                            )}
+                            <span>•</span>
+                            <span className="text-[11px] text-slate-400">
+                              {item.type === "created" ? "Tạo mới" : "Cập nhật"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="text-xs shrink-0 group-hover:bg-amber-500 group-hover:text-white transition-colors"
+                        onClick={() => {
+                          setShowDeckPopup(false);
+                          onNavigate(`/decks/${item.deck.id}`);
+                        }}
+                      >
+                        Mở học ngay
+                      </Button>
+                    </div>
+                  ))
+                ) : allDayDecks.length === 0 ? (
+                  <div className="py-8 flex flex-col items-center justify-center text-center">
+                    <span className="material-symbols-outlined text-slate-300 text-[48px] mb-2">
+                      folder_open
+                    </span>
+                    <p className="text-sm font-bold text-slate-700">
+                      Không có bộ thẻ nào được tạo mới hoặc cập nhật trong ngày này
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                      Bạn có thể tạo thêm bộ thẻ từ vựng hoặc ngữ pháp mới bất kỳ lúc nào để làm phong phú kho kiến thức.
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="mt-4 text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                      onClick={() => {
+                        setShowDeckPopup(false);
+                        onNavigate("/decks");
+                      }}
+                    >
+                      <span className="material-symbols-outlined text-[16px]">add</span>
+                      Tạo bộ thẻ mới ngay
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    Không tìm thấy bộ thẻ nào phù hợp với từ khóa "{deckSearchQuery}".
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  Bấm ra vùng ngoài hoặc phím ESC để thu nhỏ lại
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowDeckPopup(false)}
+                >
+                  Đóng lại
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* POPUP 3: XEM TOÀN BỘ BÀI THI CỦA NGÀY (BẤM RA NGOÀI ĐỂ ĐÓNG) */}
+        {showQuizPopup && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => setShowQuizPopup(false)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-indigo-50/70">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <span className="material-symbols-outlined text-[24px]">quiz</span>
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-slate-900 text-base sm:text-lg">
+                      Danh Sách Bài Thi Quiz Ngày {formatDateVi(selectedDate)}
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Tổng cộng ghi nhận {dayQuizzes.length} lượt làm bài kiểm tra
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowQuizPopup(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Đóng popup (Bấm ra ngoài hoặc ESC)"
+                >
+                  <span className="material-symbols-outlined text-[22px]">close</span>
+                </button>
+              </div>
+
+              {/* Ô tìm kiếm nhanh */}
+              <div className="px-5 pt-3 pb-2 border-b border-slate-100 bg-slate-50/60">
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    value={quizSearchQuery}
+                    onChange={(e) => setQuizSearchQuery(e.target.value)}
+                    placeholder="Tìm kiếm bài thi theo tên bộ thẻ..."
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              {/* Danh sách cuộn mượt mà */}
+              <div className="p-5 overflow-y-auto max-h-[50vh] space-y-2.5">
+                {filteredQuizzes.length > 0 ? (
+                  filteredQuizzes.map((q, idx) => {
+                    const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
+                    return (
+                      <div
+                        key={idx}
+                        className="p-3.5 rounded-2xl border border-slate-200/90 hover:border-indigo-300 bg-white hover:bg-indigo-50/30 transition-all flex items-center justify-between gap-3 shadow-2xs group"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-900 font-bold text-xs flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <h5 className="font-bold text-slate-900 text-sm truncate" title={q.deckTitle}>
+                              {q.deckTitle || "Bộ thẻ học"}
+                            </h5>
+                            <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                              <span>{q.score}/{q.total} câu</span>
+                              <span>•</span>
+                              <span className="text-[11px] text-slate-400">
+                                {q.mode === "practice" ? "Luyện tập" : "Thi tính giờ"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`px-2.5 py-1 rounded-lg font-black text-xs ${
+                              pct >= 80
+                                ? "bg-emerald-100 text-emerald-800"
+                                : pct >= 50
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {pct}%
+                          </span>
+
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : dayQuizzes.length === 0 ? (
+                  <div className="py-8 flex flex-col items-center justify-center text-center">
+                    <span className="material-symbols-outlined text-slate-300 text-[48px] mb-2">
+                      assignment_turned_in
+                    </span>
+                    <p className="text-sm font-bold text-slate-700">
+                      Không có bài kiểm tra quiz nào trong ngày này
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                      Chỉ hiển thị các bài thi đã hoàn thành trong ngày được chọn.
+                    </p>
+
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    Không tìm thấy bài thi nào phù hợp với từ khóa "{quizSearchQuery}".
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  Bấm ra vùng ngoài hoặc phím ESC để thu nhỏ lại
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowQuizPopup(false)}
+                >
+                  Đóng lại
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* DANH HIỆU & CỘT MỐC STREAK */}

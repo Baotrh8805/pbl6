@@ -63,6 +63,14 @@ public class StudyController {
         return activityService.activity(uid(me), days, activityService.zone(tz));
     }
 
+    /** Thẻ đã ôn của chính người dùng trong ngày được chọn, theo múi giờ người dùng. */
+    @GetMapping("/reviews/activity/cards")
+    public List<ActivityResponse.ReviewedCard> reviewedCards(@AuthenticationPrincipal CustomUserDetails me,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+            java.time.LocalDate day, @RequestParam(required = false) String tz) {
+        return activityService.reviewedCards(uid(me), day, activityService.zone(tz));
+    }
+
     /** Client chỉ gửi cardId + grade (+ reactionMs?, pathId? — E1, chỉ ghi nhật ký); ngày ôn kế tiếp do server quyết định. */
     @PostMapping("/reviews")
     public ReviewResponse submitReview(@AuthenticationPrincipal CustomUserDetails me, @Valid @RequestBody ReviewRequest body) {

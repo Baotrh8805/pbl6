@@ -257,6 +257,62 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """, nativeQuery = true)
     List<ActivityDay> activityByDay(@Param("uid") Long uid, @Param("since") Instant since, @Param("zone") String zone);
 
+    interface DeckReviewDay {
+        java.sql.Date getDay();
+        String getDeckId();
+        String getDeckTitle();
+        long getWords();
+        long getNewWords();
+        long getReviews();
+    }
+
+    interface ReviewedCardRow {
+        String getCardId();
+        String getDeckId();
+        String getDeckTitle();
+        String getTerm();
+        String getReading();
+        String getMeaning();
+        long getReviews();
+    }
+
+    @Query(value = """
+            SELECT f.id AS "cardId", d.id AS "deckId", d.title AS "deckTitle",
+                   f.term AS "term", f.reading AS "reading", f.meaning AS "meaning", count(*) AS "reviews"
+            FROM review_logs l
+            JOIN flashcards f ON f.id = l.card_id
+            JOIN decks d ON d.id = f.deck_id
+            WHERE l.user_id = :uid AND l.reviewed_at >= :since AND l.reviewed_at < :until
+            GROUP BY f.id, d.id
+            ORDER BY d.title, d.id, f.position, f.id
+            """, nativeQuery = true)
+    List<ReviewedCardRow> reviewedCards(@Param("uid") Long uid, @Param("since") Instant since,
+                                       @Param("until") Instant until);
+
+    /** Group actual review history by local day and deck, counting a repeated card only once as a word. */
+    @Query(value = """
+            WITH first_review AS (
+                SELECT card_id, min(reviewed_at) AS first_at FROM review_logs
+                WHERE user_id = :uid GROUP BY card_id
+            )
+            SELECT CAST(l.reviewed_at AT TIME ZONE :zone AS date) AS "day",
+                   d.id AS "deckId", d.title AS "deckTitle",
+                   count(DISTINCT l.card_id) AS "words", count(*) AS "reviews",
+                   count(DISTINCT l.card_id) FILTER (
+                       WHERE CAST(first_review.first_at AT TIME ZONE :zone AS date)
+                           = CAST(l.reviewed_at AT TIME ZONE :zone AS date)
+                   ) AS "newWords"
+            FROM review_logs l
+            JOIN first_review ON first_review.card_id = l.card_id
+            JOIN flashcards f ON f.id = l.card_id
+            JOIN decks d ON d.id = f.deck_id
+            WHERE l.user_id = :uid AND l.reviewed_at >= :since
+            GROUP BY 1, 2, 3
+            ORDER BY 1, 3, 2
+            """, nativeQuery = true)
+    List<DeckReviewDay> reviewedDecksByDay(@Param("uid") Long uid, @Param("since") Instant since,
+                                         @Param("zone") String zone);
+
     /** Một ngày có hoạt động (theo tz). */
     interface ActiveDay {
         java.sql.Date getDay();

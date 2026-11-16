@@ -236,6 +236,67 @@ class ReviewActivityIT extends IntegrationTest {
     }
 
     @Test
+    void reviewed_decks_count_distinct_words_per_local_day_and_user() throws Exception {
+        String email = newEmail();
+        String token = newUser(email);
+        Long uid = userId(email);
+        Deck first = deck(token, 2);
+        Deck second = deck(token, 1);
+        LocalDate day = today().minusDays(3);
+        Instant at = day.atTime(0, 30).atZone(VN).toInstant();
+        // Learned before the requested window: reviewing it again must not count as a new word.
+        logReview(uid, first.cards().get(0), at.minusSeconds(20 * 86400));
+        logReview(uid, first.cards().get(0), at);
+        logReview(uid, first.cards().get(0), at.plusSeconds(60));
+        logReview(uid, first.cards().get(1), at);
+        logReview(uid, second.cards().get(0), at);
+        logQuiz(uid, second.id(), at);
+        String otherEmail = newEmail();
+        newUser(otherEmail);
+        logReview(userId(otherEmail), first.cards().get(0), at);
+
+        for (String tz : List.of("Asia/Ho_Chi_Minh", "+07:00", "UTC")) {
+            JsonNode result = activity(token, "days", "7", "tz", tz);
+            LocalDate expectedDay = tz.equals("UTC") ? day.minusDays(1) : day;
+            JsonNode details = null;
+            for (JsonNode row : result.get("days")) {
+                if (row.get("day").asText().equals(expectedDay.toString())) {
+                    details = row.get("reviewedDecks");
+                    assertEquals(4, row.get("reviews").asInt());
+                    assertEquals(3, row.get("words").asInt(), "repeated cards count once");
+                    assertEquals(2, row.get("newWords").asInt(), "first recorded study day only");
+                }
+            }
+            assertNotNull(details);
+            assertEquals(2, details.size());
+            for (JsonNode row : details) {
+                boolean isFirst = row.get("deckId").asText().equals(first.id());
+                assertTrue(isFirst || row.get("deckId").asText().equals(second.id()));
+                assertEquals("Dashboard", row.get("deckTitle").asText());
+                assertEquals(isFirst ? 2 : 1, row.get("words").asInt());
+                assertEquals(isFirst ? 3 : 1, row.get("reviews").asInt());
+                assertEquals(1, row.get("newWords").asInt());
+            }
+        }
+        JsonNode cards = read(call(get("/api/reviews/activity/cards").param("day", day.toString())
+                .param("tz", "Asia/Ho_Chi_Minh"), token, null).andExpect(status().isOk()));
+        assertEquals(3, cards.size(), "only the three distinct cards reviewed by this user");
+        for (JsonNode card : cards) {
+            assertEquals("Dashboard", card.get("deckTitle").asText());
+            assertFalse(card.get("term").asText().isBlank());
+            assertFalse(card.get("meaning").asText().isBlank());
+            assertEquals(card.get("cardId").asText().equals(first.cards().get(0)) ? 2 : 1,
+                    card.get("reviews").asInt());
+        }
+        call(get("/api/reviews/activity/cards").param("day", day.plusDays(1).toString()), token, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        call(get("/api/reviews/activity/cards").param("day", "invalid"), token, null)
+                .andExpect(status().isBadRequest());
+        call(get("/api/reviews/activity/cards").param("day", day.toString()), null, null)
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void invalid_parameters_are_rejected() throws Exception {
         String token = newUser();
         call(get("/api/reviews/activity").param("tz", "Mars/Olympus_Mons"), token, null)

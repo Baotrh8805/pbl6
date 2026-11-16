@@ -105,11 +105,23 @@ export interface IPlusOneResponse {
 
 // ===== §7 Dashboard cá nhân (A5) =====
 
+export interface DeckReviewActivity {
+    deckId: string;
+    deckTitle: string;
+    /** Số thẻ khác nhau đã ôn trong ngày, không cộng lại khi ôn lặp. */
+    words: number;
+    newWords?: number;
+    reviews: number;
+}
+
 export interface ActivityDay {
     /** "YYYY-MM-DD" theo múi giờ đã gửi (tz). */
     day: string;
     reviews: number;
     quizzes: number;
+    words?: number;
+    newWords?: number;
+    reviewedDecks?: DeckReviewActivity[];
 }
 
 /** GET /api/reviews/activity?days=&tz= — trường số null khi server không gửi (bản cũ / đang triển khai). */

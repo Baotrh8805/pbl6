@@ -114,10 +114,10 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
                   title={
                     inferred
                       ? "Ước tính từ lịch ôn: mỗi thẻ chỉ tính lần chấm gần nhất"
-                      : "Mỗi lần chấm thẻ là một lượt, theo nhật ký ôn trên máy chủ"
+                      : "Mỗi từ tính một lần trong ngày; tổng 7 ngày cộng số từ của từng ngày"
                   }
                 >
-                  Lượt Ôn 7 Ngày Qua
+                  Từ Đã Ôn 7 Ngày Qua
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   {loading ? (
@@ -127,7 +127,7 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
                       <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
                         {weekTotal.toLocaleString("vi-VN")}
                       </span>
-                      <span className="text-xs text-slate-500 font-medium">lượt ôn</span>
+                      <span className="text-xs text-slate-500 font-medium">từ đã ôn</span>
                     </>
                   )}
                 </div>
@@ -150,7 +150,7 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
               fill="none"
               viewBox="0 0 80 28"
               role="img"
-              aria-label={`Số lượt ôn 7 ngày: ${metrics.reviewsLast7Days.join(", ")}`}
+              aria-label={`Số từ đã ôn 7 ngày: ${metrics.reviewsLast7Days.join(", ")}`}
             >
               {weekTotal > 0 ? (
                 <>
