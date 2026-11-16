@@ -142,6 +142,23 @@ export const AdminLayout: React.FC = () => {
               Quản trị
             </span>
           </div>
+
+          {/* Quick Search trigger & System Status (Minimalist Lightmode) */}
+          <div className="hidden lg:flex items-center gap-3">
+            <Link
+              to="/admin"
+              className="inline-flex items-center gap-2 bg-surface-container-low hover:bg-surface-container px-3 py-1.5 rounded-xl border border-surface-container-high/60 text-body-sm text-outline hover:text-on-surface transition-all cursor-pointer"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">search</span>
+              <span className="text-body-sm">Tìm kiếm nhanh...</span>
+              <kbd className="text-[10px] font-mono bg-surface-container-lowest px-1.5 py-0.5 rounded border border-surface-container-high text-outline font-semibold">⌘K</kbd>
+            </Link>
+            <div className="flex items-center gap-1.5 text-label-sm text-outline px-2.5 py-1 rounded-full bg-surface-container-low border border-surface-container-high/60">
+              <span className="inline-block w-2 h-2 rounded-full bg-secondary" aria-hidden="true" />
+              <span>Hệ thống trực tuyến</span>
+            </div>
+          </div>
+
           <div className="flex items-center gap-space-sm min-w-0">
             <Link
               to={STAFF_ACCOUNT_PATH}

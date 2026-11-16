@@ -62,14 +62,17 @@ export const StatCard: React.FC<StatCardProps> = ({
 
           {delta && delta.value !== 0 && (
             <span
-              className={`text-label-sm font-semibold px-1.5 py-0.5 rounded-md ${
+              className={`inline-flex items-center gap-0.5 text-label-sm font-semibold px-1.5 py-0.5 rounded-md ${
                 delta.value > 0
                   ? "bg-secondary-container/30 text-secondary"
                   : "bg-error/10 text-error"
               }`}
               title={delta.label || `Biến động: ${delta.value > 0 ? "+" : ""}${delta.value}%`}
             >
-              {delta.value > 0 ? `+${delta.value}%` : `${delta.value}%`}
+              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+                {delta.value > 0 ? "trending_up" : "trending_down"}
+              </span>
+              <span>{delta.value > 0 ? `+${delta.value}%` : `${delta.value}%`}</span>
             </span>
           )}
         </div>

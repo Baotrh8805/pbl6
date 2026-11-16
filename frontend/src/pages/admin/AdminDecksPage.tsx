@@ -34,6 +34,7 @@ type Tab = (typeof TABS)[number]["key"];
 const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
   const [draft, setDraft] = useState(q.get("q"));
   const [retry, setRetry] = useState(0);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const { data, loading, error } = useAsync(
     () =>
       fetchAdminDecks({
@@ -175,103 +176,219 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         </Button>
       </AdminFilterBar>
 
-      <AdminTableShell
-        caption="Danh sách bộ thẻ"
-        stickyActions
-        loading={loading}
-        error={error}
-        empty={rows.length === 0}
-        emptyText="Không có bộ thẻ nào khớp với tiêu chí tìm kiếm."
-        onRetry={() => setRetry((n) => n + 1)}
-        statusText={data ? `${data.total.toLocaleString("vi-VN")} bộ thẻ học` : undefined}
-      >
-        <thead>
-          <tr>
-            <th scope="col">Bộ thẻ & Tác giả</th>
-            <th scope="col">Hiển thị</th>
-            <th scope="col">Cờ chứng thực</th>
-            <th scope="col">Quy mô</th>
-            <th scope="col">Đánh giá & Tải</th>
-            <th scope="col">Báo cáo</th>
-            <th scope="col" className="w-24 text-right">
-              <span className="sr-only">Thao tác</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((d) => (
-            <tr key={d.id} className="hover:bg-surface-container-low/50 transition-colors">
-              <td>
-                <div className="font-semibold text-on-surface text-body-md">
-                  <Link to={`/admin/decks/${encodeURIComponent(d.id)}`} className="hover:text-primary hover:underline">
-                    {d.title}
-                  </Link>
-                </div>
-                <div className="flex items-center gap-2 text-label-sm text-on-surface-variant mt-0.5">
-                  <span className="font-semibold px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-mono text-[11px]">
-                    {d.level}
-                  </span>
-                  {d.category && (
-                    <span className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-[11px]">
-                      {d.category}
-                    </span>
-                  )}
-                  <span>· Chủ: </span>
-                  <Link
-                    to={`/admin/users/${d.ownerId}`}
-                    className="text-primary hover:underline truncate max-w-[200px]"
-                    title={`Xem tài khoản ${d.ownerEmail}`}
-                  >
-                    {d.ownerEmail}
-                  </Link>
-                </div>
-              </td>
-              <td>
-                <AdminStatusBadge
-                  label={d.visibility === "public" ? "Public" : "Private"}
-                  tone={d.visibility === "public" ? "info" : "neutral"}
-                />
-              </td>
-              <td>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {d.official && <AdminStatusBadge label="Official" tone="success" icon="verified" />}
-                  {d.featured && <AdminStatusBadge label="Featured" tone="warn" icon="grade" />}
-                  {!d.official && !d.featured && <span className="text-outline font-mono">—</span>}
-                </div>
-              </td>
-              <td>
-                <span className="font-mono font-bold text-body-sm">{d.cardCount}</span>
-                <span className="text-outline text-label-sm ml-1">thẻ</span>
-              </td>
-              <td>
-                <div className="flex items-center gap-1 font-mono text-body-sm font-semibold text-amber-600">
-                  <span>★</span>
-                  <span>{d.avgStars === null ? "—" : d.avgStars.toFixed(1)}</span>
-                </div>
-                <div className="text-[11px] text-outline font-mono">{d.downloads} lượt tải</div>
-              </td>
-              <td>
-                {d.openReports > 0 ? (
-                  <Link to={`/admin/reports?deckId=${encodeURIComponent(d.id)}`}>
-                    <AdminStatusBadge label={`${d.openReports} mở`} tone="error" icon="flag" />
-                  </Link>
-                ) : (
-                  <span className="text-outline font-mono">0</span>
-                )}
-              </td>
-              <td className="text-right">
-                <Link
-                  to={`/admin/decks/${encodeURIComponent(d.id)}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container hover:border-primary text-body-sm font-semibold text-primary transition-all"
+      {/* Switcher & Results status */}
+      <div className="flex items-center justify-between gap-3 pt-1 pb-1">
+        <div className="text-body-sm text-outline font-medium">
+          {data ? `${data.total.toLocaleString("vi-VN")} bộ thẻ học` : "Đang tải bộ thẻ..."}
+        </div>
+        <div className="inline-flex items-center p-0.5 bg-surface-container-low rounded-xl border border-surface-container-high">
+          <button
+            type="button"
+            onClick={() => setViewMode("cards")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label-sm font-semibold transition-all cursor-pointer ${
+              viewMode === "cards"
+                ? "bg-surface-container-lowest text-primary shadow-xs"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+            aria-label="Chế độ xem lưới thẻ"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">grid_view</span>
+            <span>Lưới thẻ</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label-sm font-semibold transition-all cursor-pointer ${
+              viewMode === "table"
+                ? "bg-surface-container-lowest text-primary shadow-xs"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+            aria-label="Chế độ xem bảng"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">table_rows</span>
+            <span>Bảng</span>
+          </button>
+        </div>
+      </div>
+
+      {viewMode === "cards" ? (
+        <div className="flex flex-col gap-4">
+          {loading && (
+            <div className="p-8 text-center text-outline bg-surface-container-lowest rounded-2xl border border-surface-container-high">
+              Đang tải danh sách bộ thẻ...
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="p-4 rounded-xl bg-error/10 border border-error/20 text-error text-body-sm">
+              {error}{" "}
+              <button type="button" onClick={() => setRetry((n) => n + 1)} className="underline font-semibold ml-2 cursor-pointer">
+                Thử lại
+              </button>
+            </div>
+          )}
+          {!loading && !error && rows.length === 0 && (
+            <div className="p-8 text-center text-outline bg-surface-container-lowest rounded-2xl border border-surface-container-high">
+              Không có bộ thẻ nào khớp với tiêu chí tìm kiếm.
+            </div>
+          )}
+          {!loading && !error && rows.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {rows.map((d) => (
+                <div
+                  key={d.id}
+                  className={`p-4 rounded-2xl border bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between ${
+                    d.featured ? "border-amber-400 ring-1 ring-amber-300" : "border-surface-container-high"
+                  }`}
                 >
-                  <span>Xem</span>
-                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">chevron_right</span>
-                </Link>
-              </td>
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-mono text-[11px]">
+                          {d.level}
+                        </span>
+                        <AdminStatusBadge
+                          label={d.visibility === "public" ? "Public" : "Private"}
+                          tone={d.visibility === "public" ? "info" : "neutral"}
+                        />
+                      </div>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {d.featured && <AdminStatusBadge label="Featured" tone="warn" icon="grade" />}
+                        {d.official && <AdminStatusBadge label="Official" tone="success" icon="verified" />}
+                      </div>
+                    </div>
+
+                    <Link
+                      to={`/admin/decks/${encodeURIComponent(d.id)}`}
+                      className="font-bold text-body-md text-on-surface hover:text-primary hover:underline line-clamp-1 block"
+                    >
+                      {d.title}
+                    </Link>
+                    <div className="text-label-sm text-outline mt-1 line-clamp-1">
+                      Chủ: <span className="text-on-surface-variant font-medium">{d.ownerEmail}</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-surface-container-high/60 flex items-center justify-between text-body-sm">
+                    <span className="flex items-center gap-1 text-on-surface-variant font-medium">
+                      <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-outline">style</span>
+                      <span>{d.cardCount} thẻ</span>
+                    </span>
+                    <div className="flex items-center gap-1 font-mono text-body-sm font-semibold text-amber-600">
+                      <span>★</span>
+                      <span>{d.avgStars === null ? "—" : d.avgStars.toFixed(1)}</span>
+                    </div>
+                    <Link
+                      to={`/admin/decks/${encodeURIComponent(d.id)}`}
+                      className="inline-flex items-center gap-0.5 text-label-sm font-semibold text-primary hover:underline"
+                    >
+                      <span>Xem</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-[14px]">chevron_right</span>
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <AdminTableShell
+          caption="Danh sách bộ thẻ"
+          stickyActions
+          loading={loading}
+          error={error}
+          empty={rows.length === 0}
+          emptyText="Không có bộ thẻ nào khớp với tiêu chí tìm kiếm."
+          onRetry={() => setRetry((n) => n + 1)}
+          statusText={data ? `${data.total.toLocaleString("vi-VN")} bộ thẻ học` : undefined}
+        >
+          <thead>
+            <tr>
+              <th scope="col">Bộ thẻ & Tác giả</th>
+              <th scope="col">Hiển thị</th>
+              <th scope="col">Cờ chứng thực</th>
+              <th scope="col">Quy mô</th>
+              <th scope="col">Đánh giá & Tải</th>
+              <th scope="col">Báo cáo</th>
+              <th scope="col" className="w-24 text-right">
+                <span className="sr-only">Thao tác</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </AdminTableShell>
+          </thead>
+          <tbody>
+            {rows.map((d) => (
+              <tr key={d.id} className="hover:bg-surface-container-low/50 transition-colors">
+                <td>
+                  <div className="font-semibold text-on-surface text-body-md">
+                    <Link to={`/admin/decks/${encodeURIComponent(d.id)}`} className="hover:text-primary hover:underline">
+                      {d.title}
+                    </Link>
+                  </div>
+                  <div className="flex items-center gap-2 text-label-sm text-on-surface-variant mt-0.5">
+                    <span className="font-semibold px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-mono text-[11px]">
+                      {d.level}
+                    </span>
+                    {d.category && (
+                      <span className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-[11px]">
+                        {d.category}
+                      </span>
+                    )}
+                    <span>· Chủ: </span>
+                    <Link
+                      to={`/admin/users/${d.ownerId}`}
+                      className="text-primary hover:underline truncate max-w-[200px]"
+                      title={`Xem tài khoản ${d.ownerEmail}`}
+                    >
+                      {d.ownerEmail}
+                    </Link>
+                  </div>
+                </td>
+                <td>
+                  <AdminStatusBadge
+                    label={d.visibility === "public" ? "Public" : "Private"}
+                    tone={d.visibility === "public" ? "info" : "neutral"}
+                  />
+                </td>
+                <td>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {d.official && <AdminStatusBadge label="Official" tone="success" icon="verified" />}
+                    {d.featured && <AdminStatusBadge label="Featured" tone="warn" icon="grade" />}
+                    {!d.official && !d.featured && <span className="text-outline font-mono">—</span>}
+                  </div>
+                </td>
+                <td>
+                  <span className="font-mono font-bold text-body-sm">{d.cardCount}</span>
+                  <span className="text-outline text-label-sm ml-1">thẻ</span>
+                </td>
+                <td>
+                  <div className="flex items-center gap-1 font-mono text-body-sm font-semibold text-amber-600">
+                    <span>★</span>
+                    <span>{d.avgStars === null ? "—" : d.avgStars.toFixed(1)}</span>
+                  </div>
+                  <div className="text-[11px] text-outline font-mono">{d.downloads} lượt tải</div>
+                </td>
+                <td>
+                  {d.openReports > 0 ? (
+                    <Link to={`/admin/reports?deckId=${encodeURIComponent(d.id)}`}>
+                      <AdminStatusBadge label={`${d.openReports} mở`} tone="error" icon="flag" />
+                    </Link>
+                  ) : (
+                    <span className="text-outline font-mono">0</span>
+                  )}
+                </td>
+                <td className="text-right">
+                  <Link
+                    to={`/admin/decks/${encodeURIComponent(d.id)}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container hover:border-primary text-body-sm font-semibold text-primary transition-all"
+                  >
+                    <span>Xem</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">chevron_right</span>
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </AdminTableShell>
+      )}
       {data && <Pager page={data.page} size={data.size} total={data.total} onPage={q.setPage} />}
     </>
   );

@@ -66,6 +66,12 @@ export const AdminDashboardPage: React.FC = () => {
   const ocrRows = ocrChartRows(s?.ocrSeries);
   const showAi = engineRows.length > 0 || enrich !== null || engineFlags.length > 0;
   const enginesDown = engineFlags.filter((e) => !e.ok).length;
+  const totalPending =
+    (s?.openReports || 0) +
+    (s?.openModeration || 0) +
+    (queues.pendingMnemonics || 0) +
+    (queues.openAppeals || 0) +
+    (queues.openQuestionFlags || 0);
 
   return (
     <section className="flex flex-col gap-space-lg pb-space-xl">
@@ -115,6 +121,63 @@ export const AdminDashboardPage: React.FC = () => {
 
       {s && (
         <>
+          {totalPending > 0 && (
+            <div className="p-4 rounded-2xl bg-surface-container-lowest border border-amber-300/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-start md:items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
+                  <span aria-hidden="true" className="material-symbols-outlined text-amber-700 text-[22px]">pending_actions</span>
+                </div>
+                <div>
+                  <div className="text-body-md font-bold text-on-surface flex items-center gap-2">
+                    <span>Khu vực xử lý khẩn cấp</span>
+                    <span className="px-2 py-0.5 rounded-full text-label-sm font-semibold bg-amber-500/15 text-amber-800">
+                      {totalPending} việc đang chờ
+                    </span>
+                  </div>
+                  <div className="text-body-sm text-outline mt-0.5 flex items-center gap-3 flex-wrap">
+                    {s.openReports > 0 && (
+                      <Link to="/admin/reports" className="hover:underline hover:text-primary font-medium flex items-center gap-1">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-error">flag</span>
+                        <span>{s.openReports} báo cáo</span>
+                      </Link>
+                    )}
+                    {(s.openModeration ?? 0) > 0 && (
+                      <Link to="/admin/moderation" className="hover:underline hover:text-primary font-medium flex items-center gap-1">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-error">shield</span>
+                        <span>{s.openModeration} cờ AI</span>
+                      </Link>
+                    )}
+                    {queues.pendingMnemonics !== null && queues.pendingMnemonics > 0 && (
+                      <Link to="/admin/mnemonics" className="hover:underline hover:text-primary font-medium flex items-center gap-1">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-amber-600">lightbulb</span>
+                        <span>{queues.pendingMnemonics} mẹo nhớ</span>
+                      </Link>
+                    )}
+                    {queues.openAppeals !== null && queues.openAppeals > 0 && (
+                      <Link to="/admin/appeals" className="hover:underline hover:text-primary font-medium flex items-center gap-1">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-primary">gavel</span>
+                        <span>{queues.openAppeals} khiếu nại</span>
+                      </Link>
+                    )}
+                    {queues.openQuestionFlags !== null && queues.openQuestionFlags > 0 && (
+                      <Link to="/admin/questions?flagged=true" className="hover:underline hover:text-primary font-medium flex items-center gap-1">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-error">quiz</span>
+                        <span>{queues.openQuestionFlags} câu hỏi lỗi</span>
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <Link
+                to={s.openReports > 0 ? "/admin/reports" : (s.openModeration ?? 0) > 0 ? "/admin/moderation" : "/admin/mnemonics"}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-label-sm font-semibold bg-primary text-on-primary hover:bg-primary-container hover:text-on-primary shadow-xs transition-colors shrink-0"
+              >
+                <span>Bắt đầu xử lý</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_forward</span>
+              </Link>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
             <StatCard
               label="Người dùng"
