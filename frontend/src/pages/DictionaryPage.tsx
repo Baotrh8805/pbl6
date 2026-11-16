@@ -179,9 +179,9 @@ export const DictionaryPage: React.FC = () => {
         {tab === "notebook" && <NotebookTab onOpen={(k) => go("words", { e: k })} />}
       </div>
 
-      <p className="text-[11px] text-on-surface-variant">
+      {tab !== "sentences" && <p className="text-[11px] text-on-surface-variant">
         Dữ liệu: JMdict (EDRDG), Tatoeba, KanjiVG, Unihan, kanjium… <Link to="/about/data" className="hover:underline">Nguồn và giấy phép</Link>
-      </p>
+      </p>}
     </section>
   );
 };

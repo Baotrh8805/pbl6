@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { DictKey, DictTranslateDirection } from "@/types/dictionary.types";
 import { TRANSLATE_MAX_CHARS, detectTranslateDirection, looksLikeSentence, translateDirectionLabel } from "../dictUtils";
-import { SentenceResults } from "./SentencesTab";
 import { TranslateDirectionPicker, TranslationPanel } from "./TranslateTab";
 
 /** Cụm tìm câu ví dụ: kho câu chỉ nhận ≤ 64 ký tự, dài hơn thì không tìm (đó là câu cần dịch, không phải cụm). */
@@ -88,7 +87,7 @@ export const SentenceTranslateTab: React.FC<{
             }
           }}
           aria-describedby="dict-sentence-hint"
-          placeholder="食べた, ăn cơm… để xem câu ví dụ — hoặc dán cả câu rồi bấm Dịch"
+          placeholder="Nhập câu tiếng Nhật hoặc tiếng Việt rồi bấm Dịch…"
           className="w-full bg-transparent px-1 py-1 text-body-md leading-relaxed focus:outline-none resize-y"
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -109,8 +108,8 @@ export const SentenceTranslateTab: React.FC<{
           <div className="rounded-2xl bg-surface-container-low p-4 flex gap-3">
             <span aria-hidden="true" className="material-symbols-outlined text-primary">format_quote</span>
             <p className="text-on-surface-variant">
-              <span className="font-semibold text-on-surface block">Gõ một cụm</span>
-              (食べた, ご飯を, ăn cơm, eat…) để xem ngay các câu ví dụ có cụm đó, kèm bản dịch.
+              <span className="font-semibold text-on-surface block">Nhập câu cần dịch</span>
+              Dịch Nhật ↔ Việt, xem furigana và cách đọc romaji của câu tiếng Nhật.
             </p>
           </div>
           <div className="rounded-2xl bg-surface-container-low p-4 flex gap-3">
@@ -146,7 +145,6 @@ export const SentenceTranslateTab: React.FC<{
         </section>
       )}
 
-      <SentenceResults query={search} onOpen={onOpen} />
     </div>
   );
 };

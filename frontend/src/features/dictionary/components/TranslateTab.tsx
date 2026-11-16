@@ -84,9 +84,9 @@ const TokenRow: React.FC<{ t: DictTranslateToken; onPick: (key: DictKey) => void
         )}
         {t.jlpt && <span className={`text-[11px] px-1 rounded font-semibold ${jlptChipClass(t.jlpt)}`}>{t.jlpt}</span>}
       </div>
-      <div className="text-xs text-on-surface-variant">
+      <div className="flex flex-col gap-0.5 text-xs text-on-surface-variant">
         {t.reading && <span lang="ja">{t.reading}</span>}
-        {t.romaji && <span className="ml-1.5">{t.romaji}</span>}
+        {t.romaji && <span>{t.romaji}</span>}
         {t.posVi && <span className="block">{t.posVi}</span>}
       </div>
       <div className="col-span-2 sm:col-span-1 text-body-sm text-on-surface">
@@ -105,6 +105,8 @@ const TranslationResult: React.FC<{ r: DictTranslation; onOpen: (key: DictKey) =
   const note = translateStateNote(r.state, r.aiLeft, r.aiLimit, r.engine);
   const words = r.tokens.filter((t) => !t.symbol);
   const analysisTitle = r.direction === "ja-vi" ? "Phân tích câu gốc" : "Phân tích câu tiếng Nhật";
+  const translatedTokensMatch = r.direction === "vi-ja" && r.tokens.length > 0
+    && r.tokens.map((token) => token.surface).join("") === r.translation;
 
   return (
     <div className="flex flex-col gap-4">
@@ -133,9 +135,16 @@ const TranslationResult: React.FC<{ r: DictTranslation; onOpen: (key: DictKey) =
       {r.translation && (
         <section aria-label="Bản dịch" className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-4 sm:p-5 flex flex-col gap-2">
           <div className="flex items-start gap-2">
-            <p lang={targetLang} className="flex-1 min-w-0 text-title-md sm:text-headline-sm text-on-surface whitespace-pre-line">
-              {r.translation}
+            <div className="flex-1 min-w-0">
+            <p lang={targetLang} className="text-title-md sm:text-headline-sm leading-snug text-on-surface whitespace-pre-line">
+              {translatedTokensMatch
+                ? r.tokens.map((token) => <React.Fragment key={token.i}><RubyText token={token} /></React.Fragment>)
+                : r.translation}
             </p>
+            {r.direction === "vi-ja" && r.romaji && (
+              <p className="mt-1 text-body-sm leading-snug text-on-surface-variant">{r.romaji}</p>
+            )}
+            </div>
             <div className="shrink-0 flex items-center gap-1">
               {targetLang === "ja" && canSpeak && (
                 <button
@@ -159,10 +168,9 @@ const TranslationResult: React.FC<{ r: DictTranslation; onOpen: (key: DictKey) =
               </button>
             </div>
           </div>
-          {r.direction === "vi-ja" && (r.reading || r.romaji) && (
+          {r.direction === "vi-ja" && (
             <div className="text-body-sm text-on-surface-variant flex flex-col gap-0.5">
-              {r.reading && <span lang="ja">{r.reading}</span>}
-              {r.romaji && <span>{r.romaji}</span>}
+              <p lang="vi" className="mt-1 text-body-md text-on-surface whitespace-pre-line">{r.source}</p>
               {r.readingAgrees === false && (
                 <span className="text-xs">Cách đọc do AI ghi chưa khớp với bộ tách từ, hãy đối chiếu phần phân tích bên dưới.</span>
               )}
