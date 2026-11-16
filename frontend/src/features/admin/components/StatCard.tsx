@@ -8,6 +8,7 @@ export interface StatCardProps {
   tone?: "default" | "success" | "warn";
   icon?: string;
   delta?: { value: number; label?: string } | null;
+  className?: string;
 }
 
 export const StatCard: React.FC<StatCardProps> = ({
@@ -17,6 +18,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   tone = "default",
   icon,
   delta,
+  className = "",
 }) => {
   const isNumeric = typeof value === "number";
   const animatedValue = useCountUp(isNumeric ? value : 0);
@@ -38,7 +40,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border p-space-md bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex flex-col justify-between ${toneBorder}`}
+      className={`admin-stat-card-item rounded-2xl border p-space-md bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex flex-col justify-between ${toneBorder} ${className}`}
     >
       <div>
         <div className="flex items-center justify-between gap-2">

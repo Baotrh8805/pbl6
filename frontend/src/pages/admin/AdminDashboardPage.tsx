@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
+import gsap from "gsap";
+import { useGsap } from "@/features/admin/useGsap";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { useAsync } from "@/lib/useAsync";
@@ -66,12 +68,29 @@ export const AdminDashboardPage: React.FC = () => {
   const ocrRows = ocrChartRows(s?.ocrSeries);
   const showAi = engineRows.length > 0 || enrich !== null || engineFlags.length > 0;
   const enginesDown = engineFlags.filter((e) => !e.ok).length;
+  const cardsContainerRef = useRef<HTMLDivElement>(null);
   const totalPending =
     (s?.openReports || 0) +
     (s?.openModeration || 0) +
     (queues.pendingMnemonics || 0) +
     (queues.openAppeals || 0) +
     (queues.openQuestionFlags || 0);
+
+  // GSAP animation: Stagger xuất hiện mượt mà cho các chỉ số KPI khi tải dữ liệu
+  useGsap(
+    cardsContainerRef,
+    () => {
+      gsap.from(".admin-stat-card-item", {
+        opacity: 0,
+        y: 12,
+        duration: 0.45,
+        stagger: 0.05,
+        ease: "power2.out",
+        clearProps: "all",
+      });
+    },
+    [s?.users.total],
+  );
 
   return (
     <section className="flex flex-col gap-space-lg pb-space-xl">
@@ -178,7 +197,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+          <div ref={cardsContainerRef} className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
             <StatCard
               label="Người dùng"
               value={s.users.total}
