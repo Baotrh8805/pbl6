@@ -108,3 +108,49 @@ export const deckRecallText = (r: { studied: number; avgRecall: number | null; f
         ? `Độ nhớ ≈ ${recallPct(r.avgRecall)} · ${r.forgettingSoon} thẻ sắp quên`
         : `Độ nhớ ≈ ${recallPct(r.avgRecall)}`;
 };
+
+/**
+ * Kiểm tra trạng thái khoá bình luận và tính thời gian còn lại.
+ */
+export function getCommentLockStatus(
+    commentLockedUntil: string | null | undefined,
+    nowMs: number = Date.now()
+): {
+    isLocked: boolean;
+    remainingMs: number;
+    remainingText: string;
+    message: string;
+} {
+    if (!commentLockedUntil) {
+        return { isLocked: false, remainingMs: 0, remainingText: "", message: "" };
+    }
+    const untilDate = new Date(commentLockedUntil);
+    const untilMs = untilDate.getTime();
+    if (isNaN(untilMs) || untilMs <= nowMs) {
+        return { isLocked: false, remainingMs: 0, remainingText: "", message: "" };
+    }
+    const diffMs = untilMs - nowMs;
+    const totalMinutes = Math.ceil(diffMs / 60000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    let remainingText = "";
+    if (hours > 0 && minutes > 0) {
+        remainingText = `${hours} giờ ${minutes} phút`;
+    } else if (hours > 0) {
+        remainingText = `${hours} giờ`;
+    } else {
+        remainingText = `${Math.max(1, minutes)} phút`;
+    }
+
+    const timeStr = untilDate.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = untilDate.toLocaleDateString("vi-VN");
+    const message = `Bạn đã bị khoá tính năng bình luận, mở khoá trong ${remainingText} (lúc ${timeStr} ngày ${dateStr}).`;
+
+    return {
+        isLocked: true,
+        remainingMs: diffMs,
+        remainingText,
+        message,
+    };
+}

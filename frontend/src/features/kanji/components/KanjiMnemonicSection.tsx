@@ -287,7 +287,7 @@ export const KanjiMnemonicSection: React.FC<{ kanji: string }> = ({ kanji }) => 
                   >
                     Huỷ
                   </Button>
-                  <Button type="submit" size="sm" isLoading={submitting} disabled={!draft.trim()}>
+                  <Button type="submit" size="sm" isLoading={submitting} className="cursor-pointer">
                     Gửi duyệt
                   </Button>
                 </div>

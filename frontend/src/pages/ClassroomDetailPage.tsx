@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
+import { useDialog } from "@/components/ui/dialogContext";
+import { useAuth } from "@/context/useAuth";
+import { getCommentLockStatus } from "@/lib/moderation";
 import { EditClassroomModal } from "@/features/classroom/components/EditClassroomModal";
 import {
     fetchClassroomDetail,
@@ -41,6 +44,9 @@ const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1"];
 export const ClassroomDetailPage: React.FC = () => {
     const { id = "" } = useParams();
     const classroomId = Number(id);
+    const dialog = useDialog();
+    const { userProfile, refreshProfile } = useAuth();
+    const lockStatus = getCommentLockStatus(userProfile?.commentLockedUntil);
 
     const [classroom, setClassroom] = useState<Classroom | null>(null);
     const [loading, setLoading] = useState(true);
@@ -511,8 +517,23 @@ export const ClassroomDetailPage: React.FC = () => {
     };
 
     const handleSendComment = async (announcementId: number) => {
+        if (lockStatus.isLocked) {
+            void dialog.alert({
+                title: "Bị khoá tính năng bình luận",
+                message: lockStatus.message,
+                tone: "warning",
+            });
+            return;
+        }
         const text = commentTexts[announcementId]?.trim();
-        if (!text) return;
+        if (!text) {
+            void dialog.alert({
+                title: "Thông báo",
+                message: "Vui lòng nhập nội dung bình luận.",
+                tone: "info",
+            });
+            return;
+        }
         setSendingComment((prev) => ({ ...prev, [announcementId]: true }));
         try {
             const cm = await addAnnouncementComment(classroomId, announcementId, text);
@@ -526,7 +547,15 @@ export const ClassroomDetailPage: React.FC = () => {
             );
             setCommentTexts((prev) => ({ ...prev, [announcementId]: "" }));
         } catch (err: any) {
-            alert(err.message || "Không thể gửi bình luận");
+            const msg = err.message || "Không thể gửi bình luận";
+            void dialog.alert({
+                title: "Không thể gửi bình luận",
+                message: msg,
+                tone: "error",
+            });
+            if (/khoá bình luận|cấm bình luận|COMMENT_LOCKED/i.test(msg)) {
+                void refreshProfile?.();
+            }
         } finally {
             setSendingComment((prev) => ({ ...prev, [announcementId]: false }));
         }
@@ -1594,7 +1623,7 @@ export const ClassroomDetailPage: React.FC = () => {
                                             />
                                             <button
                                                 type="button"
-                                                disabled={sendingComment[post.id] || !commentTexts[post.id]?.trim()}
+                                                disabled={sendingComment[post.id]}
                                                 onClick={() => void handleSendComment(post.id)}
                                                 className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs transition-colors cursor-pointer"
                                             >

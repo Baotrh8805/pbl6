@@ -7,6 +7,7 @@ import { useAsync } from "@/lib/useAsync";
 import { getInitials } from "@/lib/textUtils";
 import { runOnce } from "@/lib/inFlight";
 import { extractErrorMessage } from "@/services/apiClient";
+import { getCommentLockStatus } from "@/lib/moderation";
 import {
   addDictComment,
   deleteDictComment,
@@ -28,8 +29,9 @@ const timeOf = (iso: string) => new Date(iso).toLocaleString("vi-VN", { dateStyl
 // Bình luận phẳng dưới mỗi mục (D19): sắp theo Hữu ích / Mới nhất, sửa / xoá của mình, "Hữu ích", báo cáo bình luận xấu.
 export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: number) => void }> = ({ entryKey, onCountChange }) => {
   const dialog = useDialog();
-  const { userEmail, userProfile } = useAuth();
+  const { userEmail, userProfile, refreshProfile } = useAuth();
   const myInitials = getInitials(userProfile?.fullName || (userEmail ? userEmail.split("@")[0] : ""));
+  const lockStatus = getCommentLockStatus(userProfile?.commentLockedUntil);
   const [sort, setSort] = useState<"helpful" | "newest">("helpful");
   const [size, setSize] = useState(PAGE);
   const [reload, setReload] = useState(0);
@@ -53,9 +55,17 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (lockStatus.isLocked) {
+      void dialog.alert({
+        title: "Bị khoá tính năng bình luận",
+        message: lockStatus.message,
+        tone: "warning",
+      });
+      return;
+    }
     const content = text.trim();
     if (!content) {
-      setError("Nội dung bình luận trống.");
+      setError("Vui lòng nhập nội dung bình luận.");
       return;
     }
     void runOnce(inFlight.current, "add", async () => {
@@ -67,7 +77,16 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
         onCountChange?.((list.data?.total ?? 0) + 1);
         refresh();
       } catch (err) {
-        setError(extractErrorMessage(err));
+        const msg = extractErrorMessage(err);
+        setError(msg);
+        if (/khoá bình luận|cấm bình luận|COMMENT_LOCKED/i.test(msg)) {
+          void dialog.alert({
+            title: "Bị khoá tính năng bình luận",
+            message: msg,
+            tone: "warning",
+          });
+          void refreshProfile?.();
+        }
       } finally {
         setBusy(false);
       }
@@ -76,15 +95,34 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
 
   const saveEdit = () => {
     if (!editing) return;
+    if (lockStatus.isLocked) {
+      void dialog.alert({
+        title: "Bị khoá tính năng bình luận",
+        message: lockStatus.message,
+        tone: "warning",
+      });
+      return;
+    }
     const content = editing.text.trim();
-    if (!content) return;
+    if (!content) {
+      void dialog.alert({
+        title: "Thông báo",
+        message: "Nội dung bình luận không được để trống.",
+        tone: "warning",
+      });
+      return;
+    }
     void runOnce(inFlight.current, `edit:${editing.id}`, async () => {
       try {
         await editDictComment(editing.id, content);
         setEditing(null);
         refresh();
       } catch (err) {
-        void dialog.alert({ title: "Không sửa được", message: extractErrorMessage(err) });
+        const msg = extractErrorMessage(err);
+        void dialog.alert({ title: "Không sửa được", message: msg, tone: "error" });
+        if (/khoá bình luận|cấm bình luận|COMMENT_LOCKED/i.test(msg)) {
+          void refreshProfile?.();
+        }
       }
     });
   };
@@ -138,6 +176,13 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
         </div>
       </div>
 
+      {lockStatus.isLocked && (
+        <div className="flex items-center gap-2 p-3 rounded-xl bg-error/10 border border-error/20 text-error text-body-sm font-medium">
+          <span aria-hidden="true" className="material-symbols-outlined text-[20px] shrink-0">lock_clock</span>
+          <span>{lockStatus.message}</span>
+        </div>
+      )}
+
       <form onSubmit={submit} className="flex gap-3" noValidate>
         <span aria-hidden="true" className="w-9 h-9 shrink-0 rounded-full bg-primary/10 text-primary text-xs font-bold inline-flex items-center justify-center">{myInitials}</span>
         <div className="flex-1 min-w-0 flex flex-col gap-2">
@@ -153,7 +198,7 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
         />
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-on-surface-variant">{text.length}/{MAX}</span>
-          <Button type="submit" size="sm" isLoading={busy} disabled={!text.trim()}>Gửi bình luận</Button>
+          <Button type="submit" size="sm" isLoading={busy} className="cursor-pointer">Gửi bình luận</Button>
         </div>
         {error && <p role="alert" className="text-xs text-error">{error}</p>}
         </div>
@@ -202,7 +247,7 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
                 />
                 <div className="flex gap-2 justify-end">
                   <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Huỷ</Button>
-                  <Button type="button" size="sm" onClick={saveEdit} disabled={!editing.text.trim()}>Lưu</Button>
+                  <Button type="button" size="sm" onClick={saveEdit} className="cursor-pointer">Lưu</Button>
                 </div>
               </div>
             ) : (

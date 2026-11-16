@@ -6,6 +6,9 @@ import { deleteMyRating, rateLibraryDeck } from "@/services/libraryService";
 import type { LibraryRating } from "@/types/api.types";
 import { RATING_COMMENT_MAX, commentCharsLeft, normalizeComment } from "@/lib/ratingUtils";
 import { RatingStars } from "./RatingStars";
+import { useDialog } from "@/components/ui/dialogContext";
+import { useAuth } from "@/context/useAuth";
+import { getCommentLockStatus } from "@/lib/moderation";
 
 interface DeckRatingFormProps {
     deckId: string;
@@ -15,6 +18,9 @@ interface DeckRatingFormProps {
 
 // Form đánh giá: 1-5 sao bắt buộc, bình luận tuỳ chọn (tối đa 500 ký tự). Mỗi người một đánh giá mỗi bộ thẻ: gửi lại = sửa.
 export const DeckRatingForm: React.FC<DeckRatingFormProps> = ({ deckId, initial, onChanged }) => {
+    const dialog = useDialog();
+    const { userProfile, refreshProfile } = useAuth();
+    const lockStatus = getCommentLockStatus(userProfile?.commentLockedUntil);
     const [stars, setStars] = useState(initial?.stars ?? 0);
     const [comment, setComment] = useState(initial?.comment ?? "");
     const [busy, setBusy] = useState(false);
@@ -22,7 +28,6 @@ export const DeckRatingForm: React.FC<DeckRatingFormProps> = ({ deckId, initial,
     const [notice, setNotice] = useState<string | null>(null);
 
     const left = commentCharsLeft(comment);
-    const canSubmit = stars >= 1 && left >= 0 && !busy;
 
     const run = async (action: () => Promise<LibraryRating>, after?: () => void) => {
         setBusy(true);
@@ -35,24 +40,59 @@ export const DeckRatingForm: React.FC<DeckRatingFormProps> = ({ deckId, initial,
             setNotice(m && (m.status === "BLOCKED" || m.status === "FLAGGED" || m.status === "PENDING") ? m.message : null);
             onChanged(result);
         } catch (err) {
-            setError(extractErrorMessage(err));
+            const msg = extractErrorMessage(err);
+            setError(msg);
+            if (/khoá bình luận|cấm bình luận|COMMENT_LOCKED/i.test(msg)) {
+                void dialog.alert({
+                    title: "Bị khoá tính năng bình luận",
+                    message: msg,
+                    tone: "warning",
+                });
+                void refreshProfile?.();
+            }
         } finally {
             setBusy(false);
         }
     };
 
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (busy) return;
+        if (stars < 1) {
+            setError("Vui lòng chọn số sao đánh giá (từ 1 đến 5 sao).");
+            return;
+        }
+        if (left < 0) {
+            setError(`Bình luận quá dài (${comment.length}/${RATING_COMMENT_MAX} ký tự).`);
+            return;
+        }
+        const normalized = normalizeComment(comment);
+        if (normalized && lockStatus.isLocked) {
+            void dialog.alert({
+                title: "Bị khoá tính năng bình luận",
+                message: `${lockStatus.message}\n\nBạn vẫn có thể gửi đánh giá số sao nếu để trống phần bình luận.`,
+                tone: "warning",
+            });
+            return;
+        }
+        run(() => rateLibraryDeck(deckId, stars, normalized));
+    };
+
     return (
         <form
             className="flex flex-col gap-2 p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high"
-            onSubmit={(e) => {
-                e.preventDefault();
-                if (canSubmit) run(() => rateLibraryDeck(deckId, stars, normalizeComment(comment)));
-            }}
+            onSubmit={handleSubmit}
         >
             <p className="font-label-md text-label-md font-semibold text-on-surface">
                 {initial ? "Đánh giá của bạn" : "Đánh giá bộ thẻ này"}
             </p>
             <RatingStars value={stars} onChange={setStars} disabled={busy} />
+            {lockStatus.isLocked && (
+                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-error/10 border border-error/20 text-error text-xs font-medium">
+                    <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0">lock_clock</span>
+                    <span>{lockStatus.message} (Chỉ có thể chấm số sao, không thể gửi kèm bình luận).</span>
+                </div>
+            )}
             <textarea
                 aria-label="Bình luận (không bắt buộc)"
                 className={`${fieldClass} min-h-20 resize-y`}
@@ -83,7 +123,7 @@ export const DeckRatingForm: React.FC<DeckRatingFormProps> = ({ deckId, initial,
                             Xoá đánh giá
                         </Button>
                     )}
-                    <Button type="submit" size="sm" isLoading={busy} disabled={!canSubmit} className="cursor-pointer">
+                    <Button type="submit" size="sm" isLoading={busy} className="cursor-pointer">
                         {initial ? "Cập nhật" : "Gửi đánh giá"}
                     </Button>
                 </div>

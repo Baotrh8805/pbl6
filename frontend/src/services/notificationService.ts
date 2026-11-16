@@ -20,6 +20,7 @@ export type NotificationType =
     | "MOD_COMMENT_BLOCKED"
     | "MOD_COMMENT_RESTORED"
     | "MOD_COMMENT_LOCKED"
+    | "MOD_COMMENT_UNLOCKED"
     | (string & {});
 
 export interface AppNotification {
@@ -151,6 +152,11 @@ export const describeNotification = (n: AppNotification): { text: string; to?: s
             const until = str(p.until) ? new Date(str(p.until)).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "";
             return {
                 text: `Bạn tạm thời không thể bình luận / đánh giá${until ? ` tới ${until}` : " trong 24 giờ"}${p.byAdmin ? " (quản trị viên khoá)" : " (bị AI chặn 3 lần trong 24 giờ)"}.`,
+            };
+        }
+        case "MOD_COMMENT_UNLOCKED": {
+            return {
+                text: "Quản trị viên đã mở khoá tính năng bình luận / đánh giá cho tài khoản của bạn.",
             };
         }
         default:
