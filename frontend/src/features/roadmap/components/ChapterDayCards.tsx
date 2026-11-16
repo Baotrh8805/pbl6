@@ -76,13 +76,27 @@ export function ChapterDayCards({
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMoveTarget(null);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMoveTarget(null);
+      }
     };
+    // The anchor rectangle belongs to the moment the menu opened. Close on outside scrolling
+    // instead of leaving a fixed menu floating over a different card. Scrolling its own list stays open.
+    const handleScroll = (e: Event) => {
+      if (e.target instanceof Node && popoverRef.current?.contains(e.target)) return;
+      setMoveTarget(null);
+    };
+    const handleResize = () => setMoveTarget(null);
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleResize);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleResize);
     };
   }, [moveTarget]);
 
@@ -256,12 +270,13 @@ export function ChapterDayCards({
 
   let popoverTop = 100;
   let popoverLeft = 100;
-  const popoverWidth = 280;
+  const popoverWidth = typeof window === "undefined" ? 384 : Math.min(384, window.innerWidth - 24);
+  const popoverHeight = typeof window === "undefined" ? 360 : Math.min(360, window.innerHeight - 24);
   if (moveTarget?.anchorRect && typeof window !== "undefined") {
     const rect = moveTarget.anchorRect;
     popoverTop = rect.bottom + 4;
-    if (popoverTop + 240 > window.innerHeight) {
-      popoverTop = Math.max(10, rect.top - 245);
+    if (popoverTop + popoverHeight > window.innerHeight - 12) {
+      popoverTop = Math.max(12, rect.top - popoverHeight - 4);
     }
     popoverLeft = rect.right - popoverWidth;
     if (popoverLeft < 10) popoverLeft = 10;
@@ -270,7 +285,7 @@ export function ChapterDayCards({
     }
   } else if (typeof window !== "undefined") {
     popoverTop = Math.max(80, window.innerHeight / 2 - 150);
-    popoverLeft = Math.max(10, window.innerWidth / 2 - 140);
+    popoverLeft = Math.max(12, (window.innerWidth - popoverWidth) / 2);
   }
 
   const reorder = (dayIndex: number, currentCards: Word[], index: number, offset: number) => {
@@ -799,11 +814,12 @@ export function ChapterDayCards({
             top: `${popoverTop}px`,
             left: `${popoverLeft}px`,
             width: `${popoverWidth}px`,
+            maxHeight: `${popoverHeight}px`,
           }}
-          className="z-50 bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 px-1 animate-in fade-in zoom-in-95 duration-100"
+          className="z-50 flex flex-col overflow-hidden bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 px-1 animate-in fade-in zoom-in-95 duration-100"
         >
           {/* Ô tìm kiếm trong list thả xuống */}
-          <div className="px-1 pt-0.5 pb-1 border-b border-slate-100">
+          <div className="shrink-0 bg-white px-2 pt-1 pb-2 border-b border-slate-100">
             <div className="relative">
               <span className="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-[14px] text-slate-400 pointer-events-none">
                 search
@@ -830,7 +846,7 @@ export function ChapterDayCards({
           </div>
 
           {/* Danh sách các mục thả xuống */}
-          <div className="max-h-56 overflow-y-auto py-1 space-y-0.5">
+          <div className="min-h-0 overflow-y-auto overscroll-contain py-1 space-y-0.5">
             {filteredDestinations.length === 0 ? (
               <div className="py-3 text-center text-xs text-slate-400">
                 Không tìm thấy ngày hoặc chương

@@ -49,6 +49,11 @@ import com.pbl6.flashcard.service.LearningPathScheduler.DayPos;
 import com.pbl6.flashcard.service.LearningPathScheduler.DayRange;
 import com.pbl6.flashcard.service.LearningPathScheduler.ForecastDay;
 import com.pbl6.flashcard.service.LearningPathScheduler.PlanResult;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.hibernate.Session;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -94,6 +99,10 @@ import java.util.regex.Pattern;
  */
 @Service
 public class LearningPathService {
+    @PersistenceContext
+    private EntityManager entityManager;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private static final Logger log = LoggerFactory.getLogger(LearningPathService.class);
     private static final String NOT_FOUND = "Không tìm thấy lộ trình học.";
@@ -1389,7 +1398,20 @@ public class LearningPathService {
             e.setWeight(c.weight());
             cardRows.add(e);
         }
-        cards.saveAll(cardRows);
+        // Flush parent decks/cards before JDBC inserts so their foreign keys are visible in this transaction.
+        // IDENTITY inserts through saveAll() require a separate database round trip for every schedule row.
+        cards.flush();
+        jdbc.batchUpdate("""
+                INSERT INTO learning_path_cards (path_id, chapter_id, card_id, seq, scheduled_day, weight)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, cardRows, 100, (ps, card) -> {
+            ps.setObject(1, card.getPathId());
+            ps.setObject(2, card.getChapterId());
+            ps.setString(3, card.getCardId());
+            ps.setInt(4, card.getSeq());
+            ps.setInt(5, card.getScheduledDay());
+            ps.setDouble(6, card.getWeight());
+        });
         writeChapterRanges(chapterRows, cardRows);
         cards.flush();
         return r;
@@ -1525,6 +1547,17 @@ public class LearningPathService {
 
     @Transactional
     public LearningPathResponse createCurriculum(Long uid, LearningPathRequests.CurriculumPath req, LocalDate date) {
+        Session session = entityManager.unwrap(Session.class);
+        Integer previousBatchSize = session.getJdbcBatchSize();
+        session.setJdbcBatchSize(50);
+        try {
+            return persistCurriculum(uid, req, date);
+        } finally {
+            session.setJdbcBatchSize(previousBatchSize);
+        }
+    }
+
+    private LearningPathResponse persistCurriculum(Long uid, LearningPathRequests.CurriculumPath req, LocalDate date) {
         int totalDays = req.totalDays() != null ? req.totalDays() : req.chapters().size();
         if (totalDays < 1 || totalDays > MAX_TOTAL_DAYS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số ngày học phải từ 1 đến " + MAX_TOTAL_DAYS + ".");
@@ -1597,7 +1630,7 @@ public class LearningPathService {
                         card.reading(),
                         card.meaning(),
                         card.level() != null ? card.level() : (user.getJlptLevel() != null ? user.getJlptLevel() : "N5"),
-                        "vocabulary",
+                        Flashcard.KIND_VOCAB,
                         null,
                         card.hanViet(),
                         null

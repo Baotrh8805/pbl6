@@ -65,11 +65,11 @@ export const ReviewCardsModal: React.FC<ReviewCardsModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      size="xl"
+      size="5xl"
       title={
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-amber-700 text-[22px]">history_edu</span>
-          <span className="font-bold text-slate-900 text-lg">
+          <span className="font-bold text-slate-900 text-xl">
             Từ vựng ôn tập củng cố – Buổi {dayNum}
           </span>
         </div>
@@ -135,9 +135,9 @@ export const ReviewCardsModal: React.FC<ReviewCardsModalProps> = ({
         </div>
 
         {/* Thanh tìm kiếm & lọc theo bài học gốc */}
-        <div className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div className="relative flex-1">
-            <span className="material-symbols-outlined absolute left-3 top-2 text-slate-400 text-[18px]">
+            <span className="material-symbols-outlined absolute left-3 top-3 text-slate-400 text-[18px]">
               search
             </span>
             <input
@@ -145,7 +145,7 @@ export const ReviewCardsModal: React.FC<ReviewCardsModalProps> = ({
               placeholder="Tìm kiếm theo từ vựng, cách đọc, nghĩa hoặc bài gốc..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
             />
           </div>
 
@@ -153,7 +153,7 @@ export const ReviewCardsModal: React.FC<ReviewCardsModalProps> = ({
             <select
               value={selectedChapter}
               onChange={(e) => setSelectedChapter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 outline-none shrink-0"
+              className="px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm max-w-full sm:max-w-[280px] text-slate-700 outline-none shrink-0"
             >
               <option value="all">Tất cả bài học</option>
               {distinctChapters.map((ch) => (
@@ -167,53 +167,62 @@ export const ReviewCardsModal: React.FC<ReviewCardsModalProps> = ({
 
         {/* Bảng danh sách từ vựng ôn tập */}
         <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-          <div className="max-h-[380px] overflow-y-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 text-xs font-bold text-slate-600">
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="w-full min-w-[900px] table-fixed text-left border-collapse">
+              <colgroup>
+                <col className="w-[5%]" />
+                <col className="w-[19%]" />
+                <col className="w-[17%]" />
+                <col className="w-[27%]" />
+                <col className="w-[16%]" />
+                <col className="w-[10%]" />
+                <col className="w-[6%]" />
+              </colgroup>
+              <thead className="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 text-sm font-bold text-slate-600">
                 <tr>
-                  <th className="py-2.5 px-3 text-center w-12">#</th>
-                  <th className="py-2.5 px-3">Từ vựng (Kanji)</th>
-                  <th className="py-2.5 px-3">Cách đọc</th>
-                  <th className="py-2.5 px-3">Nghĩa tiếng Việt</th>
-                  <th className="py-2.5 px-3">Bài học gốc</th>
-                  <th className="py-2.5 px-3 text-center">Chu kỳ</th>
-                  <th className="py-2.5 px-2 text-center w-10">Phát âm</th>
+                  <th className="py-3.5 px-3 text-center">#</th>
+                  <th className="py-3.5 px-3">Từ vựng (Kanji)</th>
+                  <th className="py-3.5 px-3">Cách đọc</th>
+                  <th className="py-3.5 px-3">Nghĩa tiếng Việt</th>
+                  <th className="py-3.5 px-3">Bài học gốc</th>
+                  <th className="py-3.5 px-3 text-center">Chu kỳ</th>
+                  <th className="py-3.5 px-2 text-center">Phát âm</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredCards.length > 0 ? (
                   filteredCards.map((card, idx) => (
                     <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-2.5 px-3 text-center text-xs font-bold text-slate-400">
+                      <td className="py-3.5 px-3 text-center text-xs font-bold text-slate-400">
                         {idx + 1}
                       </td>
-                      <td className="py-2.5 px-3 font-bold text-slate-900 text-base font-japanese">
+                      <td className="py-3.5 px-3 font-bold text-slate-900 text-xl leading-relaxed break-words font-japanese">
                         {card.term}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-600 font-japanese text-xs">
+                      <td className="py-3.5 px-3 text-slate-600 font-japanese text-base leading-relaxed break-words">
                         {card.reading || "-"}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-800 font-medium text-xs">
+                      <td className="py-3.5 px-3 text-slate-800 font-medium text-base leading-relaxed break-words">
                         {card.meaning}
                       </td>
-                      <td className="py-2.5 px-3 text-xs">
-                        <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 font-semibold truncate max-w-[150px] inline-block">
+                      <td className="py-3.5 px-3 text-sm">
+                        <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 font-semibold whitespace-normal break-words inline-block">
                           {card.sourceChapterTitle}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-center">
+                      <td className="py-3.5 px-3 text-center">
                         <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold whitespace-nowrap">
                           Mốc {card.cycleDays} ngày
                         </span>
                       </td>
-                      <td className="py-2.5 px-2 text-center">
+                      <td className="py-3.5 px-2 text-center">
                         <button
                           type="button"
                           onClick={() => handleSpeak(card.reading || card.term)}
-                          className="p-1 rounded-full hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                          className="p-2 rounded-full hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
                           title="Nghe phát âm"
                         >
-                          <span className="material-symbols-outlined text-[17px]">volume_up</span>
+                          <span className="material-symbols-outlined text-[22px]">volume_up</span>
                         </button>
                       </td>
                     </tr>

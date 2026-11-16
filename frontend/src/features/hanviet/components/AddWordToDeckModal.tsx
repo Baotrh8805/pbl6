@@ -10,7 +10,7 @@ import type { Card, Deck, HanVietWordNode } from "@/types/api.types";
 import { LevelChip } from "./HanVietBits";
 import { fetchFolders } from "@/services/folderService";
 import { useAsync } from "@/lib/useAsync";
-import { findFolder, flattenFolders, getBreadcrumbs } from "@/features/folders/components/folderTree";
+import { flattenFolders } from "@/features/folders/components/folderTree";
 
 export interface AddWordToDeckModalProps {
   /** null = đóng. */
@@ -38,19 +38,19 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
   const sorted = sortDecksByLevel(decks);
   const dto = wordToCardDto(word);
   const term = dto?.term ?? word.label;
-  // Người dùng chọn đích rõ ràng sau khi tìm tên hoặc mở thư mục.
+  // Chọn trực tiếp từ danh sách nhóm theo thư mục, hoặc lọc bằng tên.
   const [deckId, setDeckId] = useState("");
   const [query, setQuery] = useState("");
-  const [folderId, setFolderId] = useState<string | null>(null);
   const { data: folders, loading: foldersLoading, error: foldersError } = useAsync(fetchFolders, []);
   const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
   const search = normalize(query.trim());
-  const currentFolder = folderId ? findFolder(folders ?? [], folderId) : null;
-  const breadcrumbs = folderId ? getBreadcrumbs(folders ?? [], folderId) : [];
   const folderPaths = new Map(flattenFolders(folders ?? []).map((f) => [f.id, f.path]));
-  const visibleDecks = sorted.filter((d) => search ? normalize(d.title).includes(search) : foldersError || (d.folderId ?? null) === folderId);
-  const childFolders = search ? [] : currentFolder?.children ?? (folderId ? [] : folders ?? []);
-  const openFolder = (id: string | null) => { setFolderId(id); setDeckId(""); };
+  const visibleDecks = sorted.filter((deck) => !search || normalize(deck.title).includes(search));
+  const groupedDecks = new Map<string, Deck[]>();
+  for (const deck of visibleDecks) {
+    const folder = folderPaths.get(deck.folderId ?? "") ?? "Thư mục gốc";
+    groupedDecks.set(folder, [...(groupedDecks.get(folder) ?? []), deck]);
+  }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<Deck | null>(null);
@@ -91,7 +91,7 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
       title="Thêm vào bộ thẻ"
       subtitle={word.label}
       icon="playlist_add"
-      size="md"
+      size="lg"
       closeOnBackdrop={!saving}
       footer={
         added ? (
@@ -168,55 +168,50 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
           ) : (
             <fieldset className="flex flex-col gap-1.5 min-w-0 w-full" disabled={saving}>
               <legend className="text-xs font-semibold font-headline text-on-surface tracking-wide mb-1.5">Chọn bộ thẻ</legend>
+              <select
+                aria-label="Danh sách bộ thẻ"
+                value={deckId}
+                onChange={(e) => setDeckId(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              >
+                <option value="">Chọn bộ thẻ trong danh sách…</option>
+                {[...groupedDecks].map(([folder, group]) => (
+                  <optgroup key={folder} label={folder}>
+                    {group.map((deck) => <option key={deck.id} value={deck.id}>{deck.title} · {deck.cards.length} thẻ{deck.level ? ` · ${deck.level}` : ""}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+              <label className="mt-2 text-xs text-on-surface-variant" htmlFor={`${formId}-search`}>Hoặc tìm nhanh theo tên</label>
               <input
+                id={`${formId}-search`}
                 type="search"
                 aria-label="Tìm bộ thẻ theo tên"
-                placeholder="Nhập tên bộ thẻ cần thêm…"
+                placeholder="Tìm tên bộ thẻ (không bắt buộc)…"
                 value={query}
                 onChange={(e) => { setQuery(e.target.value); setDeckId(""); }}
                 className="w-full min-w-0 rounded-lg border border-outline-variant px-3 py-2 text-sm bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/30"
               />
-              {search ? <p className="text-xs text-outline">Tìm trong tất cả thư mục · {visibleDecks.length} bộ thẻ</p> : (
-                <nav aria-label="Đường dẫn thư mục" className="flex flex-wrap items-center gap-1 text-xs py-1">
-                  <button type="button" onClick={() => openFolder(null)} className="text-primary hover:underline">Thư mục gốc</button>
-                  {breadcrumbs.map((f) => <React.Fragment key={f.id}><span>/</span><button type="button" onClick={() => openFolder(f.id)} className="text-primary hover:underline break-all">{f.title}</button></React.Fragment>)}
-                </nav>
+              {foldersLoading && <p className="text-xs text-outline">Đang tải tên thư mục…</p>}
+              {foldersError && <p className="text-xs text-outline">Chưa tải được tên thư mục; vẫn chọn được tất cả bộ thẻ trong danh sách.</p>}
+              {search && (
+                <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto overflow-x-hidden min-w-0 pr-0.5">
+                  <p className="text-xs text-outline">{visibleDecks.length} bộ thẻ phù hợp</p>
+                  {visibleDecks.map((deck) => (
+                    <label key={deck.id} className={optionClass(deckId === deck.id)}>
+                      <input type="radio" name="hv-target-deck" value={deck.id} checked={deckId === deck.id}
+                        onChange={() => setDeckId(deck.id)} className="sr-only" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words">{deck.title}</span>
+                        <span className="block text-[11px] text-outline font-normal">{folderPaths.get(deck.folderId ?? "") ?? "Thư mục gốc"}</span>
+                      </span>
+                      <span className="shrink-0 flex items-center gap-1.5 text-[11px] text-outline">
+                        {dupIn(deck) && <span className="text-amber-700">Đã có</span>}
+                        {deck.cards.length} thẻ <LevelChip level={deck.level} />
+                      </span>
+                    </label>
+                  ))}
+                </div>
               )}
-              {foldersError && <p role="status" className="text-xs text-outline">Chưa tải được thư mục. Bạn vẫn có thể tìm bộ thẻ bằng tên.</p>}
-              <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto overflow-x-hidden min-w-0 pr-0.5">
-                {!search && foldersLoading && <p className="text-xs text-outline">Đang tải thư mục…</p>}
-                {childFolders.map((f) => (
-                  <button key={f.id} type="button" onClick={() => openFolder(f.id)} className="flex items-center gap-2 w-full min-w-0 p-2.5 rounded-lg border border-surface-container-high text-left text-sm hover:bg-surface-container-low">
-                    <span aria-hidden="true" className="material-symbols-outlined text-primary">folder</span>
-                    <span className="truncate flex-1 min-w-0">{f.title}</span>
-                    <span aria-hidden="true" className="material-symbols-outlined">chevron_right</span>
-                  </button>
-                ))}
-                {visibleDecks.map((d) => (
-                  <label key={d.id} className={optionClass(deckId === d.id)}>
-                    <input
-                      type="radio"
-                      name="hv-target-deck"
-                      value={d.id}
-                      checked={deckId === d.id}
-                      onChange={() => setDeckId(d.id)}
-                      className="sr-only"
-                    />
-                    <span className="min-w-0 flex-1" title={d.title}>
-                      <span className="block truncate">{d.title}</span>
-                      {search && <span className="block truncate text-[11px] text-outline font-normal">{folderPaths.get(d.folderId ?? "") ?? "Thư mục gốc"}</span>}
-                    </span>
-                    <span className="shrink-0 flex items-center gap-1.5 text-[11px] text-outline">
-                      {dupIn(d) && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold">Đã có</span>
-                      )}
-                      {d.cards.length} thẻ
-                      <LevelChip level={d.level} />
-                    </span>
-                  </label>
-                ))}
-                {!foldersLoading && !visibleDecks.length && !childFolders.length && <p className="py-3 text-sm text-outline">{search ? "Không tìm thấy bộ thẻ phù hợp." : "Thư mục này chưa có bộ thẻ."}</p>}
-              </div>
             </fieldset>
           )}
 

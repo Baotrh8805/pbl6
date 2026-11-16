@@ -349,7 +349,7 @@ export const DictEntryView: React.FC<{
       {kanjiChars.length > 0 && (
         <section id="dict-sec-kanji" aria-label="Chữ Hán trong từ" className={section}>
           <SectionTitle icon="draw">Chữ Hán trong từ</SectionTitle>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             {kanjiChars.map((c) => (
               <button
                 key={c.char}
@@ -360,7 +360,7 @@ export const DictEntryView: React.FC<{
                 <span lang="ja" className="font-japanese w-12 h-12 shrink-0 inline-flex items-center justify-center rounded-lg bg-surface-container-low text-[30px] leading-none font-bold text-primary">{c.char}</span>
                 <span className="flex flex-col min-w-0">
                   {c.hanViet && <span className="text-xs font-semibold uppercase tracking-wide text-tertiary">{c.hanViet}</span>}
-                  <span className="text-body-sm text-on-surface-variant line-clamp-2">{c.meaningVi?.trim() || "Không tải được nghĩa tiếng Việt."}</span>
+                  <span className="text-body-sm text-on-surface-variant whitespace-normal break-words">{c.meaningVi?.trim() || "Không tải được nghĩa tiếng Việt."}</span>
                 </span>
                 <span aria-hidden="true" className="material-symbols-outlined ml-auto text-[18px] text-outline group-hover:text-primary">chevron_right</span>
               </button>

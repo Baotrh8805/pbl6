@@ -70,6 +70,62 @@ class LearningPathIT extends IntegrationTest {
 
     private static final String TEXT = "第1課 あいさつ\nこんにちは。\n第2課 かいもの\nりんごを買います。";
 
+    @Test
+    void curriculum_batch_creation_keeps_all_cards_and_days_across_batch_boundaries() throws Exception {
+        String token = newUser();
+        List<Map<String, Object>> input = new ArrayList<>();
+        for (int i = 0; i < 125; i++) input.add(Map.of("term", "語" + i, "meaning", "nghĩa " + i, "dayIndex", i % 7 + 1));
+        JsonNode path = read(call(post("/api/learning-paths/curriculum"), token, Map.of(
+                "title", "Lộ trình nhiều từ", "totalDays", 7, "dailyCap", 200,
+                "chapters", List.of(Map.of("title", "Bài 1", "dayIndex", 1, "cards", input))))
+                .andExpect(status().isCreated()));
+        UUID pathId = UUID.fromString(path.get("id").asText());
+        assertEquals(125, jdbc.queryForObject("SELECT count(*) FROM learning_path_cards WHERE path_id = ?", Integer.class, pathId));
+        for (int day = 1; day <= 7; day++) {
+            assertEquals(day == 7 ? 17 : 18, jdbc.queryForObject(
+                    "SELECT count(*) FROM learning_path_cards WHERE path_id = ? AND scheduled_day = ?",
+                    Integer.class, pathId, day));
+        }
+        JsonNode deck = read(call(get("/api/decks/" + path.get("chapters").get(0).get("deckId").asText()), token, null)
+                .andExpect(status().isOk()));
+        assertEquals(125, deck.get("cards").size());
+        for (JsonNode card : deck.get("cards")) assertEquals("vocab", card.get("kind").asText());
+    }
+
+    @Test
+    void curriculum_creation_persists_vocab_cards_and_their_selected_days() throws Exception {
+        String token = newUser();
+        JsonNode path = read(call(post("/api/learning-paths/curriculum"), token, Map.of(
+                "title", "Lộ trình từ tài liệu",
+                "sourceName", "bai-hoc.pdf",
+                "totalDays", 7,
+                "studyDays", "1111111",
+                "dailyCap", 50,
+                "chapters", List.of(
+                        Map.of("title", "Bài 1", "dayIndex", 1, "cards", List.of(
+                                Map.of("term", "自転車", "reading", "じてんしゃ", "meaning", "xe đạp", "dayIndex", 2),
+                                Map.of("term", "駅", "reading", "えき", "meaning", "nhà ga"))),
+                        Map.of("title", "Bài 2", "dayIndex", 3, "cards", List.of(
+                                Map.of("term", "電車", "reading", "でんしゃ", "meaning", "tàu điện")))
+                ))).andExpect(status().isCreated()));
+        assertEquals("ACTIVE", path.get("status").asText());
+        assertEquals(2, path.get("chapters").size());
+        Map<String, Integer> expectedDays = Map.of("自転車", 2, "駅", 1, "電車", 3);
+        int count = 0;
+        for (JsonNode chapter : path.get("chapters")) {
+            JsonNode deck = read(call(get("/api/decks/" + chapter.get("deckId").asText()), token, null)
+                    .andExpect(status().isOk()));
+            for (JsonNode card : deck.get("cards")) {
+                assertEquals("vocab", card.get("kind").asText());
+                assertEquals(expectedDays.get(card.get("term").asText()), jdbc.queryForObject(
+                        "SELECT scheduled_day FROM learning_path_cards WHERE path_id = ? AND card_id = ?",
+                        Integer.class, UUID.fromString(path.get("id").asText()), card.get("id").asText()));
+                count++;
+            }
+        }
+        assertEquals(3, count);
+    }
+
     private static AiDtos.Item vocab(int pos, String term, Integer chapter, boolean suspect) {
         return new AiDtos.Item("vocab", pos, term, term, null, null, null, "名詞", "en", "vi", "N5", 1.0,
                 List.of(), 1, null, null, suspect, chapter);
@@ -98,7 +154,7 @@ class LearningPathIT extends IntegrationTest {
     @BeforeEach
     void stubAi() {
         Mockito.reset(ai);
-        Mockito.when(ai.extractText(any(), any(), any(), any(), any())).thenAnswer(inv -> {
+        Mockito.when(ai.extractText(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
             byte[] data = inv.getArgument(0);
             String text = data != null ? new String(data, StandardCharsets.UTF_8) : inv.getArgument(2);
             return new AiDtos.TextResult(text, Map.of("engine", "text", "sourceType", "text", "pages", 1),
@@ -2482,7 +2538,7 @@ class LearningPathIT extends IntegrationTest {
         assertEquals("DONE", draft.get("job").get("status").asText());
         assertFalse(draft.has("errorMessage"));
         assertEquals(jobsBefore, jobCount(uid), "chạy lại không tạo job mới");
-        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any());
+        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any(), any(), any());
         List<JsonNode> ready = notificationsOf(token, "LEARNING_PATH_READY");
         assertEquals(1, ready.size());
         assertEquals(id, ready.get(0).get("payload").get("pathId").asText());
@@ -3682,7 +3738,7 @@ class LearningPathIT extends IntegrationTest {
             return new AiDtos.TextResult(text, Map.of("engine", "tesseract", "sourceType", "image", "pages", 1,
                     "ocrDegraded", true, "ocrDegradedPages", 1, "ocrDegradedReason", "error"),
                     List.of(Map.of("text", text, "page", 1)));
-        }).when(ai).extractText(any(), any(), any(), any(), any());
+        }).when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -3710,7 +3766,7 @@ class LearningPathIT extends IntegrationTest {
         assertEquals(2, again.get("chapters").size(), "dựng lại, không nhân đôi chương");
         assertEquals(TEXT2, read(call(get(BASE + id + "/text"), token, null)).get("text").asText());
         Mockito.verify(ai).analyze(org.mockito.ArgumentMatchers.eq(TEXT2), any(), any());
-        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any());
+        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any(), any(), any());
         // Phân tích lại không tạo job mới -> không tốn lượt
         assertEquals(1, read(call(get("/api/learning-paths"), token, null)).size());
     }
@@ -3733,7 +3789,7 @@ class LearningPathIT extends IntegrationTest {
     @Test
     void overloaded_failure_shows_failureKind_on_path() throws Exception {
         Mockito.doThrow(new AiServiceClient.AiServiceException("Dịch vụ AI đang quá tải, hãy thử lại sau vài phút.", 503, null, true))
-                .when(ai).extractText(any(), any(), any(), any(), any());
+                .when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
         String token = newUser();
         String id = read(postPath(token, TEXT, "10", "Quá tải").andExpect(status().isAccepted())).get("id").asText();
         JsonNode failed = awaitDraft(token, id);

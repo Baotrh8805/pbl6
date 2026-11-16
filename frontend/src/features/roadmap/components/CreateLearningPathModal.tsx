@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -13,7 +14,7 @@ import {
 import { useAuth } from "@/context/useAuth";
 import { dayKey } from "@/lib/learningStats";
 import { runOnce } from "@/lib/inFlight";
-import type { ExtractionItem, ExtractionOptions } from "@/types/api.types";
+import type { ExtractionItem, ExtractionOptions, ExtractionStage } from "@/types/api.types";
 import { loadSavedOptions, saveOptions } from "@/features/extraction/extractionUtils";
 import { SourceFields, type UploadSource } from "@/features/extraction/components/SourceFields";
 import { ExtractionOptionsFields } from "@/features/extraction/components/ExtractionOptionsFields";
@@ -377,7 +378,7 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
 
   // Step 2 Data
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [ocrStage, setOcrStage] = useState<string>("READ");
+  const [ocrStage, setOcrStage] = useState<ExtractionStage | "READ">("READ");
   const [sourceName, setSourceName] = useState("");
   const [numDays, setNumDays] = useState(14);
   const [daysInput, setDaysInput] = useState("14");
@@ -772,39 +773,7 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
         {step === 1 ? (
           <div className="space-y-4">
             {isAnalyzing ? (
-              <div className="py-12 px-6 text-center space-y-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <div className="w-12 h-12 mx-auto rounded-full bg-blue-100 text-blue-600 flex items-center justify-center animate-spin">
-                  <span className="material-symbols-outlined text-[28px]">autorenew</span>
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-800 text-base">Hệ thống đang đọc và OCR bóc tách tài liệu...</h4>
-                  <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
-                    AI đang phân tích các trang, nhận diện cấu trúc bài học và trích xuất từ vựng thực tế. Quá trình này có thể mất vài giây.
-                  </p>
-                </div>
-                <div className="flex items-center justify-center gap-4 text-[11px] text-slate-400 font-medium">
-                  <span className={`flex items-center gap-1 ${ocrStage === "READ" ? "text-blue-600 font-bold" : "text-emerald-600"}`}>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {ocrStage === "READ" ? "autorenew" : "check_circle"}
-                    </span>{" "}
-                    Đọc & OCR văn bản
-                  </span>
-                  <span>→</span>
-                  <span className={`flex items-center gap-1 ${ocrStage === "ANALYZE" ? "text-blue-600 font-bold" : ocrStage === "ENRICH" || ocrStage === "DONE" ? "text-emerald-600" : "text-slate-400"}`}>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {ocrStage === "ANALYZE" ? "autorenew" : ocrStage === "ENRICH" || ocrStage === "DONE" ? "check_circle" : "hourglass_empty"}
-                    </span>{" "}
-                    Nhận diện bài học
-                  </span>
-                  <span>→</span>
-                  <span className={`flex items-center gap-1 ${ocrStage === "ENRICH" ? "text-blue-600 font-bold" : ocrStage === "DONE" ? "text-emerald-600" : "text-slate-400"}`}>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {ocrStage === "ENRICH" ? "autorenew" : ocrStage === "DONE" ? "check_circle" : "hourglass_empty"}
-                    </span>{" "}
-                    Dịch & Sắp xếp buổi
-                  </span>
-                </div>
-              </div>
+              <DocumentExtractionProgress stage={ocrStage} filename={file?.name} startPage={startPage} endPage={file?.name.toLowerCase().endsWith(".pdf") ? endPage : undefined} />
             ) : (
               <>
                 <SourceFields

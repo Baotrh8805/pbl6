@@ -21,6 +21,8 @@ import com.pbl6.flashcard.repository.FolderRepository;
 import com.pbl6.flashcard.repository.ReviewRepository;
 import com.pbl6.flashcard.repository.UserRepository;
 import com.pbl6.flashcard.service.dictionary.DictionaryStore;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class DeckService {
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private static final String DECK_NOT_FOUND = "Không tìm thấy bộ thẻ.";
     private static final String CARD_NOT_FOUND = "Không tìm thấy thẻ trong bộ thẻ này.";
@@ -251,7 +255,9 @@ public class DeckService {
         for (DeckRequest.Card c : cards) {
             deck.getCards().add(newCard(deck, c, pos++));
         }
-        return DeckResponse.of(deckRepository.save(deck), Access.OWNER.json());
+        // This graph is new and has application-assigned IDs. merge() would SELECT each card before inserting it.
+        entityManager.persist(deck);
+        return DeckResponse.of(deck, Access.OWNER.json());
     }
 
     /**

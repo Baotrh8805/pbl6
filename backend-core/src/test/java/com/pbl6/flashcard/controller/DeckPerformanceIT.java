@@ -27,6 +27,23 @@ class DeckPerformanceIT extends IntegrationTest {
     EntityManagerFactory emf;
 
     @Test
+    void creating_a_new_deck_does_not_select_each_new_card() throws Exception {
+        String token = newUser();
+        List<Map<String, String>> cards = new ArrayList<>();
+        for (int i = 0; i < 80; i++) cards.add(Map.of("term", "語" + i, "meaning", "nghĩa " + i));
+        Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+        JsonNode created = read(call(post("/api/decks"), token,
+                Map.of("title", "New deck", "level", "N5", "cards", cards)).andExpect(status().isCreated()));
+        assertEquals(80, created.get("cards").size());
+        assertEquals(81, stats.getEntityInsertCount());
+        assertTrue(stats.getEntityLoadCount() <= 2,
+                "new cards must not be read before insert; entities loaded: " + stats.getEntityLoadCount());
+        assertTrue(stats.getPrepareStatementCount() <= 85,
+                "expected inserts plus constant user lookups, not per-card SELECTs: " + stats.getPrepareStatementCount());
+    }
+
+    @Test
     void listing_decks_does_not_issue_one_query_per_deck() throws Exception {
         String token = newUser();
         for (int i = 0; i < 6; i++) {
