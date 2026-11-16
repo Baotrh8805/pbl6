@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/Button";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { extractErrorMessage } from "@/services/apiClient";
 import type { LearningSettings } from "../../types/dashboard.types";
-import { getTargetWordsByLevel } from "../../lib/dashboardUtils";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
 import { canSpeak } from "@/lib/speech";
 
@@ -68,35 +67,24 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
 }) => {
   const [level, setLevel] = useState(currentLevel);
   const [dailyGoal, setDailyGoal] = useState(String(settings.dailyGoalWords));
-  const [customTarget, setCustomTarget] = useState(settings.targetWords !== null);
-  const [target, setTarget] = useState(String(settings.targetWords ?? getTargetWordsByLevel(currentLevel)));
   // E5: chỉ có ý nghĩa khi trình duyệt đọc được văn bản; không hỗ trợ thì khoá công tắc và nói rõ.
   const [audioOnly, setAudioOnly] = useState(settings.audioOnly && canSpeak);
   const [error, setError] = useState("");
   const dailyId = useId();
-  const targetId = useId();
-  const autoId = useId();
   const audioId = useId();
   const audioHelpId = useId();
-
-  const autoTarget = getTargetWordsByLevel(level);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const daily = Number(dailyGoal);
-    const targetNum = Number(target);
     if (!Number.isInteger(daily) || daily < 1 || daily > 500) {
       setError("Mục tiêu mỗi ngày phải là số nguyên từ 1 đến 500.");
-      return;
-    }
-    if (customTarget && (!Number.isInteger(targetNum) || targetNum < 1)) {
-      setError("Tổng số từ mục tiêu phải là số nguyên dương.");
       return;
     }
     setError("");
     onSavingChange(true);
     try {
-      await onSave({ dailyGoalWords: daily, targetWords: customTarget ? targetNum : null, audioOnly }, level);
+      await onSave({ dailyGoalWords: daily, targetWords: null, audioOnly }, level);
       onClose();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -148,35 +136,6 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
           onChange={(e) => setDailyGoal(e.target.value)}
           className={fieldClass}
         />
-      </div>
-
-      <div className="space-y-1.5">
-        <label htmlFor={targetId} className={labelClass}>
-          Tổng số từ mục tiêu
-        </label>
-        <input
-          id={targetId}
-          type="number"
-          min={1}
-          inputMode="numeric"
-          disabled={!customTarget}
-          value={customTarget ? target : String(autoTarget)}
-          onChange={(e) => setTarget(e.target.value)}
-          className={fieldClass}
-        />
-        <label htmlFor={autoId} className="flex items-center gap-2 text-body-sm text-on-surface-variant cursor-pointer">
-          <input
-            id={autoId}
-            type="checkbox"
-            checked={!customTarget}
-            onChange={(e) => {
-              setCustomTarget(!e.target.checked);
-              if (!e.target.checked) setTarget(String(autoTarget));
-            }}
-            className="accent-primary"
-          />
-          Tự động theo trình độ ({level}: {autoTarget.toLocaleString()} từ)
-        </label>
       </div>
 
       {/* E5 – công tắc chế độ chỉ nghe: role="switch" để trình đọc màn hình báo "bật/tắt" thay vì "đã chọn". */}

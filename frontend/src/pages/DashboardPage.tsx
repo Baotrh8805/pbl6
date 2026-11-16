@@ -21,6 +21,8 @@ export const DashboardPage: React.FC = () => {
     metrics,
     decks,
     reviews,
+    quizResults,
+    activity,
     statsLoading,
     statsError,
     reloadStats,
@@ -61,13 +63,17 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* 1. Header & 4 Bento KPI Vital Cards: Động lực và mục tiêu cấp độ JLPT */}
+      {/* 1. Header & 3 Bento KPI Vital Cards: Động lực và chi tiết tiến độ học tập */}
       <LearningKpiGrid
         displayName={displayName}
         currentLevel={currentLevel}
         metrics={metrics}
         loading={statsLoading}
         onOpenEditMetrics={openEditMetrics}
+        activity={activity}
+        quizResults={quizResults}
+        decks={decks}
+        reviews={reviews}
       />
 
       {/* 2. Unified Daily Mission Hero: 1 Điểm chạm duy nhất để bắt đầu phiên học hôm nay */}

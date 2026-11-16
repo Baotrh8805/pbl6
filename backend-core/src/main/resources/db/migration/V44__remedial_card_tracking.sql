@@ -1,4 +1,4 @@
-CREATE TABLE remedial_card_links (
+CREATE TABLE IF NOT EXISTS remedial_card_links (
     card_id varchar(255) PRIMARY KEY REFERENCES flashcards(id) ON DELETE CASCADE,
     root_card_id varchar(255) NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE,
     path_id uuid NOT NULL REFERENCES learning_paths(id) ON DELETE CASCADE,
@@ -6,8 +6,8 @@ CREATE TABLE remedial_card_links (
     transferred_at timestamptz(6),
     CHECK (card_id <> root_card_id)
 );
-CREATE INDEX idx_remedial_links_root ON remedial_card_links(root_card_id);
-CREATE INDEX idx_remedial_links_path ON remedial_card_links(path_id);
+CREATE INDEX IF NOT EXISTS idx_remedial_links_root ON remedial_card_links(root_card_id);
+CREATE INDEX IF NOT EXISTS idx_remedial_links_path ON remedial_card_links(path_id);
 
 -- Existing remedial copies: restore lineage only when spelling, reading and meaning identify one original owned card.
 WITH candidates AS (
@@ -25,4 +25,5 @@ WITH candidates AS (
     )
 )
 INSERT INTO remedial_card_links(card_id,root_card_id,path_id,assigned_at)
-SELECT card_id,root_card_id,path_id,COALESCE(activated_at,now()) FROM candidates WHERE matches=1;
+SELECT card_id,root_card_id,path_id,COALESCE(activated_at,now()) FROM candidates WHERE matches=1
+ON CONFLICT (card_id) DO NOTHING;

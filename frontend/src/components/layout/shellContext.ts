@@ -1,6 +1,7 @@
 import { useOutletContext } from "react-router-dom";
 import type { Review } from "@/lib/srs";
 import type { Deck, QuizResult } from "@/types/api.types";
+import type { ReviewActivity } from "@/types/learner.types";
 import type { LearningSettings, UserMetrics } from "@/features/dashboard/types/dashboard.types";
 
 export interface ShellContext {
@@ -10,6 +11,8 @@ export interface ShellContext {
     reviews: Record<string, Review>;
     /** 10 bài thi gần nhất (cùng nguồn với metrics.quiz*). */
     quizResults: QuizResult[];
+    /** Nhật ký ôn tập & hoạt động dài hạn (heatmap, streak). */
+    activity?: ReviewActivity | null;
     statsLoading: boolean;
     statsError?: string;
     reloadStats: () => void;

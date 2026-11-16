@@ -84,5 +84,5 @@ desktop.ini
 *.bin
 *.safetensors
 *.gguf
-ai-service/app/extract/data/jmdict.sqlite
 docs/**/browser-profile/
+ai-service/app/extract/data/jmdict.sqlite

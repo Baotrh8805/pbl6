@@ -108,6 +108,7 @@ export const AppLayout: React.FC = () => {
         decks: stats.data?.decks ?? [],
         reviews: stats.data?.reviews ?? {},
         quizResults: stats.data?.quizResults ?? [],
+        activity: stats.data?.activity ?? null,
         statsLoading: stats.loading,
         statsError: stats.error,
         reloadStats: () => setStatsVersion((v) => v + 1),
