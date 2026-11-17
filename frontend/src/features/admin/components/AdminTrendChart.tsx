@@ -452,7 +452,16 @@ export function AdminTrendChart<K extends string = TrendSeriesKey>({
         className="relative w-full h-64 sm:h-72 rounded-xl bg-surface-container-low/30 border border-surface-container-high/60 p-3 sm:p-4 outline-none overflow-hidden"
         aria-label={`Biểu đồ ${currentCfg.label}`}
       >
-        <Line data={chartData} options={chartOptions} />
+        <div className={`w-full h-full transition-opacity duration-200 ${isLoading ? "opacity-40" : "opacity-100"}`}>
+          <Line data={chartData} options={chartOptions} />
+        </div>
+        {isLoading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-surface-container-lowest/30 backdrop-blur-2xs">
+            <span aria-hidden="true" className="material-symbols-outlined text-[24px] animate-spin text-primary">
+              progress_activity
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

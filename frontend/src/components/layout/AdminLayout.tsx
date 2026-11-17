@@ -8,6 +8,7 @@ import { fetchAdminQueueCounts } from "@/services/adminService";
 import { fetchFlaggedQuestionCount } from "@/services/adminQuestionService";
 import { RoleStatusBadge } from "@/features/admin/components/AdminStatusBadge";
 import { AdminErrorBoundary } from "@/features/admin/components/AdminErrorBoundary";
+import { AdminCommandPalette } from "@/features/admin/components/AdminCommandPalette";
 import type { AdminOutletContext, QueueCounts, QueueKey } from "@/features/admin/useAdminQueues";
 
 interface NavItem {
@@ -33,11 +34,9 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/admin/users", icon: "group", label: "Người dùng" },
       { to: "/admin/decks", icon: "style", label: "Nội dung" },
       { to: "/admin/reports", icon: "flag", label: "Báo cáo", badge: "openReports", badgeLabel: "báo cáo đang mở" },
-      { to: "/admin/mnemonics", icon: "lightbulb", label: "Mẹo nhớ", badge: "pendingMnemonics", badgeLabel: "mẹo nhớ chờ duyệt" },
       { to: "/admin/questions", icon: "quiz", label: "Ngân hàng câu hỏi", badge: "openQuestionFlags", badgeLabel: "câu hỏi bị báo lỗi" },
-      { to: "/admin/dictionary", icon: "dictionary", label: "Từ điển", badge: "openDictReports", badgeLabel: "báo cáo từ điển đang mở" },
+      { to: "/admin/dictionary", icon: "menu_book", label: "Từ điển", badge: "openDictReports", badgeLabel: "báo cáo từ điển đang mở" },
       { to: "/admin/moderation", icon: "shield", label: "Kiểm duyệt AI", badge: "openModeration", badgeLabel: "bình luận AI gắn cờ / chặn chờ xem" },
-      { to: "/admin/knowledge", icon: "menu_book", label: "Nguồn tri thức" },
       { to: "/admin/appeals", icon: "gavel", label: "Khiếu nại", badge: "openAppeals", badgeLabel: "khiếu nại đang mở" },
     ],
   },
@@ -86,6 +85,20 @@ export const AdminLayout: React.FC = () => {
   };
 
   const [version, setVersion] = useState(0);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Lắng nghe phím tắt toàn cục ⌘K / Ctrl+K để bật/tắt Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // reload (không phải deps): tải lại ngầm, badge giữ số cũ thay vì chớp tắt mỗi lần dữ liệu đổi
   const queues = useAsync(loadQueueCounts, [], version);
   const reloadQueues = useCallback(() => setVersion((v) => v + 1), []);
@@ -126,7 +139,7 @@ export const AdminLayout: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="md:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer"
+              className="md:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
               aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
               aria-expanded={mobileOpen}
               aria-controls="admin-sidebar"
@@ -143,16 +156,23 @@ export const AdminLayout: React.FC = () => {
             </span>
           </div>
 
-          {/* Quick Search trigger & System Status (Minimalist Lightmode) */}
+          {/* Quick Search trigger (Command Palette ⌘K) & System Status */}
           <div className="hidden lg:flex items-center gap-3">
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-2 bg-surface-container-low hover:bg-surface-container px-3 py-1.5 rounded-xl border border-surface-container-high/60 text-body-sm text-outline hover:text-on-surface transition-all cursor-pointer"
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="inline-flex items-center gap-2 bg-surface-container-low hover:bg-surface-container px-3 py-1.5 rounded-xl border border-surface-container-high/60 text-body-sm text-outline hover:text-on-surface transition-all cursor-pointer group"
+              title="Tìm kiếm nhanh hoặc nhảy trang (⌘K hoặc Ctrl+K)"
+              aria-label="Mở Command Palette tìm kiếm nhanh"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">search</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-outline group-hover:text-primary transition-colors">
+                search
+              </span>
               <span className="text-body-sm">Tìm kiếm nhanh...</span>
-              <kbd className="text-[10px] font-mono bg-surface-container-lowest px-1.5 py-0.5 rounded border border-surface-container-high text-outline font-semibold">⌘K</kbd>
-            </Link>
+              <kbd className="text-[10px] font-mono bg-surface-container-lowest px-1.5 py-0.5 rounded border border-surface-container-high text-outline font-semibold group-hover:border-primary/40 group-hover:text-primary transition-colors">
+                ⌘K
+              </kbd>
+            </button>
             <div className="flex items-center gap-1.5 text-label-sm text-outline px-2.5 py-1 rounded-full bg-surface-container-low border border-surface-container-high/60">
               <span className="inline-block w-2 h-2 rounded-full bg-secondary" aria-hidden="true" />
               <span>Hệ thống trực tuyến</span>
@@ -191,12 +211,41 @@ export const AdminLayout: React.FC = () => {
         } ${mobileOpen ? "w-64 p-3.5 translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
         <nav className="space-y-4 overflow-y-auto" aria-label="Quản trị">
-          {NAV_GROUPS.map((group) => (
+          {NAV_GROUPS.map((group, groupIdx) => (
             <div key={group.name} className="space-y-1">
-              {!isCollapsed && (
-                <div className="text-[11px] font-bold uppercase tracking-wider text-outline px-3 py-1">
-                  {group.name}
+              {!isCollapsed ? (
+                <div className="text-[11px] font-bold uppercase tracking-wider text-outline px-3 py-1 flex items-center justify-between">
+                  <span>{group.name}</span>
+                  {groupIdx === 0 && (
+                    <button
+                      type="button"
+                      onClick={toggleCollapsed}
+                      title="Thu gọn thanh bên"
+                      aria-label="Thu gọn thanh bên"
+                      className="hidden md:inline-flex items-center justify-center p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                        menu_open
+                      </span>
+                    </button>
+                  )}
                 </div>
+              ) : (
+                groupIdx === 0 && (
+                  <div className="hidden md:flex justify-center pb-1 mb-1 border-b border-surface-container-high/40">
+                    <button
+                      type="button"
+                      onClick={toggleCollapsed}
+                      title="Mở rộng thanh bên"
+                      aria-label="Mở rộng thanh bên"
+                      className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                        menu
+                      </span>
+                    </button>
+                  </div>
+                )
               )}
               {group.items.map((item) => (
                 <NavLink
@@ -257,22 +306,6 @@ export const AdminLayout: React.FC = () => {
             </div>
           ))}
         </nav>
-
-        {/* Nút thu gọn/mở rộng sidebar trên desktop */}
-        <div className="hidden md:block pt-2 border-t border-surface-container-high/40">
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            title={isCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-            aria-label={isCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-            className="w-full flex items-center justify-center p-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface cursor-pointer transition-colors"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-              {isCollapsed ? "chevron_right" : "chevron_left"}
-            </span>
-            {!isCollapsed && <span className="ml-2 text-label-sm font-semibold">Thu gọn</span>}
-          </button>
-        </div>
       </aside>
 
       {/* Main content padding đồng bộ với trạng thái thu gọn */}
@@ -284,6 +317,8 @@ export const AdminLayout: React.FC = () => {
           </AdminErrorBoundary>
         </main>
       </div>
+      {/* Command Palette Modal (⌘K / Ctrl+K) */}
+      <AdminCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 };

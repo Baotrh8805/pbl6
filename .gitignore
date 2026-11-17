@@ -86,3 +86,11 @@ desktop.ini
 *.gguf
 docs/**/browser-profile/
 ai-service/app/extract/data/jmdict.sqlite
+
+# ==============================================================================
+# AI Assistants, Agent Customizations & Local Tooling
+# ==============================================================================
+.agents/
+.codegraph/
+.gemini/
+
