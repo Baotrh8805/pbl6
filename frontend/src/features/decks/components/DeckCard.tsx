@@ -7,6 +7,7 @@ import { deckUpdatedAt } from "../deckListUtils";
 
 export interface DeckCardProps {
   deck: Deck;
+  isNew?: boolean;
   /** Thẻ đã học đến hạn trong bộ (0 = không có nợ ôn). */
   dueCount?: number;
   /** Đang xem trong một thư mục: menu có "Đưa ra khỏi thư mục". */
@@ -34,6 +35,7 @@ const LEVEL_BADGES: Record<string, string> = {
  */
 export const DeckCard: React.FC<DeckCardProps> = ({
   deck,
+  isNew = false,
   dueCount = 0,
   inFolder = false,
   onDelete,
@@ -75,11 +77,12 @@ export const DeckCard: React.FC<DeckCardProps> = ({
   const levelClass = LEVEL_BADGES[deck.level] ?? "bg-slate-100 text-slate-800 border-slate-200";
 
   return (
-    <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all shadow-xs group ${open ? "z-30" : ""}`}>
+    <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all shadow-xs group ${isNew ? "ring-2 ring-emerald-400" : ""} ${open ? "z-30" : ""}`}>
       <div>
         {/* Header row: JLPT Level, Card count, Due indicator, Source badge, Actions */}
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            {isNew && <span className="text-xs font-bold text-emerald-700">Mới tạo</span>}
             <span className={`${chip} ${levelClass}`}>
               {deck.level}
             </span>

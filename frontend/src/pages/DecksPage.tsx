@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams, useNavigate, useLocation } from "react-router-dom";
+import { parseCreatedDeckIds, prioritizeCreatedDecks } from "@/features/decks/deckCreationFeedback";
+import { CreatedDeckNotice } from "@/features/decks/components/CreatedDeckNotice";
 import { fetchDecks, deleteDeck, moveDeckToFolder } from "@/services/deckService";
 import { fetchFolders, createFolder, updateFolder } from "@/services/folderService";
 import { moveTargets, JLPT_LEVELS as LEVELS, calcDeckProgress } from "@/lib/deckUtils";
@@ -12,13 +14,14 @@ import { DECK_PERIODS, DECK_SORTS, dueByDeck, filterDecks, isDeckPeriod, isDeckS
 import { useShell } from "@/components/layout/shellContext";
 import { useDialog } from "@/components/ui/dialogContext";
 import { findFolder, flattenFolders, getBreadcrumbs } from "@/features/folders/components/folderTree";
-import { findDeckPath } from "@/features/roadmap/useDeckLearningPath";
-import type { DeckPathLink } from "@/features/roadmap/roadmapUtils";
+import { DeleteDeckMessage } from "@/features/decks/components/DeleteDeckMessage";
 
 type PresetFilter = "all" | "due" | "in_progress" | "completed";
 
 export const DecksPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const createdIds = useMemo(() => new Set(parseCreatedDeckIds(location.state)), [location.state]);
   const dialog = useDialog();
   const [params, setParams] = useSearchParams();
   const level = params.get("level") ?? "";
@@ -75,8 +78,8 @@ export const DecksPage: React.FC = () => {
     } else if (preset === "completed") {
       list = list.filter((d) => progressMap.get(d.id)?.completed);
     }
-    return sortDecks(list, sort);
-  }, [decksData, q, level, period, preset, dueMap, progressMap, sort]);
+    return prioritizeCreatedDecks(sortDecks(list, sort), createdIds);
+  }, [decksData, q, level, period, preset, dueMap, progressMap, sort, createdIds]);
 
   const setParam = (name: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -92,32 +95,7 @@ export const DecksPage: React.FC = () => {
   };
 
   const handleDeleteDeck = async (deck: Deck) => {
-    let pathLink: DeckPathLink | null = null;
-    try {
-      pathLink = await findDeckPath(deck.id, deck.folderId ?? "");
-    } catch {
-      // ignore
-    }
-    const message = (
-      <div className="flex flex-col gap-2.5 text-sm text-slate-600">
-        <p>Bộ thẻ <strong>"{deck.title}"</strong> và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn.</p>
-        {pathLink ? (
-          <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-xs flex flex-col gap-1">
-            <div className="font-bold flex items-center gap-1.5 text-amber-800">
-              <span className="material-symbols-outlined text-[16px]">info</span>
-              Lưu ý về lộ trình học:
-            </div>
-            <p>
-              Bộ thẻ này thuộc lộ trình <strong>«{pathLink.pathTitle}»</strong>. Khi xoá bộ thẻ, hệ thống chỉ xoá các từ vựng thuộc bộ thẻ này khỏi lộ trình; toàn bộ từ vựng thuộc các bộ thẻ khác và lộ trình học vẫn được giữ nguyên vẹn.
-            </p>
-          </div>
-        ) : (
-          <p className="text-xs text-slate-500 italic">
-            * Lưu ý: Nếu bộ thẻ này thuộc bất kỳ lộ trình học nào, chỉ các từ vựng của bộ thẻ này bị xoá khỏi lộ trình, các từ vựng thuộc các bộ thẻ khác và lộ trình vẫn được bảo lưu nguyên vẹn.
-          </p>
-        )}
-      </div>
-    );
+    const message = <DeleteDeckMessage deck={deck} />;
     const ok = await dialog.confirm({
       title: "Xoá bộ thẻ?",
       message,
@@ -140,7 +118,8 @@ export const DecksPage: React.FC = () => {
   };
 
   return (
-    <section className="flex flex-col gap-6 pb-12">
+      <section className="flex flex-col gap-6 pb-12">
+        <CreatedDeckNotice count={createdIds.size} />
       {/* 1. Header: Tiêu đề trang & Các nút hành động chính */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
@@ -529,6 +508,7 @@ export const DecksPage: React.FC = () => {
             <DeckCard
               key={deck.id}
               deck={deck}
+                isNew={createdIds.has(deck.id)}
               dueCount={dueMap[deck.id] ?? 0}
               inFolder={!!currentFolder}
               onDelete={(d) => void handleDeleteDeck(d)}

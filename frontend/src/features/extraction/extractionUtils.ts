@@ -86,7 +86,7 @@ export function defaultOptions(userLevel: string | undefined): ExtractionOptions
   return {
     userLevel: userLevel && (JLPT_LEVELS as readonly string[]).includes(userLevel) ? userLevel : "N5",
     levelFilter: "all",
-    includeGrammar: true,
+    includeGrammar: false,
     includeFurigana: true,
     includeHanViet: true,
     meaningLang: "vi",
@@ -106,7 +106,8 @@ export function loadSavedOptions(userLevel: string | undefined): ExtractionOptio
     const raw = localStorage.getItem(OPTIONS_KEY);
     if (!raw) return base;
     const saved = JSON.parse(raw) as Partial<ExtractionOptions>;
-    return { ...base, ...saved, userLevel: userLevel ? base.userLevel : (saved.userLevel ?? base.userLevel) };
+    return { ...base, ...saved, includeGrammar: false, startPage: undefined, endPage: undefined,
+      userLevel: userLevel ? base.userLevel : (saved.userLevel ?? base.userLevel) };
   } catch {
     return base;
   }
@@ -143,9 +144,13 @@ export const formatBytes = (bytes: number): string =>
 export const formatDateTime = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "";
 
-/** Nghĩa Việt dùng chung với từ điển; không dùng nghĩa Anh làm định nghĩa của thẻ. */
+/** Ưu tiên nghĩa Việt; dùng nghĩa Anh khi chưa dịch được. */
 export const itemMeaning = (item: Pick<ExtractionItem, "meaningVi" | "meaningEn">): string =>
-  item.meaningVi?.trim() || "";
+  item.meaningVi?.trim() || item.meaningEn?.trim() || "";
+
+/** Loại mục OCR không có định nghĩa; vẫn giữ mục có nghĩa Anh khi dịch Việt thất bại. */
+export const hasItemMeaning = (item: Pick<ExtractionItem, "meaningVi" | "meaningEn">): boolean =>
+  itemMeaning(item).length > 0;
 
 /** Cấp trong chuỗi nguồn "jlpt_list:N4" -> "N4"; không có dấu ':' -> nguyên chuỗi. */
 const sourceLevel = (src: string): string => src.slice(src.indexOf(":") + 1);

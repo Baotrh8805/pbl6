@@ -262,7 +262,7 @@ export const DictEntryView: React.FC<{
           )}
           <p className="sm:col-span-2 text-xs">
             <Link to={`/dictionary?tab=kanji&k=${encodeURIComponent(entry.key.slice(2))}`} className="text-primary font-semibold hover:underline">
-              Xem thẻ chữ Hán đầy đủ, mẹo nhớ và luyện viết →
+              Xem thẻ chữ Hán đầy đủ và luyện viết →
             </Link>
           </p>
         </section>

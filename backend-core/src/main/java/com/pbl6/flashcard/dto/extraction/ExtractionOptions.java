@@ -38,7 +38,7 @@ public record ExtractionOptions(
         return new ExtractionOptions(
                 userLevel != null ? userLevel : (profileLevel != null && profileLevel.matches("N[1-5]") ? profileLevel : "N5"),
                 levelFilter != null ? levelFilter : "at_or_above",
-                includeGrammar != null ? includeGrammar : Boolean.TRUE,
+                Boolean.FALSE,
                 includeFurigana != null ? includeFurigana : Boolean.TRUE,
                 includeHanViet != null ? includeHanViet : Boolean.TRUE,
                 meaningLang != null ? meaningLang : "vi",

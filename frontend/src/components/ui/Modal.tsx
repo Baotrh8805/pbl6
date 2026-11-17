@@ -67,9 +67,12 @@ export const Modal: React.FC<ModalProps> = ({
       onCancel={(e) => {
         // Esc: để React quyết định đóng (giữ isOpen là nguồn sự thật duy nhất).
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }}
       onClick={(e) => {
+        // Một dialog con có thể rộng hơn dialog cha. Chỉ xử lý nền của chính dialog này.
+        if (e.target !== e.currentTarget) return;
         if (!closeOnBackdrop || !dialogRef.current) return;
         const rect = dialogRef.current.getBoundingClientRect();
         const isInDialog = (

@@ -92,8 +92,8 @@ export const ExtractionOptionsFields: React.FC<ExtractionOptionsFieldsProps> = (
             onChange={(e) => set("meaningLang", e.target.value as ExtractionOptions["meaningLang"])}
             className={fieldClass}
           >
-            <option value="vi">Tiếng Việt (cần AI dịch, dự phòng tiếng Anh)</option>
-            <option value="en">Tiếng Anh (từ điển JMdict)</option>
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">Tiếng Anh</option>
           </select>
         </div>
 
@@ -137,11 +137,7 @@ export const ExtractionOptionsFields: React.FC<ExtractionOptionsFieldsProps> = (
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-on-surface-variant">
-        <label className="flex items-center gap-2 select-none cursor-pointer">
-          <input type="checkbox" checked={options.includeGrammar} onChange={(e) => set("includeGrammar", e.target.checked)} className="rounded accent-primary" />
-          <span>Tách mẫu ngữ pháp</span>
-        </label>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-on-surface-variant">
         <label className="flex items-center gap-2 select-none cursor-pointer">
           <input type="checkbox" checked={options.includeFurigana} onChange={(e) => set("includeFurigana", e.target.checked)} className="rounded accent-primary" />
           <span>Tự tạo Furigana</span>

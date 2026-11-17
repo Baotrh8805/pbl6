@@ -2,6 +2,7 @@ import React, { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { extractErrorMessage } from "@/services/apiClient";
 import { createExtraction } from "@/services/extractionService";
 import { useAuth } from "@/context/useAuth";
@@ -59,6 +60,7 @@ const UploadForm: React.FC<{ formId: string; onSavingChange: (saving: boolean) =
 
   const set = <K extends keyof ExtractionOptions>(key: K, value: ExtractionOptions[K]) =>
     setOptions((o) => ({ ...o, [key]: value }));
+  const isPdf = source === "file" && !!file && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -71,13 +73,20 @@ const UploadForm: React.FC<{ formId: string; onSavingChange: (saving: boolean) =
       setError("Hãy dán văn bản tiếng Nhật.");
       return;
     }
+    if (isPdf && options.endPage !== undefined && options.endPage < (options.startPage ?? 1)) {
+      setError("Trang kết thúc phải lớn hơn hoặc bằng trang bắt đầu.");
+      return;
+    }
     setError(null);
     setSaving(true);
     onSavingChange(true);
     try {
       saveOptions(options);
       const job = await createExtraction(
-        source === "file" ? { file, options } : { text: text.trim(), options }
+        source === "file"
+          ? { file, options: { ...options, includeGrammar: false,
+              startPage: isPdf ? options.startPage : undefined, endPage: isPdf ? options.endPage : undefined } }
+          : { text: text.trim(), options: { ...options, includeGrammar: false, startPage: undefined, endPage: undefined } }
       );
       navigate(`/extractions/${encodeURIComponent(job.id)}`);
     } catch (err) {
@@ -102,6 +111,7 @@ const UploadForm: React.FC<{ formId: string; onSavingChange: (saving: boolean) =
         onFileChange={(f) => {
           setError(null);
           setFile(f);
+          setOptions((o) => ({ ...o, startPage: undefined, endPage: undefined }));
         }}
         text={text}
         onTextChange={setText}
@@ -109,6 +119,24 @@ const UploadForm: React.FC<{ formId: string; onSavingChange: (saving: boolean) =
       />
 
       <ExtractionOptionsFields options={options} onChange={set} file={source === "file" ? file : null} />
+      {isPdf && (
+        <fieldset className="p-3.5 rounded-xl border border-surface-container-high space-y-3">
+          <legend className={labelClass}>Chọn trang bóc tách</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1.5 text-xs font-semibold text-on-surface">
+              <span>Từ trang</span>
+              <input type="number" min={1} step={1} value={options.startPage ?? ""} placeholder="1"
+                onChange={(e) => set("startPage", e.target.value === "" ? undefined : e.target.valueAsNumber)} className={fieldClass} />
+            </label>
+            <label className="space-y-1.5 text-xs font-semibold text-on-surface">
+              <span>Đến trang</span>
+              <input type="number" min={options.startPage ?? 1} step={1} value={options.endPage ?? ""} placeholder="Trang cuối"
+                onChange={(e) => set("endPage", e.target.value === "" ? undefined : e.target.valueAsNumber)} className={fieldClass} />
+            </label>
+          </div>
+          <p className="text-xs text-on-surface-variant">Số trang tính từ trang đầu của tệp PDF, bắt đầu từ 1. Để trống để dùng phạm vi mặc định của hệ thống.</p>
+        </fieldset>
+      )}
     </form>
   );
 };

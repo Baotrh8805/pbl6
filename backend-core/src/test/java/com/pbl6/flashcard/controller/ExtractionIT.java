@@ -172,7 +172,7 @@ class ExtractionIT extends IntegrationTest {
         assertEquals(0.42, lowLines.get(0).get("conf").asDouble(), 1e-9);
 
         JsonNode items = read(call(get("/api/extractions/" + id + "/items"), token, null).andExpect(status().isOk()));
-        assertEquals(4, items.size());
+        assertEquals(3, items.size());
         JsonNode kanji = items.get(0);
         assertEquals("漢字", kanji.get("term").asText());
         assertEquals("chữ Hán", kanji.get("meaningVi").asText()); // từ bước enrich
@@ -180,11 +180,11 @@ class ExtractionIT extends IntegrationTest {
         assertTrue(items.get(1).get("meaningVi").isNull()); // enrich bỏ qua -> giữ nghĩa EN
         assertTrue(items.get(2).get("level").isNull());
         assertTrue(items.get(1).get("selected").asBoolean());
-        assertFalse(items.get(2).get("selected").asBoolean()); // ai-service đánh dấu suspect -> bỏ chọn sẵn
+        assertTrue(items.get(2).get("selected").asBoolean()); // mọi mục mới được chọn mặc định
 
         // Lọc theo cấp "unknown" và theo loại
         assertEquals(1, read(call(get("/api/extractions/" + id + "/items").param("level", "unknown"), token, null)).size());
-        assertEquals(1, read(call(get("/api/extractions/" + id + "/items").param("kind", "grammar"), token, null)).size());
+        assertEquals(0, read(call(get("/api/extractions/" + id + "/items").param("kind", "grammar"), token, null)).size());
 
         // Bỏ chọn từ chưa rõ cấp, sửa nghĩa + cấp của 勉強
         String unknownId = items.get(2).get("id").asText();
@@ -193,16 +193,15 @@ class ExtractionIT extends IntegrationTest {
                 Map.of("id", unknownId, "selected", false),
                 Map.of("id", benkyoId, "meaningVi", "học", "level", "N4")))
                 .andExpect(status().isOk()));
-        assertEquals(4, patched.size());
+        assertEquals(3, patched.size());
         assertFalse(patched.get(2).get("selected").asBoolean());
         assertEquals("N4", patched.get(1).get("level").asText());
         assertEquals("user", patched.get(1).get("levelSources").get(0).asText());
 
         JsonNode decks = read(call(post("/api/extractions/" + id + "/decks"), token, Map.of(
-                "vocab", Map.of("title", "Từ vựng bài 1"),
-                "grammar", Map.of("title", "Ngữ pháp bài 1")))
+                "vocab", Map.of("title", "Từ vựng bài 1")))
                 .andExpect(status().isCreated()));
-        assertEquals(2, decks.size());
+        assertEquals(1, decks.size());
         JsonNode vocab = decks.get(0);
         assertEquals("goi", vocab.get("category").asText());
         assertEquals("N4", vocab.get("level").asText()); // cấp phổ biến nhất trong thẻ được chọn
@@ -215,11 +214,9 @@ class ExtractionIT extends IntegrationTest {
         assertEquals("vocab", kanjiCard.get("kind").asText());
         assertEquals("HÁN TỰ", kanjiCard.get("hanViet").asText());
         assertEquals("かん", kanjiCard.get("readingSegments").get(0).get("kana").asText());
-        assertEquals("bunpou", decks.get(1).get("category").asText());
-        assertEquals("grammar", decks.get(1).get("cards").get(0).get("kind").asText());
 
         JsonNode after = read(call(get("/api/extractions/" + id), token, null));
-        assertEquals(2, after.get("deckIds").size());
+        assertEquals(1, after.get("deckIds").size());
         assertFalse(after.has("extractedText"));
 
         // Bộ thẻ sinh ra nằm trong "Bộ thẻ của tôi" và giữ metadata khi sửa (PUT không gửi level/segments)

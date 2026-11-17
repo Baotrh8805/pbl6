@@ -1,4 +1,6 @@
 // Chạy: node scripts/selfCheck.ts (Node 22.6+ tự bỏ type). Không nằm trong src/ để không vào bundle.
+import "./selfcheck/extractionDeckPlan.ts";
+import "./selfcheck/existingDeckSources.ts";
 import "./selfcheck/classroomCurriculum.ts";
 import "./selfcheck/remedialPreview.ts";
 import "./selfcheck/weaknessView.ts";

@@ -14,7 +14,9 @@ import {
 import { useAuth } from "@/context/useAuth";
 import { dayKey } from "@/lib/learningStats";
 import { runOnce } from "@/lib/inFlight";
-import type { ExtractionItem, ExtractionOptions, ExtractionStage } from "@/types/api.types";
+import type { Deck, ExtractionItem, ExtractionOptions, ExtractionStage } from "@/types/api.types";
+import { ExistingDeckSourcePicker } from "./ExistingDeckSourcePicker";
+import { existingDeckCurriculum } from "../existingDeckCurriculum";
 import { loadSavedOptions, saveOptions } from "@/features/extraction/extractionUtils";
 import { SourceFields, type UploadSource } from "@/features/extraction/components/SourceFields";
 import { ExtractionOptionsFields } from "@/features/extraction/components/ExtractionOptionsFields";
@@ -367,6 +369,8 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
 
   // Form Inputs (Step 1)
   const [source, setSource] = useState<UploadSource>("file");
+  const [existingSource, setExistingSource] = useState<"folder" | "decks" | null>(null);
+  const [existingDecks, setExistingDecks] = useState<Deck[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
   const [startDate, setStartDate] = useState(() => dayKey(new Date()));
@@ -401,6 +405,8 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
   useEffect(() => {
     if (isOpen) {
       setStep(1);
+      setExistingSource(null);
+      setExistingDecks([]);
       setError(null);
       setSaving(false);
       setIsAnalyzing(false);
@@ -433,8 +439,68 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
     });
   };
 
+  const initializeDesign = (rawItems: typeof rawExtractionItems, stats: typeof extractionStats) => {
+    const allCards: AiCard[] = rawItems.map((it) => ({
+      term: it.term.trim(),
+      reading: (it.reading || it.term).trim(),
+      meaning: (it.meaningVi || "").trim(),
+      hanViet: it.hanViet?.trim() || undefined,
+    }));
+    setAllExtractedCards(allCards);
+
+
+    setRawExtractionItems(rawItems);
+    setExtractionStats(stats);
+
+    // Đếm số chương gốc
+    const detectedChapters = new Set<number>();
+    for (const it of rawItems) {
+      if (typeof it.chapterNo === "number" && it.chapterNo > 0) {
+        detectedChapters.add(it.chapterNo);
+      }
+    }
+    const origCount = detectedChapters.size;
+    setOriginalChapterCount(origCount);
+
+    // Gợi ý số ngày và số bài ban đầu
+    const defaultDays = Math.max(3, Math.min(60, Math.ceil(allCards.length / 25)));
+    const defaultLessons = origCount > 1 ? origCount : Math.max(1, Math.min(30, Math.ceil(allCards.length / 30)));
+
+    setNumDays(defaultDays);
+    setDaysInput(String(defaultDays));
+    setNumLessons(defaultLessons);
+    setLessonsInput(String(defaultLessons));
+
+    const generatedChapters = buildCurriculumChapters(
+      allCards,
+      defaultLessons,
+      defaultDays,
+      rawItems,
+      stats,
+      origCount > 1
+    );
+
+    if (generatedChapters.length === 0) {
+      throw new Error("Không có thẻ từ vựng nào được tạo từ tài liệu này.");
+    }
+
+    setChapters(generatedChapters);
+    setStep(2);
+  };
+
   // Step 1 -> Analyze & OCR thực tế qua backend -> Step 2
   const handleProceedToDesign = async () => {
+    if (existingSource) {
+      if (!existingDecks.length) { setError("Hãy chọn ít nhất một bộ thẻ để tạo lộ trình."); return; }
+      try {
+        const prepared = existingDeckCurriculum(existingDecks);
+        if (!prepared.items.length) throw new Error("Các bộ đã chọn chưa có từ vựng có nghĩa để tạo lộ trình.");
+        setError(null);
+        setSourceName(existingDecks.length === 1 ? existingDecks[0].title : `Lộ trình từ ${existingDecks.length} bộ thẻ`);
+        initializeDesign(prepared.items, prepared.stats);
+      } catch (err) { setError(extractErrorMessage(err)); }
+      return;
+    }
     if (source === "file" && !file) {
       setError("Hãy chọn tệp cần bóc tách.");
       return;
@@ -499,56 +565,7 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
         );
       }
 
-      const allCards: AiCard[] = rawItems.map((it) => ({
-        term: it.term.trim(),
-        reading: (it.reading || it.term).trim(),
-        meaning: (it.meaningVi || "").trim(),
-        hanViet: it.hanViet?.trim() || undefined,
-      }));
-      setAllExtractedCards(allCards);
-
-      const stats = currentJob.stats as (typeof currentJob.stats & {
-        chapters?: Array<{ index: number; title: string | null; vocab: number; grammar: number }>;
-        chaptersDetected?: boolean;
-      }) | null;
-
-      setRawExtractionItems(rawItems);
-      setExtractionStats(stats);
-
-      // Đếm số chương gốc
-      const detectedChapters = new Set<number>();
-      for (const it of rawItems) {
-        if (typeof it.chapterNo === "number" && it.chapterNo > 0) {
-          detectedChapters.add(it.chapterNo);
-        }
-      }
-      const origCount = detectedChapters.size;
-      setOriginalChapterCount(origCount);
-
-      // Gợi ý số ngày và số bài ban đầu
-      const defaultDays = Math.max(3, Math.min(60, Math.ceil(allCards.length / 25)));
-      const defaultLessons = origCount > 1 ? origCount : Math.max(1, Math.min(30, Math.ceil(allCards.length / 30)));
-
-      setNumDays(defaultDays);
-      setDaysInput(String(defaultDays));
-      setNumLessons(defaultLessons);
-      setLessonsInput(String(defaultLessons));
-
-      const generatedChapters = buildCurriculumChapters(
-        allCards,
-        defaultLessons,
-        defaultDays,
-        rawItems,
-        stats,
-        origCount > 1
-      );
-
-      if (generatedChapters.length === 0) {
-        throw new Error("Không có thẻ từ vựng nào được tạo từ tài liệu này.");
-      }
-
-      setChapters(generatedChapters);
-      setStep(2);
+      initializeDesign(rawItems, currentJob.stats);
     } catch (err: any) {
       console.error("Lỗi phân tích tài liệu:", err);
       setError(extractErrorMessage(err) || err.message || "Không thể phân tích tài liệu.");
@@ -704,7 +721,7 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
         title={step === 1 ? "Tạo lộ trình học tập" : "Thiết kế lộ trình học (Bước 2/2)"}
         subtitle={
           step === 1
-            ? "Bóc tách tài liệu, chia thành các bài học và lên lịch học thông minh"
+            ? "Chọn tài liệu hoặc bộ thẻ có sẵn để thiết kế lịch học"
             : "Xem trước ngày học, buổi học và tùy chỉnh phân bổ từ vựng"
         }
         closeOnBackdrop={!saving && !isAnalyzing}
@@ -776,7 +793,17 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
               <DocumentExtractionProgress stage={ocrStage} filename={file?.name} startPage={startPage} endPage={file?.name.toLowerCase().endsWith(".pdf") ? endPage : undefined} />
             ) : (
               <>
-                <SourceFields
+                <div role="tablist" aria-label="Nguồn tạo lộ trình" className="flex flex-wrap gap-1 p-1 rounded-lg bg-surface-container-low w-fit">
+                  {([{ key: "file", label: "Tải file" }, { key: "text", label: "Dán văn bản" }, { key: "folder", label: "Chọn thư mục" }, { key: "decks", label: "Chọn bộ thẻ" }] as const).map(tab => (
+                    <button key={tab.key} type="button" role="tab" aria-selected={(existingSource ?? source) === tab.key}
+                      onClick={() => { if ((existingSource ?? source) === tab.key) return; setError(null); setExistingDecks([]); if (tab.key === "file" || tab.key === "text") { setSource(tab.key); setExistingSource(null); } else setExistingSource(tab.key); }}
+                      className={`px-3 py-1.5 rounded-md text-sm font-semibold ${(existingSource ?? source) === tab.key ? "bg-white text-primary shadow-xs" : "text-on-surface-variant"}`}>
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                {existingSource ? <ExistingDeckSourcePicker key={existingSource} mode={existingSource} onChange={setExistingDecks} /> : <SourceFields
+                  showSourceTabs={false}
                   source={source}
                   onSourceChange={setSource}
                   file={file}
@@ -787,9 +814,9 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
                   text={text}
                   onTextChange={setText}
                   onError={setError}
-                />
+                />}
 
-                {source === "file" && file && file.name.toLowerCase().endsWith(".pdf") && (
+                {!existingSource && source === "file" && file && file.name.toLowerCase().endsWith(".pdf") && (
                   <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-bold text-blue-950 text-xs">
@@ -869,7 +896,7 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
                   />
                 </div>
 
-                <details className="group">
+                {!existingSource && <details className="group">
                   <summary className="cursor-pointer select-none text-label-md font-semibold text-primary">
                     Tuỳ chọn trích xuất & Cấp độ JLPT
                   </summary>
@@ -880,7 +907,7 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
                       file={source === "file" ? file : null}
                     />
                   </div>
-                </details>
+                </details>}
               </>
             )}
           </div>

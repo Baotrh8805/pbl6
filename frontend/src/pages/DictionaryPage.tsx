@@ -103,7 +103,7 @@ export const DictionaryPage: React.FC = () => {
           Từ điển Nhật–Việt
         </h1>
         <p className="text-body-sm text-on-surface-variant mt-1 max-w-2xl">
-          Tra từ, âm Hán-Việt, câu ví dụ và dịch câu Nhật ↔ Việt — kèm mẹo nhớ của cộng đồng.
+          Tra từ, âm Hán-Việt, câu ví dụ và dịch câu Nhật ↔ Việt.
         </p>
       </header>
 

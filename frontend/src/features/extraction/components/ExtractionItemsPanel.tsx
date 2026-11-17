@@ -2,7 +2,7 @@ import React, { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Ruby } from "@/lib/ja";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
-import type { CardKind, ExtractionItem, ExtractionItemPatch, ExtractionStats } from "@/types/api.types";
+import type { ExtractionItem, ExtractionItemPatch, ExtractionStats } from "@/types/api.types";
 import { KIND_LABELS, UNKNOWN_LEVEL, filterItems, itemMeaning, type ItemFilter } from "../extractionUtils";
 import { LevelBadge } from "./LevelBadge";
 import { ConflictBadge } from "./ConflictBadge";
@@ -154,8 +154,9 @@ export const ExtractionItemsPanel: React.FC<ExtractionItemsPanelProps> = ({ item
   const searchId = useId();
 
   const counts = useMemo(() => {
-    const out = { vocab: 0, grammar: 0, selected: 0, conflicts: 0, conflictsInKind: 0 };
+    const out = { vocab: 0, selected: 0, conflicts: 0, conflictsInKind: 0 };
     for (const it of items) {
+      if (it.kind !== "vocab") continue;
       out[it.kind]++;
       if (it.selected) out.selected++;
       if (hasConflicts(it)) {
@@ -180,7 +181,15 @@ export const ExtractionItemsPanel: React.FC<ExtractionItemsPanelProps> = ({ item
     if (patches.length) void onPatch(patches);
   };
 
-  const byLevel = stats?.byLevel ?? {};
+  const byLevel = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const item of items) {
+      if (item.kind !== filter.kind) continue;
+      const level = item.level ?? UNKNOWN_LEVEL;
+      out[level] = (out[level] ?? 0) + 1;
+    }
+    return out;
+  }, [items, filter.kind]);
   const levelChips: { key: string; label: string }[] = [
     ...JLPT_LEVELS.map((lvl) => ({ key: lvl, label: lvl })),
     { key: UNKNOWN_LEVEL, label: "Chưa rõ" },
@@ -204,7 +213,7 @@ export const ExtractionItemsPanel: React.FC<ExtractionItemsPanelProps> = ({ item
 
       {/* Tab loại item */}
       <div role="tablist" aria-label="Loại kết quả" className="flex gap-1 p-1 rounded-lg bg-surface-container-low w-fit">
-        {(Object.keys(KIND_LABELS) as CardKind[]).map((kind) => {
+        {(["vocab"] as const).map((kind) => {
           const active = filter.kind === kind;
           return (
             <button
@@ -291,13 +300,13 @@ export const ExtractionItemsPanel: React.FC<ExtractionItemsPanelProps> = ({ item
       {visible.length === 0 ? (
         <p className="py-8 text-center text-body-sm text-outline">
           {items.length === 0
-            ? "Không bóc tách được mục nào từ tài liệu này."
+            ? "Không tìm thấy mục có nghĩa trong kết quả bóc tách."
             : conflictFilterOn && counts.conflictsInKind === 0
               ? `Không có mục ${KIND_LABELS[filter.kind].toLowerCase()} nào mâu thuẫn với nguồn chuẩn.`
               : "Không có mục nào khớp bộ lọc."}
         </p>
       ) : (
-        <ul className="flex flex-col gap-1.5 max-h-[70vh] overflow-y-auto pr-1">
+        <ul className="flex flex-col gap-1.5">
           {visible.map((it) => (
             <ItemRow key={it.id} item={it} onPatch={(p) => void onPatch([p])} />
           ))}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchDeck, createDeck, updateDeck, addCardsBatch, suggestDeckLevel, type SuggestLevelResult } from "@/services/deckService";
 import { fetchFolders } from "@/services/folderService";
+import { deckCreationDestination } from "@/features/decks/deckCreationFeedback";
 import type { CardDto, Deck, DeckVisibility } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { Button } from "@/components/ui/Button";
@@ -295,6 +296,7 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
     setIsSaving(true);
     try {
       let savedDeckId = deckId;
+      let createdDeck: Deck | null = null;
       if (isAddCardsMode && deckId) {
         // Thêm thẻ trước (thao tác chính); thông tin chung chỉ ghi khi thật sự đổi và không gửi cards
         // để không đè thẻ cũ. Hai request tách rời -> giảm tối đa request thứ hai.
@@ -309,10 +311,14 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
       } else {
         const res = await createDeck({ ...info, cards: validCards, allowDuplicate });
         savedDeckId = res.id;
+        createdDeck = res;
       }
 
       if (shouldStudyImmediately && savedDeckId) {
         navigate(`/decks/${encodeURIComponent(savedDeckId)}/study`);
+      } else if (createdDeck && !openShareAfter) {
+        const destination = deckCreationDestination([createdDeck]);
+        navigate(destination.pathname, { state: destination.state });
       } else if (savedDeckId) {
         navigate(`/decks/${encodeURIComponent(savedDeckId)}${openShareAfter && ownsAccess ? "?share=1" : ""}`);
       } else {

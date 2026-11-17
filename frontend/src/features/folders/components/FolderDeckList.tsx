@@ -7,6 +7,7 @@ import { deckSourceLabel } from "@/lib/deckUtils";
 export interface FolderDeckListProps {
   folder: FolderNode;
   decks: Deck[];
+  newDeckIds?: ReadonlySet<string>;
   loading: boolean;
   onAddExistingDeck: (folder: FolderNode) => void;
   onRemoveFromFolder: (deck: Deck) => void;
@@ -19,15 +20,17 @@ const deckIconBtn =
 // Một bộ thẻ trong thư mục: nhãn, tiêu đề, nút Học/Quiz và thao tác sửa/xoá.
 const FolderDeckItem: React.FC<{
   deck: Deck;
+  isNew?: boolean;
   onRemoveFromFolder: (deck: Deck) => void;
   onDeleteDeck: (deck: Deck) => void;
-}> = ({ deck, onRemoveFromFolder, onDeleteDeck }) => {
+}> = ({ deck, isNew = false, onRemoveFromFolder, onDeleteDeck }) => {
   const navigate = useNavigate();
   const deckPath = `/decks/${encodeURIComponent(deck.id)}`;
   const isOwned = deck.access === "owner";
 
   return (
-    <div className="flex flex-col justify-between p-4 rounded-xl bg-surface-container-lowest border border-surface-container-high hover:shadow-md transition-all group relative">
+    <div className={`flex flex-col justify-between p-4 rounded-xl bg-surface-container-lowest border border-surface-container-high hover:shadow-md transition-all group relative ${isNew ? "ring-2 ring-emerald-400" : ""}`}>
+      {isNew && <span className="text-xs font-bold text-emerald-700 mb-2">Mới tạo</span>}
       <div>
         <div className="flex items-center justify-between">
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary text-[11px] font-semibold">
@@ -132,6 +135,7 @@ const FolderDeckItem: React.FC<{
 export const FolderDeckList: React.FC<FolderDeckListProps> = ({
   folder,
   decks,
+  newDeckIds,
   loading,
   onAddExistingDeck,
   onRemoveFromFolder,
@@ -243,6 +247,7 @@ export const FolderDeckList: React.FC<FolderDeckListProps> = ({
             <FolderDeckItem
               key={deck.id}
               deck={deck}
+              isNew={newDeckIds?.has(deck.id)}
               onRemoveFromFolder={onRemoveFromFolder}
               onDeleteDeck={onDeleteDeck}
             />

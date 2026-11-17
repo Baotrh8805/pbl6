@@ -424,8 +424,7 @@ export interface ExtractionDeckSpec {
 
 /** POST /extractions/{id}/decks: null = không tạo bộ thẻ cho loại đó. */
 export interface CreateDecksFromExtractionDto {
-    vocab: ExtractionDeckSpec | null;
-    grammar: ExtractionDeckSpec | null;
+    decks: { title: string; folderId: string | null; level: string; cards: CardDto[] }[];
 }
 
 // ===== Lộ trình học tập (/api/learning-paths) =====

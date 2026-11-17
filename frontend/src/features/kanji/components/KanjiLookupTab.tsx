@@ -166,7 +166,7 @@ export const KanjiLookupTab: React.FC<KanjiLookupTabProps> = ({ kanji, truncated
           </div>
           <p className="font-headline-sm text-headline-sm font-bold text-on-surface">Tra cứu & Luyện viết chữ Hán</p>
           <p className="text-body-sm text-on-surface-variant max-w-md">
-            Xem âm Hán-Việt, bộ thủ, âm On / Kun, thứ tự nét viết động và mẹo nhớ của cộng đồng. Thử các mẫu sau:
+            Xem âm Hán-Việt, bộ thủ, âm On / Kun và thứ tự nét viết động. Thử các mẫu sau:
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
             {EXAMPLES.map((ex) => (
