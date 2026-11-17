@@ -11,6 +11,7 @@ export interface DeckPreviewModalProps {
   level: string;
   description?: string;
   cards: CardDto[];
+  deckId?: string;
   onSaveToFolder?: () => void;
   /** Đã lưu bộ này (Thư viện): hiện "Đã lưu · Mở" tới bản đã lưu thay cho nút lưu. */
   savedHref?: string | null;
@@ -28,6 +29,7 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
   level,
   description,
   cards,
+  deckId,
   onSaveToFolder,
   savedHref,
   loading,
@@ -56,6 +58,18 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
         >
           Đóng
         </button>
+        {deckId && (
+          <Link
+            to={`/decks/${encodeURIComponent(deckId)}/study`}
+            onClick={onClose}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+              school
+            </span>
+            Học Trực Tiếp
+          </Link>
+        )}
         {savedHref ? (
           <Link
             to={savedHref}
@@ -72,12 +86,13 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
               onClose();
               onSaveToFolder();
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container transition-colors shadow-sm"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container-high text-on-surface text-sm font-semibold hover:bg-surface-container-highest transition-colors shadow-sm"
+            title="Tạo bản sao độc lập vào thư mục của bạn để tùy chỉnh riêng"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-              bookmark_add
+              file_copy
             </span>
-            Lưu về thư mục của tôi
+            Tạo bản sao cá nhân
           </button>
         )}
       </>

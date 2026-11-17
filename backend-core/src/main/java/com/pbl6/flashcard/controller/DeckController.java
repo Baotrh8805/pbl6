@@ -90,6 +90,22 @@ public class DeckController {
                 .body(deckService.cloneDeck(uid(me), deckId, req != null ? req.folderId() : null));
     }
 
+    /** Ghi danh học trực tiếp bộ thẻ công khai dưới dạng lối tắt (VIEWER). Không nhân bản thẻ. */
+    @PostMapping("/{deckId}/enroll")
+    public ResponseEntity<DeckResponse> enrollDeck(@AuthenticationPrincipal CustomUserDetails me,
+                                                   @PathVariable String deckId) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(deckService.enrollDeck(uid(me), deckId));
+    }
+
+    /** Bỏ theo dõi / gỡ lối tắt bộ thẻ cộng đồng khỏi danh sách học. */
+    @DeleteMapping("/{deckId}/enroll")
+    public ResponseEntity<Void> unenrollDeck(@AuthenticationPrincipal CustomUserDetails me,
+                                             @PathVariable String deckId) {
+        deckService.unenrollDeck(uid(me), deckId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{deckId}/shares")
     public List<ShareMemberResponse> shares(@AuthenticationPrincipal CustomUserDetails me,
                                             @PathVariable String deckId) {

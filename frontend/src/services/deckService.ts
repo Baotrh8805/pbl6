@@ -61,6 +61,15 @@ export const moveDeckToFolder = async (deck: Deck, targetFolderId: string | null
 export const cloneDeck = async (deckId: string, folderId?: string | null): Promise<Deck> =>
     (await apiClient.post<Deck>(`${deckUrl(deckId)}/clone`, { folderId: folderId || null })).data;
 
+/** Ghi danh học trực tiếp bộ thẻ công khai dưới dạng lối tắt tham chiếu (VIEWER). Không nhân bản thẻ. */
+export const enrollDeck = async (deckId: string): Promise<Deck> =>
+    (await apiClient.post<Deck>(`${deckUrl(deckId)}/enroll`)).data;
+
+/** Bỏ theo dõi / gỡ bộ thẻ cộng đồng khỏi danh sách học. */
+export const unenrollDeck = async (deckId: string): Promise<void> => {
+    await apiClient.delete(`${deckUrl(deckId)}/enroll`);
+};
+
 /** Đổi chế độ hiển thị / chủ đề (chỉ chủ bộ thẻ). Không gửi cards -> thẻ và lịch sử ôn giữ nguyên. */
 export const updateDeckPublishing = async (
     deck: Deck,

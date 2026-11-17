@@ -81,6 +81,13 @@ export const FeaturedDeckHero: React.FC<FeaturedDeckHeroProps> = ({ deck, sample
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <Link
+            to={`/decks/${encodeURIComponent(deck.id)}/study`}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-label-md text-xs font-bold shadow-md transition-all cursor-pointer"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">school</span>
+            <span>Học Trực Tiếp</span>
+          </Link>
           {(() => {
             const action = saveActionOf(deck);
             const cls =
@@ -93,7 +100,7 @@ export const FeaturedDeckHero: React.FC<FeaturedDeckHeroProps> = ({ deck, sample
             ) : (
               <button type="button" onClick={() => onSave(deck)} className={cls}>
                 <span aria-hidden="true" className="material-symbols-outlined text-[16px]">bookmark_add</span>
-                <span>Lưu Về Tài Khoản</span>
+                <span>Lưu Bản Sao</span>
               </button>
             );
           })()}
@@ -103,7 +110,7 @@ export const FeaturedDeckHero: React.FC<FeaturedDeckHeroProps> = ({ deck, sample
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-label-md text-xs font-semibold transition-all cursor-pointer border border-white/10"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[16px]">visibility</span>
-            <span>Xem Thử Nội Dung</span>
+            <span>Xem Thử</span>
           </button>
         </div>
       </div>

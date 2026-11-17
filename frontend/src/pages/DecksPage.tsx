@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import { fetchDecks, deleteDeck, moveDeckToFolder } from "@/services/deckService";
+import { fetchDecks, deleteDeck, unenrollDeck, moveDeckToFolder } from "@/services/deckService";
 import { fetchFolders, createFolder, updateFolder } from "@/services/folderService";
 import { moveTargets, JLPT_LEVELS as LEVELS, calcDeckProgress } from "@/lib/deckUtils";
 import type { Deck, FolderNode, FolderDto } from "@/types/api.types";
@@ -15,7 +15,7 @@ import { findFolder, flattenFolders, getBreadcrumbs } from "@/features/folders/c
 import { findDeckPath } from "@/features/roadmap/useDeckLearningPath";
 import type { DeckPathLink } from "@/features/roadmap/roadmapUtils";
 
-type PresetFilter = "all" | "due" | "in_progress" | "completed";
+type PresetFilter = "all" | "mine" | "community" | "due" | "in_progress" | "completed";
 
 export const DecksPage: React.FC = () => {
   const navigate = useNavigate();
@@ -51,6 +51,8 @@ export const DecksPage: React.FC = () => {
 
   const dueMap = useMemo(() => dueByDeck(decksData ?? [], reviews), [decksData, reviews]);
   const dueDeckCount = Object.values(dueMap).filter((n) => n > 0).length;
+  const mineCount = useMemo(() => (decksData ?? []).filter((d) => d.access === "owner").length, [decksData]);
+  const communityCount = useMemo(() => (decksData ?? []).filter((d) => d.access !== "owner").length, [decksData]);
 
   // Tiến độ từng bộ thẻ
   const progressMap = useMemo(() => {
@@ -70,7 +72,11 @@ export const DecksPage: React.FC = () => {
 
   const filteredDecks = useMemo(() => {
     let list = filterDecks(decksData ?? [], { q, level, period, dueOnly: preset === "due" }, dueMap);
-    if (preset === "in_progress") {
+    if (preset === "mine") {
+      list = list.filter((d) => d.access === "owner");
+    } else if (preset === "community") {
+      list = list.filter((d) => d.access !== "owner");
+    } else if (preset === "in_progress") {
       list = list.filter((d) => progressMap.get(d.id)?.inProgress);
     } else if (preset === "completed") {
       list = list.filter((d) => progressMap.get(d.id)?.completed);
@@ -92,6 +98,17 @@ export const DecksPage: React.FC = () => {
   };
 
   const handleDeleteDeck = async (deck: Deck) => {
+    if (deck.access !== "owner") {
+      const ok = await dialog.confirm({
+        title: "Bỏ theo dõi bộ thẻ?",
+        message: `Bộ thẻ "${deck.title}" sẽ được gỡ khỏi danh sách "Bộ thẻ của tôi". Tiến độ ôn tập của bạn vẫn được lưu trữ nếu bạn quay lại học sau.`,
+        confirmLabel: "Bỏ theo dõi",
+        tone: "warning",
+        action: () => unenrollDeck(deck.id),
+      });
+      if (ok) setRefreshIndex((n) => n + 1);
+      return;
+    }
     let pathLink: DeckPathLink | null = null;
     try {
       pathLink = await findDeckPath(deck.id, deck.folderId ?? "");
@@ -289,6 +306,44 @@ export const DecksPage: React.FC = () => {
               }`}
             >
               Tất cả ({decksData?.length ?? 0})
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={preset === "mine"}
+              onClick={() => {
+                setPreset("mine");
+                setParam("filter", "");
+              }}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                preset === "mine"
+                  ? "bg-blue-600 text-white shadow-xs font-bold"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+              }`}
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+                person
+              </span>
+              <span>Của tôi ({mineCount})</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={preset === "community"}
+              onClick={() => {
+                setPreset("community");
+                setParam("filter", "");
+              }}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                preset === "community"
+                  ? "bg-purple-600 text-white shadow-xs font-bold"
+                  : "bg-purple-50 text-purple-700 border border-purple-200/60 hover:bg-purple-100"
+              }`}
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+                group
+              </span>
+              <span>Cộng đồng ({communityCount})</span>
             </button>
 
             <button

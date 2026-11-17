@@ -86,3 +86,4 @@ desktop.ini
 *.gguf
 docs/**/browser-profile/
 ai-service/app/extract/data/jmdict.sqlite
+*.sqlite

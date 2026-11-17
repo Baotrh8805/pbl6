@@ -294,6 +294,31 @@ public class DeckService {
         return DeckResponse.of(deckRepository.save(copy), Access.OWNER.json());
     }
 
+    /**
+     * Ghi danh học trực tiếp một bộ thẻ (lối tắt tham chiếu vào danh sách học của tôi dưới dạng VIEWER).
+     * Không clone thẻ, không tốn dung lượng DB, tự động nhận cập nhật từ tác giả gốc.
+     */
+    @Transactional
+    public DeckResponse enrollDeck(Long uid, String deckId) {
+        Deck source = readable(uid, deckId);
+        if (uid.equals(source.getOwnerId())) {
+            return DeckResponse.of(source, Access.OWNER.json());
+        }
+        DeckShare existing = shareRepository.findByDeckIdAndUserId(source.getId(), uid).orElse(null);
+        if (existing == null) {
+            shareRepository.save(new DeckShare(source.getId(), uid, DeckShare.VIEWER));
+        }
+        return DeckResponse.of(source, Access.VIEWER.json());
+    }
+
+    /**
+     * Bỏ theo dõi / gỡ bộ thẻ cộng đồng khỏi danh sách học của tôi (chỉ gỡ lối tắt, dữ liệu SRS vẫn bảo lưu).
+     */
+    @Transactional
+    public void unenrollDeck(Long uid, String deckId) {
+        shareRepository.findByDeckIdAndUserId(deckId, uid).ifPresent(shareRepository::delete);
+    }
+
     @Transactional
     public DeckResponse update(Long uid, String deckId, DeckRequest req) {
         Deck deck = writable(uid, deckId);

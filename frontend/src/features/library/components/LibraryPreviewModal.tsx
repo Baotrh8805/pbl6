@@ -37,6 +37,7 @@ export const LibraryPreviewModal: React.FC<LibraryPreviewModalProps> = ({ deck, 
     <DeckPreviewModal
       isOpen
       onClose={onClose}
+      deckId={deck.id}
       title={deck.title}
       level={deck.level}
       description={deck.description ?? undefined}

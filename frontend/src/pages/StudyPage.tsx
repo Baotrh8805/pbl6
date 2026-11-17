@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
-import { fetchDeck, updateCard } from "@/services/deckService";
+import { enrollDeck, fetchDeck, updateCard } from "@/services/deckService";
 import { CardModal } from "@/features/decks/components/DeckModals";
 import { canEditDeck } from "@/lib/deckUtils";
 import { fetchReviews } from "@/services/studyService";
@@ -215,6 +215,10 @@ export const StudyPage: React.FC = () => {
         }
         if (!deckId) throw new Error("Thiếu bộ thẻ hoặc phiên học.");
         const deck = await fetchDeck(deckId);
+        // Tự động thêm lối tắt tham chiếu vào danh sách học (mục Cộng đồng) nếu là bộ thẻ công khai của người khác
+        if (deck.access !== "owner") {
+            enrollDeck(deckId).catch(() => {});
+        }
         return { cards: deck.cards, deck, reviews: await fetchReviews(), session: null };
     }, [fetchKey]);
     // Cập nhật nội dung tại chỗ, không tải lại phiên (server có thể trả hàng đợi khác sau khi chấm).

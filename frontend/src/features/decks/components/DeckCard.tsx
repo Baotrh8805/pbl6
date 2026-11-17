@@ -95,12 +95,21 @@ export const DeckCard: React.FC<DeckCardProps> = ({
 
           <div className="flex items-center gap-1.5 shrink-0">
             {owner ? (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                Cá nhân
-              </span>
+              deck.visibility === "public" ? (
+                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
+                  <span className="material-symbols-outlined text-[11px]">public</span>
+                  Công khai
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/60">
+                  <span className="material-symbols-outlined text-[11px]">lock</span>
+                  Riêng tư
+                </span>
+              )
             ) : (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
-                {deckSourceLabel(deck)}
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/60">
+                <span className="material-symbols-outlined text-[11px]">group</span>
+                {deckSourceLabel(deck) === "Cá nhân" ? "Cộng đồng" : deckSourceLabel(deck)}
               </span>
             )}
 
@@ -180,19 +189,36 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       Đưa ra khỏi thư mục
                     </button>
                   )}
-                  {owner && onDelete && (
-                    <>
-                      <div role="separator" className="my-1 border-t border-slate-100" />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => { setOpen(false); onDelete(deck); }}
-                        className={`${menuItem} text-rose-600 hover:bg-rose-50`}
-                      >
-                        <span aria-hidden="true" className="material-symbols-outlined text-[16px]">delete</span>
-                        Xoá bộ thẻ
-                      </button>
-                    </>
+                  {owner ? (
+                    onDelete && (
+                      <>
+                        <div role="separator" className="my-1 border-t border-slate-100" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { setOpen(false); onDelete(deck); }}
+                          className={`${menuItem} text-rose-600 hover:bg-rose-50`}
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">delete</span>
+                          Xoá bộ thẻ
+                        </button>
+                      </>
+                    )
+                  ) : (
+                    onDelete && (
+                      <>
+                        <div role="separator" className="my-1 border-t border-slate-100" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { setOpen(false); onDelete(deck); }}
+                          className={`${menuItem} text-rose-600 hover:bg-rose-50`}
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">bookmark_remove</span>
+                          Bỏ theo dõi
+                        </button>
+                      </>
+                    )
                   )}
                 </div>
               )}
