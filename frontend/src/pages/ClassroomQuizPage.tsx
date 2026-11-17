@@ -456,11 +456,13 @@ export const ClassroomQuizPage: React.FC = () => {
                                     {currentQ.reading}
                                 </span>
                             )}
-                            <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">
+                            <h1 className="text-2xl md:text-4xl font-black text-slate-900 tracking-tight leading-snug">
                                 {currentQ.term}
                             </h1>
                             <p className="text-xs text-slate-400 pt-2 font-medium">
-                                Chọn nghĩa tiếng Việt đúng nhất của từ vựng trên:
+                                {currentQ.cardId
+                                    ? "Chọn nghĩa tiếng Việt đúng nhất của từ vựng trên:"
+                                    : "Chọn đáp án chính xác nhất cho câu hỏi trên:"}
                             </p>
                         </div>
 

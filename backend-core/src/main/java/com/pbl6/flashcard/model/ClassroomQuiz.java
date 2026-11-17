@@ -54,6 +54,19 @@ public class ClassroomQuiz {
     @Column(name = "extra_deck_ids", columnDefinition = "jsonb")
     private List<String> extraDeckIds = new ArrayList<>();
 
+    @Column(name = "source_type", length = 20)
+    private String sourceType = "DECK";
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "questions_json", columnDefinition = "jsonb")
+    private String questionsJson = "[]";
+
+    @Column(name = "shuffle_options")
+    private Boolean shuffleOptions = true;
+
+    @Column(name = "shuffle_questions")
+    private Boolean shuffleQuestions = true;
+
     @Column(name = "is_published")
     private Boolean isPublished = true;
 
@@ -167,6 +180,38 @@ public class ClassroomQuiz {
 
     public void setIsPublished(Boolean isPublished) {
         this.isPublished = isPublished;
+    }
+
+    public String getSourceType() {
+        return sourceType;
+    }
+
+    public void setSourceType(String sourceType) {
+        this.sourceType = sourceType;
+    }
+
+    public String getQuestionsJson() {
+        return questionsJson;
+    }
+
+    public void setQuestionsJson(String questionsJson) {
+        this.questionsJson = questionsJson;
+    }
+
+    public Boolean getShuffleOptions() {
+        return shuffleOptions;
+    }
+
+    public void setShuffleOptions(Boolean shuffleOptions) {
+        this.shuffleOptions = shuffleOptions;
+    }
+
+    public Boolean getShuffleQuestions() {
+        return shuffleQuestions;
+    }
+
+    public void setShuffleQuestions(Boolean shuffleQuestions) {
+        this.shuffleQuestions = shuffleQuestions;
     }
 
     public Instant getCreatedAt() {

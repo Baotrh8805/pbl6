@@ -123,6 +123,27 @@ export interface AddLessonInput {
     deckIds?: string[];
 }
 
+export interface QuizCustomQuestion {
+    id: string;
+    cardId?: string | null;
+    questionType?: string;
+    prompt: string;
+    reading?: string | null;
+    options: string[];
+    correctIndex: number;
+    explanation?: string | null;
+    points?: number;
+}
+
+export interface QuizPreviewInput {
+    lessonId?: number | null;
+    scopeType?: "LESSON_ONLY" | "CUMULATIVE_UP_TO_LESSON" | "CLASSROOM_ALL";
+    questionCount?: number;
+    deckIds?: string[];
+    extraDeckIds?: string[];
+    cardRange?: string;
+}
+
 export interface ClassroomQuiz {
     id: number;
     classroomId: number;
@@ -138,11 +159,15 @@ export interface ClassroomQuiz {
     createdAt: string;
     myLatestScore?: number | null;
     submissionCount: number;
-    scopeType?: "LESSON_ONLY" | "CUMULATIVE_UP_TO_LESSON" | "CLASSROOM_ALL";
+    scopeType?: "LESSON_ONLY" | "CUMULATIVE_UP_TO_LESSON" | "CLASSROOM_ALL" | "MANUAL";
     requiredLessonId?: number | null;
     requiredLessonTitle?: string | null;
     isLockedForUser?: boolean;
     extraDeckIds?: string[];
+    sourceType?: "DECK" | "MANUAL";
+    shuffleOptions?: boolean;
+    shuffleQuestions?: boolean;
+    questions?: QuizCustomQuestion[];
 }
 
 export interface CreateClassroomQuizInput {
@@ -153,9 +178,13 @@ export interface CreateClassroomQuizInput {
     questionCount?: number;
     deckIds?: string[];
     cardRange?: string;
-    scopeType?: "LESSON_ONLY" | "CUMULATIVE_UP_TO_LESSON" | "CLASSROOM_ALL";
+    scopeType?: "LESSON_ONLY" | "CUMULATIVE_UP_TO_LESSON" | "CLASSROOM_ALL" | "MANUAL";
     requiredLessonId?: number | null;
     extraDeckIds?: string[];
+    sourceType?: "DECK" | "MANUAL";
+    questions?: QuizCustomQuestion[];
+    shuffleOptions?: boolean;
+    shuffleQuestions?: boolean;
 }
 
 export interface QuizQuestionItem {

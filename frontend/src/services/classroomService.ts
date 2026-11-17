@@ -122,6 +122,8 @@ export const deleteAnnouncementComment = async (
 import type {
     ClassroomQuiz,
     CreateClassroomQuizInput,
+    QuizPreviewInput,
+    QuizCustomQuestion,
     QuizStartResponse,
     QuizSubmissionResult,
     QuizStudentSubmission,
@@ -131,6 +133,18 @@ import type {
 /** Lấy danh sách bài kiểm tra của lớp học */
 export const fetchClassroomQuizzes = async (classroomId: number): Promise<ClassroomQuiz[]> => {
     const res = await apiClient.get<ClassroomQuiz[]>(`/classrooms/${classroomId}/quizzes`);
+    return res.data;
+};
+
+/** Sinh danh sách câu hỏi dự thảo để giáo viên xem trước và chỉnh sửa */
+export const generateQuizPreview = async (
+    classroomId: number,
+    input: QuizPreviewInput
+): Promise<QuizCustomQuestion[]> => {
+    const res = await apiClient.post<QuizCustomQuestion[]>(
+        `/classrooms/${classroomId}/quizzes/preview-generation`,
+        input
+    );
     return res.data;
 };
 
