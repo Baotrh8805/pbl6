@@ -109,10 +109,10 @@ export function filterWeakCards(cards: WeakCard[], f: WeaknessFilters): WeakCard
 export function weaknessFilterGroups(cards: WeakCard[], by: WeaknessGroupBy): WeaknessGroup[] {
     const counts = new Map<string, WeaknessGroup>();
     if (by === "level") ["N5", "N4", "N3", "N2", "N1", "Khác"].forEach((key) => counts.set(key, { key, title: key, count: 0 }));
-    if (by === "kind") Object.keys(TYPE_LABELS).forEach((key) => counts.set(key, { key, title: TYPE_LABELS[key], count: 0 }));
+    if (by === "kind") Object.keys(TYPE_LABELS).filter(key => key !== "grammar").forEach((key) => counts.set(key, { key, title: TYPE_LABELS[key], count: 0 }));
     for (const c of cards) {
         const chars = wordKanji(c.term);
-        const keys = by === "level" ? [c.level || "Khác"] : by === "kind" ? cardTypes(c) : by === "kanji" ? (chars.length ? chars : ["Khác"]) : [c.deckId];
+        const keys = by === "level" ? [c.level || "Khác"] : by === "kind" ? cardTypes(c).filter(key => key !== "grammar") : by === "kanji" ? (chars.length ? chars : ["Khác"]) : [c.deckId];
         for (const key of new Set(keys)) {
             const group = counts.get(key) ?? { key, title: by === "deck" ? c.deckTitle : key, count: 0 };
             group.count++; counts.set(key, group);

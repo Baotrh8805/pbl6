@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useLocation } from "react-router-dom";
+import { parseCreatedDeckIds, prioritizeCreatedDecks } from "@/features/decks/deckCreationFeedback";
+import { CreatedDeckNotice } from "@/features/decks/components/CreatedDeckNotice";
 import { fetchDecks, deleteDeck, moveDeckToFolder } from "@/services/deckService";
 import {
   fetchFolders,
@@ -28,12 +30,13 @@ import {
   getBreadcrumbs,
   matchesFilter,
 } from "@/features/folders/components/folderTree";
-import { findDeckPath } from "@/features/roadmap/useDeckLearningPath";
-import type { DeckPathLink } from "@/features/roadmap/roadmapUtils";
+import { DeleteDeckMessage } from "@/features/decks/components/DeleteDeckMessage";
 
 type FolderRef = { id: string; title: string; accessType?: string | null };
 
 export const FoldersPage: React.FC = () => {
+  const location = useLocation();
+  const createdIds = useMemo(() => new Set(parseCreatedDeckIds(location.state)), [location.state]);
   const [params, setParams] = useSearchParams();
   const dialog = useDialog();
   const folderId = params.get("folderId") ?? "";
@@ -102,10 +105,10 @@ export const FoldersPage: React.FC = () => {
   );
   const currentFolderDecks = useMemo(() => {
     if (!currentFolder || !allDecksData) return [];
-    return allDecksData.filter(
+    return prioritizeCreatedDecks(allDecksData.filter(
       (d) => d.folderId === currentFolder.id && matchesFilter(d, qParam, levelParam)
-    );
-  }, [currentFolder, allDecksData, qParam, levelParam]);
+    ), createdIds);
+  }, [currentFolder, allDecksData, qParam, levelParam, createdIds]);
 
   // Tổng số liệu cho header trang gốc
   const totalOrganizedDecks = Object.values(folderMetrics).reduce((acc, cur) => acc + cur.decks, 0);
@@ -152,32 +155,7 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
     });
 
   const handleDeleteDeck = async (deck: Deck) => {
-    let pathLink: DeckPathLink | null = null;
-    try {
-      pathLink = await findDeckPath(deck.id, deck.folderId ?? "");
-    } catch {
-      // ignore
-    }
-    const message = (
-      <div className="flex flex-col gap-2.5 text-sm text-slate-600">
-        <p>Bộ thẻ <strong>"{deck.title}"</strong> và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn.</p>
-        {pathLink ? (
-          <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-xs flex flex-col gap-1">
-            <div className="font-bold flex items-center gap-1.5 text-amber-800">
-              <span className="material-symbols-outlined text-[16px]">info</span>
-              Lưu ý về lộ trình học:
-            </div>
-            <p>
-              Bộ thẻ này thuộc lộ trình <strong>«{pathLink.pathTitle}»</strong>. Khi xoá bộ thẻ, hệ thống chỉ xoá các từ vựng thuộc bộ thẻ này khỏi lộ trình; toàn bộ từ vựng thuộc các bộ thẻ khác và lộ trình học vẫn được giữ nguyên vẹn.
-            </p>
-          </div>
-        ) : (
-          <p className="text-xs text-slate-500 italic">
-            * Lưu ý: Nếu bộ thẻ này thuộc bất kỳ lộ trình học nào, chỉ các từ vựng của bộ thẻ này bị xoá khỏi lộ trình, các từ vựng thuộc các bộ thẻ khác và lộ trình vẫn được bảo lưu nguyên vẹn.
-          </p>
-        )}
-      </div>
-    );
+    const message = <DeleteDeckMessage deck={deck} />;
     runConfirmed({
       title: "Xoá bộ thẻ?",
       message,
@@ -199,6 +177,7 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
 
   return (
     <div className="flex flex-col w-full gap-6 pb-12">
+      <CreatedDeckNotice count={createdIds.size} />
       {!currentFolder ? (
         <FoldersRootHeader
           foldersCount={tree.length}
@@ -324,6 +303,7 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
         <FolderDeckList
           folder={currentFolder}
           decks={currentFolderDecks}
+          newDeckIds={createdIds}
           loading={decksLoading}
           onAddExistingDeck={openAddExisting}
           onRemoveFromFolder={handleRemoveDeckFromFolder}

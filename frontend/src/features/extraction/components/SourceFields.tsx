@@ -5,6 +5,7 @@ import { TEXT_MAX_CHARS, UPLOAD_ACCEPT, UPLOAD_MAX_BYTES, formatBytes } from "..
 export type UploadSource = "file" | "text";
 
 interface SourceFieldsProps {
+  showSourceTabs?: boolean;
   source: UploadSource;
   onSourceChange: (source: UploadSource) => void;
   file: File | null;
@@ -22,6 +23,7 @@ const tabClass = (active: boolean) =>
 
 // Tab "Tải file" / "Dán văn bản" + dropzone / textarea. Không giữ state: nơi gọi giữ source/file/text.
 export const SourceFields: React.FC<SourceFieldsProps> = ({
+  showSourceTabs = true,
   source,
   onSourceChange,
   file,
@@ -44,14 +46,14 @@ export const SourceFields: React.FC<SourceFieldsProps> = ({
 
   return (
     <>
-      <div role="tablist" aria-label="Nguồn tài liệu" className="flex gap-1 p-1 rounded-lg bg-surface-container-low w-fit">
+      {showSourceTabs && <div role="tablist" aria-label="Nguồn tài liệu" className="flex gap-1 p-1 rounded-lg bg-surface-container-low w-fit">
         <button type="button" role="tab" aria-selected={source === "file"} onClick={() => onSourceChange("file")} className={tabClass(source === "file")}>
           Tải file
         </button>
         <button type="button" role="tab" aria-selected={source === "text"} onClick={() => onSourceChange("text")} className={tabClass(source === "text")}>
           Dán văn bản
         </button>
-      </div>
+      </div>}
 
       {source === "file" ? (
         <div className="border-2 border-dashed border-outline-variant rounded-xl p-6 text-center space-y-2">

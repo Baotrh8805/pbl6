@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { deckCreationDestination } from "@/features/decks/deckCreationFeedback";
 import { useDialog } from "@/components/ui/dialogContext";
 import { extractErrorMessage } from "@/services/apiClient";
 import {
@@ -31,6 +32,7 @@ import {
   SOURCE_TYPE_LABELS,
   UNKNOWN_LEVEL_TONE,
   formatDateTime,
+  hasItemMeaning,
   isActiveStatus,
   levelDistribution,
   overallLevelLabel,
@@ -68,6 +70,7 @@ export const ExtractionPage: React.FC = () => {
   const [pollRound, setPollRound] = useState(0);
 
   const [items, setItems] = useState<ExtractionItem[]>([]);
+  const resultItems = useMemo(() => items.filter(item => item.kind === "vocab" && hasItemMeaning(item)), [items]);
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -232,24 +235,10 @@ export const ExtractionPage: React.FC = () => {
     if (ok) navigate("/extractions");
   };
 
-  const handleCreated = async (decks: Deck[]) => {
+  const handleCreated = (decks: Deck[]) => {
     setCreateOpen(false);
-    if (decks.length > 1) {
-      await dialog.alert({
-        title: "Đã tạo bộ thẻ",
-        tone: "success",
-        message: (
-          <ul className="list-disc pl-5">
-            {decks.map((d) => (
-              <li key={d.id}>
-                {d.title} ({d.cards.length} thẻ)
-              </li>
-            ))}
-          </ul>
-        ),
-      });
-    }
-    navigate(`/decks/${encodeURIComponent(decks[0].id)}`);
+    const destination = deckCreationDestination(decks);
+    navigate(destination.pathname, { state: destination.state });
   };
 
   if (loadError && !job)
@@ -321,8 +310,7 @@ export const ExtractionPage: React.FC = () => {
   const canReEnrich =
     job.status === "DONE" &&
     job.options.meaningLang === "vi" &&
-    job.stats?.enriched === false &&
-    (job.stats.enrichReason === "quota" || job.stats.enrichReason === "error");
+    items.some(item => item.kind === "vocab" && !item.meaningVi?.trim() && !!item.meaningEn?.trim());
 
   const active = isActiveStatus(job.status);
   const levelDist = job.status === "DONE" ? levelDistribution(job.stats) : null;
@@ -491,7 +479,7 @@ export const ExtractionPage: React.FC = () => {
           {canReEnrich && (
             <div className="flex items-center gap-2">
               <span className="text-slate-500">
-                Chưa dịch được nghĩa tiếng Việt (hết quota hoặc lỗi mạng), thẻ tạm dùng nghĩa tiếng Anh.
+                Một số từ còn nghĩa tiếng Anh. Bạn có thể dịch sang tiếng Việt trước khi tạo bộ thẻ.
               </span>
               <button
                 type="button"
@@ -499,7 +487,7 @@ export const ExtractionPage: React.FC = () => {
                 disabled={busy}
                 className="px-3 py-1 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg font-semibold text-blue-600 shadow-2xs cursor-pointer"
               >
-                Dịch lại nghĩa
+                Dịch nghĩa Anh → Việt
               </button>
             </div>
           )}
@@ -565,7 +553,7 @@ export const ExtractionPage: React.FC = () => {
             </div>
           ) : (
             <ExtractionItemsPanel
-              items={items}
+              items={resultItems}
               stats={job.stats}
               onPatch={handlePatch}
               onCreateDecks={() => setCreateOpen(true)}
@@ -576,7 +564,7 @@ export const ExtractionPage: React.FC = () => {
       )}
 
       {createOpen && (
-        <CreateDecksModal isOpen onClose={() => setCreateOpen(false)} job={job} items={items} onCreated={handleCreated} />
+        <CreateDecksModal isOpen onClose={() => setCreateOpen(false)} job={job} items={resultItems} onCreated={handleCreated} />
       )}
     </section>
   );

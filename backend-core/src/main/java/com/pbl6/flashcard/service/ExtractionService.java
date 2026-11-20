@@ -548,13 +548,34 @@ public class ExtractionService {
         if (!ExtractionJob.DONE.equals(job.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lượt bóc tách chưa hoàn tất.");
         }
-        if (req.vocab() == null && req.grammar() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chọn ít nhất một loại bộ thẻ để tạo.");
+        if (req.decks() != null) {
+            if (req.vocab() != null || req.decks().isEmpty()
+                    || req.decks().stream().mapToInt(d -> d.cards().size()).sum() > 1000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh sách chia bộ thẻ không hợp lệ.");
+            }
+            List<DeckResponse> created = new ArrayList<>();
+            for (var draft : req.decks()) {
+                if (draft.cards().stream().anyMatch(c -> c.kind() != null && !ExtractionItem.VOCAB.equals(c.kind()))) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ tạo bộ thẻ từ vựng.");
+                }
+                List<DeckRequest.Card> cards = draft.cards().stream().map(c -> new DeckRequest.Card(null,
+                        c.term().strip(), c.reading(), c.meaning().strip(), c.level(), c.kind(),
+                        c.readingSegments(), c.hanViet(), c.pos())).toList();
+                created.add(deckService.create(uid, new DeckRequest(draft.title().strip(), draft.level(),
+                        "Tạo tự động từ " + (job.getSourceName() != null ? job.getSourceName() : "văn bản dán") + ".",
+                        draft.folderId(), null, "goi", cards, true)));
+            }
+            List<String> ids = new ArrayList<>(job.getDeckIds());
+            created.forEach(d -> ids.add(d.id()));
+            job.setDeckIds(ids);
+            return created;
+        }
+        if (req.vocab() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chưa có danh sách bộ thẻ từ vựng để tạo.");
         }
         List<ExtractionItem> all = items.findByJobIdOrderByPositionAsc(id);
         List<DeckResponse> created = new ArrayList<>();
         if (req.vocab() != null) created.add(buildDeck(uid, job, all, ExtractionItem.VOCAB, req.vocab(), "goi"));
-        if (req.grammar() != null) created.add(buildDeck(uid, job, all, ExtractionItem.GRAMMAR, req.grammar(), "bunpou"));
         List<String> ids = new ArrayList<>(job.getDeckIds());
         created.forEach(d -> ids.add(d.id()));
         job.setDeckIds(ids);
@@ -564,6 +585,7 @@ public class ExtractionService {
     private DeckResponse buildDeck(Long uid, ExtractionJob job, List<ExtractionItem> all, String kind, DeckSpec spec,
                                    String category) {
         List<ExtractionItem> chosen = all.stream().filter(i -> kind.equals(i.getKind()) && i.isSelected())
+                .filter(ExtractionService::hasMeaning)
                 .sorted(Comparator.comparingInt((ExtractionItem i) -> levelRank(i.getLevel()))
                         .thenComparing(Comparator.comparingInt(ExtractionItem::getFrequency).reversed())
                         .thenComparingInt(ExtractionItem::getPosition))
@@ -595,10 +617,15 @@ public class ExtractionService {
                 });
     }
 
+    static boolean hasMeaning(ExtractionItem item) {
+        return (item.getMeaningVi() != null && !item.getMeaningVi().isBlank())
+                || (item.getMeaningEn() != null && !item.getMeaningEn().isBlank());
+    }
+
     /** meaning nhiều dòng theo quy ước thẻ: dòng 1 = nghĩa chính (VN, không có thì EN), rồi Hán-Việt, ví dụ. */
     static DeckRequest.Card toCard(ExtractionItem i) {
         List<String> lines = new ArrayList<>();
-        String main = i.getMeaningVi() != null ? i.getMeaningVi() : i.getMeaningEn();
+        String main = i.getMeaningVi() != null && !i.getMeaningVi().isBlank() ? i.getMeaningVi() : i.getMeaningEn();
         lines.add(main != null ? main : "(chưa có nghĩa)");
         if (i.getHanViet() != null) lines.add("Hán-Việt: " + i.getHanViet());
         if (i.getExample() != null) lines.add(i.getExample());

@@ -9,9 +9,6 @@ export const LevelBadge: React.FC<{ item: ExtractionItem }> = ({ item }) => (
       item.level ? LEVEL_TONE[item.level] : UNKNOWN_LEVEL_TONE
     }`}
   >
-    {item.level ?? "?"}
-    {item.level && item.levelConfidence < 1 && (
-      <span aria-hidden="true" className="material-symbols-outlined text-[12px]">help</span>
-    )}
+    {item.level ?? "Chưa rõ"}
   </span>
 );

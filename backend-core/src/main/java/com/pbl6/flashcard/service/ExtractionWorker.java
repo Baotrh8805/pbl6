@@ -144,6 +144,7 @@ public class ExtractionWorker {
         Map<UUID, String> dictKeys = new HashMap<>();
         int position = 0;
         for (AiDtos.Item it : ar.items() != null ? ar.items() : List.<AiDtos.Item>of()) {
+            if (ExtractionItem.GRAMMAR.equals(it.kind())) continue;
             if (it.term() == null || it.term().isBlank()) continue;
             ExtractionItem e = toEntity(jobId, it, ++position);
             created.add(e);
@@ -204,6 +205,7 @@ public class ExtractionWorker {
      */
     private Map<String, Object> analyzeOptions(UUID jobId, Map<String, Object> stored) {
         Map<String, Object> options = new LinkedHashMap<>(stored != null ? stored : Map.of());
+        options.put("includeGrammar", false);
         if (options.get(ConflictSupport.OPTION_MIN_CONFIDENCE) == null) {
             options.put(ConflictSupport.OPTION_MIN_CONFIDENCE, ConflictSupport.minConfidence(settings));
         }
@@ -361,7 +363,7 @@ public class ExtractionWorker {
         }
     }
 
-    private static ExtractionItem toEntity(UUID jobId, AiDtos.Item it, int position) {
+    static ExtractionItem toEntity(UUID jobId, AiDtos.Item it, int position) {
         ExtractionItem e = new ExtractionItem();
         e.setId(UUID.randomUUID());
         e.setJobId(jobId);
@@ -381,9 +383,9 @@ public class ExtractionWorker {
         e.setFrequency(it.frequency() != null && it.frequency() > 0 ? it.frequency() : 1);
         e.setExample(cut(it.example(), 500));
         e.setExampleVi(cut(it.exampleVi(), 500));
-        // OCR đọc kém (chữ đơn trên dòng tin cậy thấp, không có trong từ điển) -> bỏ chọn sẵn để người dùng xem lại
+        // Mặc định chọn tất cả; người dùng tự bỏ chọn những mục không muốn tạo thẻ.
         e.setChapterNo(it.chapter());
-        e.setSelected(!Boolean.TRUE.equals(it.suspect()));
+        e.setSelected(true);
         // F2: cảnh báo mâu thuẫn ai-service gắn sẵn (chuẩn hoá note_vi -> noteVi); cách đọc / nghĩa tài liệu khai để kiểm tra lại sau
         e.setConflicts(ConflictSupport.normalize(it.conflicts()));
         e.setDocReading(cut(it.docReading(), 200));
