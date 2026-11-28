@@ -170,6 +170,19 @@ export const NotebookTab: React.FC<{ onOpen: (key: DictKey) => void }> = ({ onOp
         )}
 
         {favs.error && <p role="alert" className="text-body-sm text-error">{favs.error}</p>}
+        {favs.loading && !favs.data && (
+          <div className="flex flex-col gap-2 animate-pulse" aria-busy="true" aria-label="Đang tải sổ tay">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="rounded-xl border border-surface-container-high bg-surface-container-lowest p-3.5 flex flex-col gap-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <div className="h-5 w-24 bg-surface-container-high rounded" />
+                  <div className="h-4 w-16 bg-surface-container-low rounded" />
+                </div>
+                <div className="h-4 w-3/4 bg-surface-container-low rounded" />
+              </div>
+            ))}
+          </div>
+        )}
         {favs.data && rawFavs.length === 0 && (
           <div className="p-8 text-center rounded-2xl bg-surface-container-lowest border border-dashed border-surface-container-high flex flex-col items-center gap-2">
             <span aria-hidden="true" className="material-symbols-outlined text-[36px] text-outline">
@@ -249,6 +262,16 @@ export const NotebookTab: React.FC<{ onOpen: (key: DictKey) => void }> = ({ onOp
           )}
         </div>
         {history.error && <p role="alert" className="text-body-sm text-error">{history.error}</p>}
+        {history.loading && !history.data && (
+          <div className="flex flex-col gap-2 animate-pulse" aria-busy="true" aria-label="Đang tải lịch sử tra cứu">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="px-3.5 py-3 rounded-xl border border-surface-container-high/60 bg-surface-container-lowest animate-pulse flex flex-col gap-2">
+                <div className="h-4 w-28 bg-surface-container-high rounded" />
+                <div className="h-3.5 w-3/5 bg-surface-container-low rounded" />
+              </div>
+            ))}
+          </div>
+        )}
         {history.data && history.data.length === 0 && (
           <div className="p-8 text-center rounded-2xl bg-surface-container-lowest border border-dashed border-surface-container-high flex flex-col items-center gap-2">
             <span aria-hidden="true" className="material-symbols-outlined text-[36px] text-outline">

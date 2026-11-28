@@ -39,7 +39,9 @@ export const ExpandableInput: React.FC<ExpandableInputProps> = ({
     const [isFocused, setIsFocused] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const valueRef = useRef(value);
-    valueRef.current = value;
+    useEffect(() => {
+        valueRef.current = value;
+    }, [value]);
 
     // Đóng ô phóng to khi bấm ra ngoài
     useEffect(() => {
@@ -139,15 +141,28 @@ export const PreviewRemedialDeckModal: React.FC<Props> = ({
     onSave,
     onTransferCardToChapter,
 }) => {
-    const [cards, setCards] = useState<RemedialPreview["chapters"][0]["cards"]>([]);
-    const [title, setTitle] = useState("");
-
-    useEffect(() => {
-        if (chapter) {
-            setCards([...chapter.cards]);
-            setTitle(chapter.title);
-        }
-    }, [chapter]);
+    const [draft, setDraft] = useState<{
+        src: RemedialPreview["chapters"][0] | null;
+        cards: RemedialPreview["chapters"][0]["cards"];
+        title: string;
+    }>({
+        src: chapter,
+        cards: chapter ? [...chapter.cards] : [],
+        title: chapter?.title ?? "",
+    });
+    const cards = useMemo(
+        () => (draft.src === chapter ? draft.cards : (chapter ? [...chapter.cards] : [])),
+        [draft, chapter]
+    );
+    const title = draft.src === chapter ? draft.title : (chapter?.title ?? "");
+    const setCards = (updater: React.SetStateAction<RemedialPreview["chapters"][0]["cards"]>) => {
+        setDraft((prev) => {
+            const curCards = prev.src === chapter ? prev.cards : (chapter ? [...chapter.cards] : []);
+            const curTitle = prev.src === chapter ? prev.title : (chapter?.title ?? "");
+            const nextCards = typeof updater === "function" ? updater(curCards) : updater;
+            return { src: chapter, cards: nextCards, title: curTitle };
+        });
+    };
 
     // Các ngày mà bài học này được học
     const daysStudied = useMemo(() => {

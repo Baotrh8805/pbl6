@@ -98,7 +98,7 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({ report, 
         </p>
         <p>
           Lý do: <strong>{REPORT_REASON_LABELS[report.reason] ?? report.reason}</strong>
-          {report.detail && <> — “{report.detail}”</>}
+          {report.detail && <>: “{report.detail}”</>}
         </p>
         <p className="text-on-surface-variant">
           Người báo cáo: {report.reporterEmail}
@@ -139,7 +139,7 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({ report, 
                 required
                 className="rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1.5"
               >
-                <option value="">— chọn —</option>
+                <option value="">Chọn bình luận</option>
                 {comments.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.userEmail} ★{c.stars} “{(c.comment ?? "").slice(0, 60)}”

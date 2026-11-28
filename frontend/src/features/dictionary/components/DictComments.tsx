@@ -205,6 +205,20 @@ export const DictComments: React.FC<{ entryKey: DictKey; onCountChange?: (n: num
       </form>
 
       {list.error && <p role="alert" className="text-body-sm text-error">{list.error}</p>}
+      {list.loading && items.length === 0 && (
+        <div className="flex flex-col gap-2 animate-pulse" aria-busy="true" aria-label="Đang tải bình luận">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="rounded-xl border border-surface-container-high bg-surface-container-lowest p-3 flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-surface-container-high" />
+                <div className="h-3.5 w-28 bg-surface-container-high rounded" />
+              </div>
+              <div className="h-3.5 w-full bg-surface-container-low rounded" />
+              <div className="h-3.5 w-3/4 bg-surface-container-low rounded" />
+            </div>
+          ))}
+        </div>
+      )}
       {!list.loading && !list.error && items.length === 0 && (
         <p className="text-body-sm text-on-surface-variant">Chưa có bình luận. Hãy là người đầu tiên chia sẻ kiến thức về mục này.</p>
       )}

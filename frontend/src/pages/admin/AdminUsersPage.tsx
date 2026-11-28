@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import gsap from "gsap";
 import { useGsap } from "@/features/admin/useGsap";
 import { datedFileName } from "@/lib/dateFile";
@@ -32,7 +32,7 @@ import { AdminStatusBadge, RoleStatusBadge } from "@/features/admin/components/A
 import { AdminFlash, type AdminFlashMessage } from "@/features/admin/components/AdminFlash";
 import { StatCard } from "@/features/admin/components/StatCard";
 import { Customer360Drawer } from "@/features/admin/components/Customer360Drawer";
-import { useAdminQuery } from "@/features/admin/useAdminQuery";
+import { useAdminQuery, useDebouncedQueryParam } from "@/features/admin/useAdminQuery";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import type { AdminUserRow } from "@/types/api.types";
 
@@ -42,31 +42,33 @@ export const AdminUsersPage: React.FC = () => {
   const pageSize = q.size || 10;
   const dialog = useDialog();
 
-  const [draft, setDraft] = useState(q.get("q"));
+  const [draft, setDraft] = useDebouncedQueryParam(q, "q");
   const [retry, setRetry] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [flash, setFlash] = useState<AdminFlashMessage | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [menuUserId, setMenuUserId] = useState<number | null>(null);
+  const selectionKey = `${q.page}|${q.size}|${q.key}`;
+  const [selState, setSelState] = useState<{ key: string; ids: Set<number> }>({ key: selectionKey, ids: new Set() });
+  const selectedIds = selState.key === selectionKey ? selState.ids : new Set<number>();
+  const setSelectedIds = (next: Set<number> | ((prev: Set<number>) => Set<number>)) => {
+    setSelState((prev) => {
+      const cur = prev.key === selectionKey ? prev.ids : new Set<number>();
+      return { key: selectionKey, ids: typeof next === "function" ? next(cur) : next };
+    });
+  };
+  const [menuState, setMenuState] = useState<{ key: string; id: number | null }>({ key: selectionKey, id: null });
+  const menuUserId = menuState.key === selectionKey ? menuState.id : null;
+  const setMenuUserId = useCallback(
+    (next: number | null | ((prev: number | null) => number | null)) => {
+      setMenuState((prev) => {
+        const cur = prev.key === selectionKey ? prev.id : null;
+        return { key: selectionKey, id: typeof next === "function" ? next(cur) : next };
+      });
+    },
+    [selectionKey]
+  );
   const [drawerUserId, setDrawerUserId] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  // Đồng bộ draft khi URL thay đổi (Back button / Reset)
-  useEffect(() => {
-    setDraft(q.get("q"));
-  }, [q.get("q")]);
-
-  // Debounce tìm kiếm 350ms: tự động tìm kiếm khi người dùng gõ
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const trimmed = draft.trim();
-      if (trimmed !== q.get("q")) {
-        q.set({ q: trimmed || undefined });
-      }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [draft, q]);
 
   // Đóng dropdown thao tác khi click ra ngoài
   useEffect(() => {
@@ -78,13 +80,7 @@ export const AdminUsersPage: React.FC = () => {
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [menuUserId]);
-
-  // Reset hàng đã chọn khi đổi trang hoặc đổi query
-  useEffect(() => {
-    setSelectedIds(new Set());
-    setMenuUserId(null);
-  }, [q.page, q.size, q.key]);
+  }, [menuUserId, setMenuUserId]);
 
   // Tải thống kê người dùng cho 4 Metric KPI Cards
   const { data: statsData } = useAsync(() => fetchAdminStats(90), [retry]);
@@ -337,7 +333,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ role: undefined, premium: undefined, locked: undefined, verified: undefined })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             isAllFilterActive
               ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -356,7 +352,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ premium: "true", role: undefined, locked: undefined, verified: undefined })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             currentPremium === "true"
               ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -375,7 +371,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ locked: "true", premium: undefined, role: undefined, verified: undefined })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error ${
             currentLocked === "true"
               ? "ring-2 ring-error ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -394,7 +390,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ role: STAFF_ROLE_FILTER, premium: undefined, locked: undefined, verified: undefined })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             currentRole === STAFF_ROLE_FILTER
               ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -416,7 +412,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ role: undefined, premium: undefined, locked: undefined, verified: undefined })}
-          className={`px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer ${
             isAllFilterActive
               ? "bg-surface-container-lowest text-primary shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
@@ -427,19 +423,19 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ premium: "true", role: undefined, locked: undefined, verified: undefined })}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer ${
             currentPremium === "true"
               ? "bg-surface-container-lowest text-primary shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
           }`}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-amber-500">star</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-warning">star</span>
           <span>Học viên Pro</span>
         </button>
         <button
           type="button"
           onClick={() => q.set({ locked: "true", premium: undefined, role: undefined, verified: undefined })}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer ${
             currentLocked === "true"
               ? "bg-surface-container-lowest text-error shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
@@ -451,7 +447,7 @@ export const AdminUsersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ role: STAFF_ROLE_FILTER, premium: undefined, locked: undefined, verified: undefined })}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer ${
             currentRole === STAFF_ROLE_FILTER
               ? "bg-surface-container-lowest text-primary shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
@@ -464,13 +460,13 @@ export const AdminUsersPage: React.FC = () => {
           type="button"
           onClick={() => q.set({ verified: "false", role: undefined, premium: undefined, locked: undefined })}
           title="Tài khoản đã đăng ký nhưng chưa bấm link xác thực email"
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer whitespace-nowrap active:opacity-80 disabled:opacity-50 ${
             currentVerified === "false"
               ? "bg-surface-container-lowest text-primary shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
           }`}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">mark_email_unread</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">mail</span>
           <span>Chưa xác thực</span>
         </button>
       </div>
@@ -714,7 +710,7 @@ export const AdminUsersPage: React.FC = () => {
                       <span className="text-on-surface-variant text-label-sm font-medium">Free</span>
                     )
                   ) : (
-                    <span className="text-outline font-mono">—</span>
+                    <span className="text-outline text-xs">N/A</span>
                   )}
                 </td>
 
@@ -732,7 +728,7 @@ export const AdminUsersPage: React.FC = () => {
                       </span>
                     </Link>
                   ) : (
-                    <span className="text-outline font-mono">—</span>
+                    <span className="text-outline text-xs">N/A</span>
                   )}
                 </td>
 
@@ -747,7 +743,7 @@ export const AdminUsersPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setDrawerUserId(u.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 text-body-sm font-semibold text-primary transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 text-body-sm font-semibold text-primary transition-colors cursor-pointer"
                       title="Xem nhanh hồ sơ 360° (ngăn trượt)"
                     >
                       <span aria-hidden="true" className="material-symbols-outlined text-[16px]">visibility</span>
@@ -756,7 +752,7 @@ export const AdminUsersPage: React.FC = () => {
 
                     <Link
                       to={`/admin/users/${u.id}`}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container hover:border-primary text-body-sm font-medium text-on-surface-variant hover:text-primary transition-all"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container hover:border-primary text-body-sm font-medium text-on-surface-variant hover:text-primary transition-colors"
                       title="Mở toàn màn hình trang chi tiết người dùng"
                     >
                       <span className="hidden sm:inline">Chi tiết</span>
@@ -784,19 +780,19 @@ export const AdminUsersPage: React.FC = () => {
                         >
                           <button
                             type="button"
-                            className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-primary font-semibold hover:bg-surface-container cursor-pointer"
+                            className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-primary font-semibold hover:bg-surface-container cursor-pointer whitespace-nowrap active:opacity-80 disabled:opacity-50"
                             onClick={() => {
                               setMenuUserId(null);
                               setDrawerUserId(u.id);
                             }}
                           >
                             <span aria-hidden="true" className="material-symbols-outlined text-[16px]">visibility</span>
-                            <span>Hồ sơ 360° (Ngăn trượt)</span>
+                            <span>Hồ sơ 360°</span>
                           </button>
 
                           <Link
                             to={`/admin/users/${u.id}`}
-                            className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container"
+                            className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container whitespace-nowrap"
                             onClick={() => setMenuUserId(null)}
                           >
                             <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-outline">open_in_new</span>
@@ -806,7 +802,7 @@ export const AdminUsersPage: React.FC = () => {
                           {u.role === "USER" && (
                             <Link
                               to={`/admin/decks?ownerId=${u.id}`}
-                              className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container"
+                              className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container whitespace-nowrap"
                               onClick={() => setMenuUserId(null)}
                             >
                               <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-outline">style</span>
@@ -820,13 +816,13 @@ export const AdminUsersPage: React.FC = () => {
                           {u.role === "USER" && !u.deleted && (
                             <button
                               type="button"
-                              className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container cursor-pointer"
+                              className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container cursor-pointer whitespace-nowrap"
                               onClick={() => {
                                 setMenuUserId(null);
                                 void togglePremiumUser(u);
                               }}
                             >
-                              <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-amber-500">star</span>
+                              <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-warning">star</span>
                               <span>{u.isPremium ? "Huỷ gói Pro" : "Cấp gói Pro"}</span>
                             </button>
                           )}
@@ -835,7 +831,7 @@ export const AdminUsersPage: React.FC = () => {
                           {!u.deleted && (
                             <button
                               type="button"
-                              className={`flex items-center gap-2 px-3 py-1.5 text-body-sm hover:bg-surface-container cursor-pointer ${
+                              className={`flex items-center gap-2 px-3 py-1.5 text-body-sm hover:bg-surface-container cursor-pointer whitespace-nowrap ${
                                 u.lockedAt ? "text-secondary" : "text-error"
                               }`}
                               onClick={() => {
@@ -853,14 +849,14 @@ export const AdminUsersPage: React.FC = () => {
                           {/* Đăng xuất mọi phiên */}
                           <button
                             type="button"
-                            className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container cursor-pointer"
+                            className="flex items-center gap-2 px-3 py-1.5 text-body-sm text-on-surface hover:bg-surface-container cursor-pointer whitespace-nowrap active:opacity-80 disabled:opacity-50"
                             onClick={() => {
                               setMenuUserId(null);
                               void revokeSessions(u);
                             }}
                           >
                             <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-outline">logout</span>
-                            <span>Đăng xuất thiết bị</span>
+                            <span>Đăng xuất phiên</span>
                           </button>
                         </div>
                       )}
@@ -888,7 +884,7 @@ export const AdminUsersPage: React.FC = () => {
 
       {/* Floating Action Bar khi chọn hàng loạt */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 bg-surface-container-highest/95 backdrop-blur-md border border-surface-container-high px-5 py-3 rounded-2xl shadow-xl flex items-center gap-4 flex-wrap animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 bg-surface-container-highest/95 backdrop-blur-md border border-surface-container-high px-5 py-3 rounded-2xl shadow-md flex items-center gap-4 flex-wrap motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 duration-200">
           <div className="flex items-center gap-2 font-semibold text-body-sm text-on-surface">
             <span className="w-2.5 h-2.5 rounded-full bg-primary" />
             <span>

@@ -62,7 +62,6 @@ export function ChapterDayCards({
   const [moveSearch, setMoveSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [localWords, setLocalWords] = useState<Word[]>([]);
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const availableChapters = chapters.filter((c) => draft || c.deckId);
@@ -129,13 +128,20 @@ export function ChapterDayCards({
     return { words, placements: placements.filter((p) => p.chapterId === chapter.id) };
   }, [pathId, chapter.id, chapter.deckId, draft, version, reloadKey]);
 
-  useEffect(() => {
-    if (data.data?.words) {
-      setLocalWords(data.data.words);
-    }
-  }, [data.data?.words]);
+  const fetchedWords = data.data?.words;
+  const [wordEdits, setWordEdits] = useState<{ src: Word[] | undefined; words: Word[] }>({
+    src: fetchedWords,
+    words: fetchedWords ?? [],
+  });
+  const localWords = wordEdits.src === fetchedWords ? wordEdits.words : (fetchedWords ?? []);
+  const setLocalWords = (next: Word[] | ((prev: Word[]) => Word[])) => {
+    setWordEdits((prev) => {
+      const cur = prev.src === fetchedWords ? prev.words : (fetchedWords ?? []);
+      return { src: fetchedWords, words: typeof next === "function" ? next(cur) : next };
+    });
+  };
 
-  const words = localWords.length > 0 ? localWords : (data.data?.words ?? []);
+  const words = localWords.length > 0 ? localWords : (fetchedWords ?? []);
   const placements = data.data?.placements ?? [];
   const days = [...new Set(placements.map((p) => p.dayIndex))].sort((a, b) => a - b);
   const omitted = words.filter((w) => !w.selected);
@@ -228,6 +234,7 @@ export function ChapterDayCards({
   };
 
   const allDestinations = useMemo(() => {
+    const labelFor = (n: number) => `Ngày ${n} · ${formatShortDate(dateForDay(startDate, n, studyDays))}`;
     const list: { chapterId: string; chapterTitle: string; dayNum: number; label: string }[] = [];
     if (availableChapters.length <= 1) {
       const ch = availableChapters[0] ?? chapter;
@@ -236,7 +243,7 @@ export function ChapterDayCards({
           chapterId: ch.id,
           chapterTitle: ch.title,
           dayNum: d,
-          label: dayLabel(d),
+          label: labelFor(d),
         });
       }
     } else {
@@ -248,7 +255,7 @@ export function ChapterDayCards({
             chapterId: ch.id,
             chapterTitle: ch.title,
             dayNum: d,
-            label: `${ch.title} · ${dayLabel(d)}`,
+            label: `${ch.title} · ${labelFor(d)}`,
           });
         }
       }

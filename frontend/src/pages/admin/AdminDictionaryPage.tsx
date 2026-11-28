@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { MODERATION_STATUS_LABELS } from "@/lib/moderation";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -7,7 +7,7 @@ import { AdminPageHeader } from "@/features/admin/components/AdminPageHeader";
 import { Pager } from "@/features/admin/components/Pager";
 import { DictEntryEditor } from "@/features/admin/components/DictEntryEditor";
 import { StatCard } from "@/features/admin/components/StatCard";
-import { useAdminQuery } from "@/features/admin/useAdminQuery";
+import { useAdminQuery, useDebouncedQueryParam } from "@/features/admin/useAdminQuery";
 import { headOf } from "@/features/dictionary/dictUtils";
 import {
   fetchDictAdminComments,
@@ -88,6 +88,7 @@ export const AdminDictionaryPage: React.FC = () => {
       )}
 
       {/* 6 Thẻ KPI Thống kê Từ điển */}
+      {stats.loading && !stats.data && <DictStatsSkeleton />}
       {stats.data && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
           <StatCard
@@ -107,7 +108,7 @@ export const AdminDictionaryPage: React.FC = () => {
           <button
             type="button"
             onClick={() => q.set({ tab: "queue", group: "machine" })}
-            className="text-left rounded-2xl cursor-pointer transition-all hover:-translate-y-0.5 focus:outline-none"
+            className="text-left rounded-2xl cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             title="Xem các mục chưa kiểm định"
           >
             <StatCard
@@ -121,7 +122,7 @@ export const AdminDictionaryPage: React.FC = () => {
           <button
             type="button"
             onClick={() => q.set({ tab: "queue", group: "reported" })}
-            className="text-left rounded-2xl cursor-pointer transition-all hover:-translate-y-0.5 focus:outline-none"
+            className="text-left rounded-2xl cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             title="Xem các mục bị báo cáo"
           >
             <StatCard
@@ -156,7 +157,7 @@ export const AdminDictionaryPage: React.FC = () => {
             key={t.key}
             to={`/admin/dictionary?tab=${t.key}`}
             aria-current={tab === t.key ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors ${
               tab === t.key
                 ? "bg-surface-container-lowest text-primary shadow-xs"
                 : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
@@ -203,22 +204,7 @@ const speakJapanese = (text: string, e?: React.MouseEvent) => {
 const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }> = ({ q, reload, onOpen }) => {
   const pageSize = q.size || 10;
   const group = (FILTERS.some((f) => f.key === q.get("group")) ? q.get("group") : "pending") as DictQueueFilter;
-  const [search, setSearch] = useState(q.get("q"));
-
-  useEffect(() => {
-    setSearch(q.get("q"));
-  }, [q.get("q")]);
-
-  // Debounce tìm kiếm 350ms
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const trimmed = search.trim();
-      if (trimmed !== q.get("q")) {
-        q.set({ q: trimmed || undefined });
-      }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [search, q]);
+  const [search, setSearch] = useDebouncedQueryParam(q, "q");
 
   const { data, loading, error } = useAsync(
     () =>
@@ -335,7 +321,7 @@ const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }>
       </form>
 
       {error && <p role="alert" className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-body-sm">{error}</p>}
-      {loading && !data && <p className="text-body-sm text-on-surface-variant">Đang tải danh sách hàng chờ...</p>}
+      {loading && !data && <DictQueueSkeleton />}
       {data && data.items.length === 0 && (
         <div className="p-8 text-center text-outline bg-surface-container-lowest rounded-2xl border border-surface-container-high">
           Không có mục nào trong hàng chờ này.
@@ -354,10 +340,17 @@ const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }>
           const g = GROUP_LABELS[r.group];
           return (
             <li key={r.entryKey}>
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 onClick={() => onOpen(r.entryKey)}
-                className="w-full text-left rounded-2xl border border-surface-container-high bg-surface-container-lowest hover:border-primary hover:shadow-xs p-4 flex flex-col gap-2.5 transition-all cursor-pointer group"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onOpen(r.entryKey);
+                  }
+                }}
+                className="w-full text-left rounded-2xl border border-surface-container-high bg-surface-container-lowest hover:border-primary hover:shadow-xs p-4 flex flex-col gap-2.5 transition-colors duration-150 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container-high/40 pb-2">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -411,7 +404,7 @@ const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }>
                 {r.glossShort && r.meaningVi ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-body-sm">
                     <div className="bg-surface-container-low/50 p-2.5 rounded-xl border border-surface-container-high/60">
-                      <div className="text-[11px] font-semibold text-outline uppercase tracking-wider mb-0.5">
+                      <div className="text-xs font-semibold text-outline mb-0.5">
                         Nghĩa gốc (English):
                       </div>
                       <div className="italic text-on-surface-variant line-clamp-2" lang="en">
@@ -419,7 +412,7 @@ const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }>
                       </div>
                     </div>
                     <div className="bg-primary/5 p-2.5 rounded-xl border border-primary/20">
-                      <div className="text-[11px] font-semibold text-primary uppercase tracking-wider mb-0.5">
+                      <div className="text-xs font-semibold text-primary mb-0.5">
                         Đề xuất tiếng Việt:
                       </div>
                       <div className="font-medium text-on-surface line-clamp-2">
@@ -436,7 +429,7 @@ const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }>
                     )}
                   </div>
                 )}
-              </button>
+              </div>
             </li>
           );
         })}
@@ -492,49 +485,51 @@ const SearchTab: React.FC<{ onOpen: (k: DictKey) => void }> = ({ onOpen }) => {
         </Button>
       )}
       {error && <p role="alert" className="text-error text-body-sm">{error}</p>}
-      {loading && query && <p className="text-body-sm text-on-surface-variant">Đang tìm…</p>}
-      <ul className="flex flex-col gap-1.5">
-        {(data?.items ?? []).map((it) => {
-          const head = headOf(it);
-          return (
-            <li key={it.key}>
-              <button
-                type="button"
-                onClick={() => onOpen(it.key)}
-                className="w-full text-left rounded-xl hover:bg-surface-container px-3.5 py-2.5 transition-colors border border-surface-container-high/60 cursor-pointer flex items-center justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    {head.reading && head.main !== head.reading ? (
-                      <ruby className="font-bold text-title-sm text-on-surface" lang="ja">
-                        {head.main}
-                        <rp>(</rp>
-                        <rt className="text-primary text-[11px] font-semibold">{head.reading}</rt>
-                        <rp>)</rp>
-                      </ruby>
-                    ) : (
-                      <span lang="ja" className="font-bold text-title-sm text-on-surface">
-                        {head.main}
-                      </span>
-                    )}
-                  </div>
-                  <span className="block text-body-sm text-on-surface-variant mt-0.5">
-                    {it.meaningVi ?? it.glossShort}
-                  </span>
-                </div>
+      {loading && query && <DictSearchSkeleton />}
+      {!loading && (
+        <ul className="flex flex-col gap-1.5">
+          {(data?.items ?? []).map((it) => {
+            const head = headOf(it);
+            return (
+              <li key={it.key}>
                 <button
                   type="button"
-                  onClick={(e) => speakJapanese(head.reading || head.main, e)}
-                  className="p-1 rounded-lg hover:bg-surface-container-high text-outline hover:text-primary transition-colors cursor-pointer shrink-0"
-                  title="Nghe phát âm"
+                  onClick={() => onOpen(it.key)}
+                  className="w-full text-left rounded-xl hover:bg-surface-container px-3.5 py-2.5 transition-colors border border-surface-container-high/60 cursor-pointer flex items-center justify-between gap-3"
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">volume_up</span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      {head.reading && head.main !== head.reading ? (
+                        <ruby className="font-bold text-title-sm text-on-surface" lang="ja">
+                          {head.main}
+                          <rp>(</rp>
+                          <rt className="text-primary text-[11px] font-semibold">{head.reading}</rt>
+                          <rp>)</rp>
+                        </ruby>
+                      ) : (
+                        <span lang="ja" className="font-bold text-title-sm text-on-surface">
+                          {head.main}
+                        </span>
+                      )}
+                    </div>
+                    <span className="block text-body-sm text-on-surface-variant mt-0.5">
+                      {it.meaningVi ?? it.glossShort}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => speakJapanese(head.reading || head.main, e)}
+                    className="p-1 rounded-lg hover:bg-surface-container-high text-outline hover:text-primary transition-colors cursor-pointer shrink-0"
+                    title="Nghe phát âm"
+                  >
+                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">volume_up</span>
+                  </button>
                 </button>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 };
@@ -542,7 +537,7 @@ const SearchTab: React.FC<{ onOpen: (k: DictKey) => void }> = ({ onOpen }) => {
 const CommentsTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }> = ({ q, reload, onOpen }) => {
   const pageSize = q.size || 10;
   const hidden = q.get("hidden");
-  const { data, error } = useAsync(
+  const { data, error, loading } = useAsync(
     () =>
       fetchDictAdminComments({
         q: q.get("q") || undefined,
@@ -568,6 +563,12 @@ const CommentsTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void
         </select>
       </div>
       {error && <p role="alert" className="text-error text-body-sm">{error}</p>}
+      {loading && !data && <DictCommentsSkeleton />}
+      {data && data.items.length === 0 && (
+        <div className="p-8 text-center text-outline bg-surface-container-lowest rounded-2xl border border-surface-container-high">
+          Chưa có bình luận nào.
+        </div>
+      )}
       <ul className="flex flex-col gap-2">
         {(data?.items ?? []).map((c) => (
           <li
@@ -612,7 +613,7 @@ const CommentsTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void
 
 const HistoryTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }> = ({ q, reload, onOpen }) => {
   const pageSize = q.size || 10;
-  const { data, error } = useAsync(
+  const { data, error, loading } = useAsync(
     () => fetchDictHistoryAdmin({ field: q.get("field") || undefined, page: q.page, size: pageSize }),
     [q.key, pageSize],
     reload
@@ -620,6 +621,12 @@ const HistoryTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void 
   return (
     <div className="flex flex-col gap-3">
       {error && <p role="alert" className="text-error text-body-sm">{error}</p>}
+      {loading && !data && <DictHistorySkeleton />}
+      {data && data.items.length === 0 && (
+        <div className="p-8 text-center text-outline bg-surface-container-lowest rounded-2xl border border-surface-container-high">
+          Chưa có lịch sử chỉnh sửa nào.
+        </div>
+      )}
       <ul className="flex flex-col gap-2">
         {(data?.items ?? []).map((h) => (
           <li key={h.id} className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-3.5 text-body-sm">
@@ -658,5 +665,107 @@ const HistoryTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void 
     </div>
   );
 };
+
+export const DictStatsSkeleton: React.FC = () => (
+  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 motion-safe:animate-pulse" aria-busy="true" aria-label="Đang tải số liệu thống kê">
+    {[...Array(6)].map((_, i) => (
+      <div
+        key={i}
+        className="rounded-2xl border border-surface-container-high p-space-md bg-surface-container-lowest shadow-xs flex flex-col justify-between h-[108px]"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="h-3.5 w-16 bg-surface-container-high rounded" />
+          <div className="w-5 h-5 rounded-full bg-surface-container-high/70" />
+        </div>
+        <div className="flex flex-col gap-1.5 mt-2">
+          <div className="h-6 w-12 bg-surface-container-high rounded" />
+          <div className="h-3 w-20 bg-surface-container-low rounded" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+export const DictQueueSkeleton: React.FC = () => (
+  <div className="flex flex-col gap-2 motion-safe:animate-pulse" aria-busy="true" aria-label="Đang tải danh sách hàng chờ">
+    {[...Array(6)].map((_, i) => (
+      <div
+        key={i}
+        className="w-full rounded-2xl border border-surface-container-high bg-surface-container-lowest p-4 flex flex-col gap-3 shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container-high/40 pb-2">
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-24 bg-surface-container-high rounded-md" />
+            <div className="w-6 h-6 rounded-lg bg-surface-container-high/60" />
+            <div className="h-5 w-20 rounded-full bg-surface-container-high/70" />
+            <div className="h-5 w-10 rounded-full bg-surface-container-high/50" />
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="h-4 w-28 bg-surface-container-high/40 rounded" />
+            <div className="h-4 w-16 bg-surface-container-high/30 rounded" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="bg-surface-container-low/50 p-2.5 rounded-xl border border-surface-container-high/60 flex flex-col gap-1.5">
+            <div className="h-3 w-28 bg-surface-container-high/60 rounded" />
+            <div className="h-4 w-4/5 bg-surface-container-high/80 rounded" />
+          </div>
+          <div className="bg-surface-container-low/50 p-2.5 rounded-xl border border-surface-container-high/60 flex flex-col gap-1.5">
+            <div className="h-3 w-28 bg-surface-container-high/60 rounded" />
+            <div className="h-4 w-3/4 bg-surface-container-high/80 rounded" />
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+export const DictSearchSkeleton: React.FC = () => (
+  <div className="flex flex-col gap-1.5 motion-safe:animate-pulse" aria-busy="true" aria-label="Đang tìm kiếm">
+    {[...Array(5)].map((_, i) => (
+      <div
+        key={i}
+        className="w-full rounded-xl border border-surface-container-high/60 px-3.5 py-2.5 bg-surface-container-lowest flex items-center justify-between gap-3"
+      >
+        <div className="flex flex-col gap-2 flex-1">
+          <div className="h-5 w-28 bg-surface-container-high rounded" />
+          <div className="h-4 w-3/5 bg-surface-container-low rounded" />
+        </div>
+        <div className="w-8 h-8 rounded-lg bg-surface-container-high/50 shrink-0" />
+      </div>
+    ))}
+  </div>
+);
+
+export const DictCommentsSkeleton: React.FC = () => (
+  <div className="flex flex-col gap-2 motion-safe:animate-pulse" aria-busy="true" aria-label="Đang tải bình luận">
+    {[...Array(4)].map((_, i) => (
+      <div
+        key={i}
+        className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-3.5 flex flex-col gap-2 shadow-xs"
+      >
+        <div className="h-3.5 w-64 max-w-full bg-surface-container-high/70 rounded" />
+        <div className="h-4 w-5/6 max-w-full bg-surface-container-high/90 rounded mt-1" />
+        <div className="h-4 w-2/3 max-w-full bg-surface-container-high/60 rounded" />
+        <div className="h-3.5 w-24 bg-surface-container-high/50 rounded mt-1" />
+      </div>
+    ))}
+  </div>
+);
+
+export const DictHistorySkeleton: React.FC = () => (
+  <div className="flex flex-col gap-2 animate-pulse" aria-busy="true" aria-label="Đang tải lịch sử">
+    {[...Array(4)].map((_, i) => (
+      <div
+        key={i}
+        className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-3.5 flex flex-col gap-2 shadow-xs"
+      >
+        <div className="h-4 w-64 max-w-full bg-surface-container-high rounded" />
+        <div className="h-3.5 w-48 max-w-full bg-surface-container-low rounded" />
+        <div className="h-3.5 w-24 bg-surface-container-high/50 rounded mt-1" />
+      </div>
+    ))}
+  </div>
+);
 
 export default AdminDictionaryPage;

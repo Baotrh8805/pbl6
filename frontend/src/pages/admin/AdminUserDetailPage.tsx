@@ -58,7 +58,7 @@ export const AdminUserDetailPage: React.FC = () => {
   const [lockReason, setLockReason] = useState("");
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  if (loading) return <p className="text-on-surface-variant p-space-md">Đang tải thông tin người dùng...</p>;
+  if (loading) return <p className="text-on-surface-variant p-space-md">Đang tải thông tin người dùng…</p>;
   if (error || !user) {
     return (
       <p role="alert" className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-body-sm">
@@ -238,7 +238,7 @@ export const AdminUserDetailPage: React.FC = () => {
       {status && (
         <div
           role={status.ok ? "status" : "alert"}
-          className={`p-space-sm rounded-xl border text-body-sm flex items-center justify-between gap-2 shadow-xs transition-all ${
+          className={`p-space-sm rounded-xl border text-body-sm flex items-center justify-between gap-2 shadow-xs transition-opacity ${
             status.ok
               ? "bg-secondary-container/20 border-secondary/30 text-secondary"
               : "bg-error/10 border-error/20 text-error"
@@ -403,7 +403,7 @@ export const AdminUserDetailPage: React.FC = () => {
         */}
         {!targetIsStaff && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-container-high/60">
-            <div className="flex items-center gap-1.5 text-label-sm font-semibold text-outline uppercase tracking-wider">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-outline">
               <span aria-hidden="true" className="material-symbols-outlined text-[15px]">analytics</span>
               <span>Chỉ số học tập:</span>
             </div>
@@ -771,7 +771,7 @@ export const AdminUserDetailPage: React.FC = () => {
               }
             >
               {userDecks.loading ? (
-                <p className="text-body-sm text-on-surface-variant py-2">Đang tải bộ thẻ...</p>
+                <p className="text-body-sm text-on-surface-variant py-2">Đang tải bộ thẻ…</p>
               ) : !userDecks.data?.items || userDecks.data.items.length === 0 ? (
                 <p className="text-body-sm text-on-surface-variant py-2 italic text-center">
                   Học viên này chưa tạo bộ thẻ nào.
@@ -812,8 +812,9 @@ export const AdminUserDetailPage: React.FC = () => {
                           {d.visibility === "public" ? "Công khai" : "Riêng tư"}
                         </span>
                         {d.openReports > 0 && (
-                          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-error/15 text-error">
-                            {d.openReports} ⚠
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-error/15 text-error">
+                            <span aria-hidden="true" className="material-symbols-outlined text-[13px]">warning</span>
+                            <span>{d.openReports}</span>
                           </span>
                         )}
                       </div>

@@ -37,14 +37,9 @@ interface Props {
 
 export const CreateRemedialModal: React.FC<Props> = (props) => {
     const [saving, setSaving] = useState(false);
-    const [step, setStep] = useState<1 | 2>(1);
-
-    // Reset step back to 1 when modal is opened afresh
-    useEffect(() => {
-        if (props.isOpen) {
-            setStep(1);
-        }
-    }, [props.isOpen]);
+    const [stepState, setStepState] = useState<{ open: boolean; step: 1 | 2 }>({ open: props.isOpen, step: 1 });
+    const step = stepState.open === props.isOpen ? stepState.step : 1;
+    const setStep = (next: 1 | 2) => setStepState({ open: props.isOpen, step: next });
 
     return (
         <Modal

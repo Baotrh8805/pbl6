@@ -129,16 +129,16 @@ const STATIC_ADMIN_PAGES: CommandItem[] = [
 
 export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [queryState, setQueryState] = useState({ open, query: "" });
+  const query = queryState.open === open ? queryState.query : "";
+  const setQuery = (next: string) => setQueryState({ open, query: next });
+  const [selState, setSelState] = useState({ open, query, idx: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Tự động focus input khi mở
   useEffect(() => {
     if (open) {
-      setQuery("");
-      setSelectedIndex(0);
       const timer = window.setTimeout(() => inputRef.current?.focus(), 50);
       return () => window.clearTimeout(timer);
     }
@@ -265,10 +265,15 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({ open, 
     return [...dynamicItems, ...matchedPages];
   }, [query]);
 
-  // Reset index khi danh sách thay đổi
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [items.length]);
+  const selectedIndex =
+    selState.open === open && selState.query === query && selState.idx < items.length ? selState.idx : 0;
+  const setSelectedIndex = (updater: number | ((prev: number) => number)) => {
+    setSelState((prev) => {
+      const cur = prev.open === open && prev.query === query && prev.idx < items.length ? prev.idx : 0;
+      const next = typeof updater === "function" ? updater(cur) : updater;
+      return { open, query, idx: next };
+    });
+  };
 
   // Cuộn item được chọn vào view
   useEffect(() => {
@@ -309,11 +314,11 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({ open, 
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette Tìm kiếm nhanh"
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-16 sm:pt-24 px-4 p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-16 sm:pt-24 px-4 p-4 motion-safe:animate-in motion-safe:fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-surface-container-lowest rounded-2xl shadow-2xl border border-surface-container-high/80 overflow-hidden flex flex-col max-h-[75vh]"
+        className="w-full max-w-xl bg-surface-container-lowest rounded-2xl shadow-md border border-surface-container-high overflow-hidden flex flex-col max-h-[75vh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -327,7 +332,7 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({ open, 
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm trang, @người dùng, #bộ thẻ, tra từ..."
+            placeholder="Tìm trang, @người dùng, #bộ thẻ, tra từ…"
             className="w-full bg-transparent text-body-md text-on-surface placeholder:text-outline focus:outline-none"
           />
           {query ? (
@@ -406,7 +411,7 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({ open, 
                 return (
                   <React.Fragment key={item.id}>
                     {showCategoryHeader && (
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-outline px-3 pt-2.5 pb-1 select-none">
+                      <div className="text-xs font-semibold text-outline px-3 pt-2.5 pb-1 select-none">
                         {item.category}
                       </div>
                     )}
@@ -481,7 +486,7 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({ open, 
               <span>Đóng</span>
             </span>
           </div>
-          <span className="font-mono text-[10px] text-outline">NihonGen Command</span>
+          <span className="text-[11px] text-outline">NihonGen Command</span>
         </div>
       </div>
     </div>

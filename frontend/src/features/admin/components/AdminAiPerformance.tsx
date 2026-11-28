@@ -68,7 +68,7 @@ export const AdminAiPerformance: React.FC<AdminAiPerformanceProps> = ({ engines,
     {engines.length > 0 && (
       // relative: caption sr-only (position:absolute) lấy vùng cuộn làm khối chứa, như AdminTableShell.
       <div className="relative overflow-x-auto rounded-xl border border-surface-container-high">
-        <table className="w-full text-body-sm [&_th]:text-left [&_th]:px-3 [&_th]:py-2 [&_th]:text-label-sm [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-outline [&_th]:font-bold [&_td]:px-3 [&_td]:py-2 [&_tbody_tr]:border-t [&_tbody_tr]:border-surface-container-high">
+        <table className="w-full text-body-sm [&_th]:text-left [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:text-outline [&_th]:font-semibold [&_td]:px-3 [&_td]:py-2 [&_tbody_tr]:border-t [&_tbody_tr]:border-surface-container-high">
           <caption className="sr-only">Hiệu suất từng engine đọc văn bản</caption>
           <thead>
             <tr>
@@ -127,7 +127,7 @@ export const AdminAiPerformance: React.FC<AdminAiPerformanceProps> = ({ engines,
           role="img"
           aria-label={`Dịch nghĩa thành công ${formatPct(enrich.enrichedPct)}`}
         >
-          <div style={{ width: `${enrich.enrichedPct ?? 0}%` }} className="h-full bg-secondary rounded-full transition-all duration-500" />
+          <div style={{ width: `${enrich.enrichedPct ?? 0}%` }} className="h-full bg-secondary rounded-full transition-colors" />
         </div>
         <div className="flex flex-wrap gap-2 text-label-sm">
           <span className={`px-2 py-0.5 rounded-full border ${enrich.quota > 0 ? "border-error/30 bg-error/10 text-error font-semibold" : "border-surface-container-high text-on-surface-variant"}`}>

@@ -18,6 +18,24 @@
     display: flex;
     flex-direction: column;
   }
+
+  /* Accessible focus ring for interactive elements */
+  :focus-visible {
+    outline: 2px solid #041534;
+    outline-offset: 2px;
+  }
+
+  button,
+  a {
+    white-space: nowrap;
+  }
+
+  /* Tabular numbers for clean alignment in tables, stat figures and timestamps */
+  .tabular-nums,
+  table,
+  [data-tabular-nums] {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -30,4 +48,3 @@
     scroll-behavior: auto !important;
   }
 }
-

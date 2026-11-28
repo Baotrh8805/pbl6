@@ -19,8 +19,6 @@ export const REMEDIAL_MAX_DAYS = 30;
 export const REMEDIAL_MIN_CARDS = 1;
 /** Cửa sổ (ngày) của GET /insights/weaknesses — cũng là cửa sổ server dùng khi tạo lộ trình bổ khuyết. */
 export const WEAKNESS_DAYS = 30;
-/** Số thẻ yếu hiện trước trên thẻ "Điểm yếu" (danh sách đầy đủ nằm trong lộ trình bổ khuyết). */
-export const WEAK_PREVIEW_COUNT = 8;
 
 export const REASON_ORDER: readonly WeaknessReason[] = ["lapses", "very_lapses", "low_ease", "slow", "quiz_wrong", "low_recall"];
 

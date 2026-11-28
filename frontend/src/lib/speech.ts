@@ -86,9 +86,6 @@ export const getViVoice = (
     return best;
 };
 
-/** Đồng bộ; gọi sau waitForVoices(). Không có giọng Việt thì chế độ chỉ nghe bỏ qua phần đọc nghĩa. */
-export const hasViVoice = (): boolean => getViVoice() !== null;
-
 // "Thế hệ" lượt đọc: tăng ở MỌI lần huỷ (stopSpeaking, speakJa, speakSequence bắt đầu). cancel() chỉ ngắt utterance
 // đang đọc; chuỗi speakSequence đang chạy so thế hệ của mình để biết đã bị chen ngang bởi code không giữ AbortController
 // của nó (vd. "Nghe mẫu" trong PronunciationPanel) và dừng hẳn, thay vì đọc tiếp các đoạn còn lại nối sau tiếng mới.

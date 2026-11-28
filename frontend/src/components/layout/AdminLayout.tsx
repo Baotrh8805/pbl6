@@ -132,14 +132,14 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="bg-surface font-body-md text-on-surface antialiased min-h-screen">
-      <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-surface-container-lowest/90 backdrop-blur-xl border-b border-surface-container-high/40 shadow-[0_1px_8px_rgba(4,21,52,0.05)]">
+      <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-surface-container-lowest/90 backdrop-blur-xl border-b border-surface-container-high/40 shadow-admin-header">
         <div className="h-full px-gutter flex items-center justify-between gap-space-md">
           {/* shrink-0: chỗ thiếu thì email bên phải co lại (truncate), không để tên app tràn đè lên badge vai trò. */}
           <div className="flex items-center gap-space-sm shrink-0">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="md:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
+              className="md:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
               aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
               aria-expanded={mobileOpen}
               aria-controls="admin-sidebar"
@@ -161,14 +161,14 @@ export const AdminLayout: React.FC = () => {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex items-center gap-2 bg-surface-container-low hover:bg-surface-container px-3 py-1.5 rounded-xl border border-surface-container-high/60 text-body-sm text-outline hover:text-on-surface transition-all cursor-pointer group"
+              className="inline-flex items-center gap-2 bg-surface-container-low hover:bg-surface-container px-3 py-1.5 rounded-xl border border-surface-container-high/60 text-body-sm text-outline hover:text-on-surface transition-colors cursor-pointer group whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
               title="Tìm kiếm nhanh hoặc nhảy trang (⌘K hoặc Ctrl+K)"
               aria-label="Mở Command Palette tìm kiếm nhanh"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-outline group-hover:text-primary transition-colors">
                 search
               </span>
-              <span className="text-body-sm">Tìm kiếm nhanh...</span>
+              <span className="text-body-sm">Tìm kiếm…</span>
               <kbd className="text-[10px] font-mono bg-surface-container-lowest px-1.5 py-0.5 rounded border border-surface-container-high text-outline font-semibold group-hover:border-primary/40 group-hover:text-primary transition-colors">
                 ⌘K
               </kbd>
@@ -191,7 +191,7 @@ export const AdminLayout: React.FC = () => {
             <button
               type="button"
               onClick={logout}
-              className="text-body-sm font-semibold text-on-surface-variant hover:text-error px-2 py-1 rounded-lg hover:bg-surface-container cursor-pointer transition-colors"
+              className="text-body-sm font-semibold text-on-surface-variant hover:text-error px-2 py-1 rounded-lg hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error active:bg-surface-container-high"
             >
               Đăng xuất
             </button>
@@ -206,7 +206,7 @@ export const AdminLayout: React.FC = () => {
       {/* Sidebar: w-64 mặc định, w-16 khi thu gọn trên desktop */}
       <aside
         id="admin-sidebar"
-        className={`fixed left-0 top-16 bottom-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-r border-surface-container-high/40 flex flex-col justify-between transition-all duration-300 ${
+        className={`fixed left-0 top-16 bottom-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-r border-surface-container-high/40 flex flex-col justify-between ${
           isCollapsed ? "md:w-16 p-2" : "md:w-64 p-3.5"
         } ${mobileOpen ? "w-64 p-3.5 translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
@@ -214,7 +214,7 @@ export const AdminLayout: React.FC = () => {
           {NAV_GROUPS.map((group, groupIdx) => (
             <div key={group.name} className="space-y-1">
               {!isCollapsed ? (
-                <div className="text-[11px] font-bold uppercase tracking-wider text-outline px-3 py-1 flex items-center justify-between">
+                <div className="text-xs font-semibold text-outline px-3 py-1 flex items-center justify-between">
                   <span>{group.name}</span>
                   {groupIdx === 0 && (
                     <button
@@ -222,7 +222,7 @@ export const AdminLayout: React.FC = () => {
                       onClick={toggleCollapsed}
                       title="Thu gọn thanh bên"
                       aria-label="Thu gọn thanh bên"
-                      className="hidden md:inline-flex items-center justify-center p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
+                      className="hidden md:inline-flex items-center justify-center p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
                     >
                       <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
                         menu_open
@@ -238,7 +238,7 @@ export const AdminLayout: React.FC = () => {
                       onClick={toggleCollapsed}
                       title="Mở rộng thanh bên"
                       aria-label="Mở rộng thanh bên"
-                      className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
+                      className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
                     >
                       <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
                         menu
@@ -258,7 +258,7 @@ export const AdminLayout: React.FC = () => {
                   className={({ isActive }) =>
                     `relative flex items-center ${
                       isCollapsed ? "justify-center px-2" : "justify-between px-3"
-                    } py-2 rounded-lg text-[13px] font-medium transition-all ${
+                    } py-2 rounded-lg text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high ${
                       isActive
                         ? "bg-primary-container text-on-primary shadow-sm font-semibold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-secondary before:rounded-r"
                         : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -309,7 +309,7 @@ export const AdminLayout: React.FC = () => {
       </aside>
 
       {/* Main content padding đồng bộ với trạng thái thu gọn */}
-      <div className={`transition-all duration-300 ${isCollapsed ? "md:pl-16" : "md:pl-64"}`}>
+      <div className={isCollapsed ? "md:pl-16" : "md:pl-64"}>
         <main className="w-full pt-16 min-h-screen px-gutter py-margin">
           {/* key: chuyển trang thì ranh giới lỗi dựng lại, trang lỗi trước không chặn trang sau. */}
           <AdminErrorBoundary key={pathname}>

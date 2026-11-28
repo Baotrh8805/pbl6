@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
 import { Modal } from "@/components/ui/Modal";
@@ -79,7 +79,7 @@ function selectedDaysToMask(days: number[]): string {
   return mask === "0000000" ? ALL_WEEK : mask;
 }
 
-export function buildCurriculumChapters(
+function buildCurriculumChapters(
   allCards: AiCard[],
   numLessons: number,
   totalDays: number,
@@ -175,7 +175,7 @@ export function buildCurriculumChapters(
 
 const STANDARD_MILESTONES = [1, 3, 7, 14] as const;
 
-export function calculateCurriculumDailySummaries(
+function calculateCurriculumDailySummaries(
   chapters: CurriculumChapterDraft[],
   totalDays: number,
   dates: string[]
@@ -354,7 +354,10 @@ export function calculateCurriculumDailySummaries(
   return summaries;
 }
 
-export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = ({
+export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (props) =>
+  props.isOpen ? <CreateLearningPathModalBody {...props} /> : null;
+
+const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
   isOpen,
   onClose,
   initial,
@@ -396,29 +399,6 @@ export const CreateLearningPathModal: React.FC<CreateLearningPathModalProps> = (
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(new Set<string>());
-
-  // Reset when modal opens
-  useEffect(() => {
-    if (isOpen) {
-      setStep(1);
-      setError(null);
-      setSaving(false);
-      setIsAnalyzing(false);
-      setOcrStage("READ");
-      setFile(null);
-      setText("");
-      setTitle(initial?.title ?? "");
-      setStartDate(dayKey(new Date()));
-      setSelectedDays([1, 2, 3, 4, 5, 6, 0]);
-      setStartPage(undefined);
-      setEndPage(undefined);
-      setRawExtractionItems([]);
-      setExtractionStats(null);
-      setChapters([]);
-      setAllExtractedCards([]);
-      setViewingReviewDay(null);
-    }
-  }, [isOpen, initial]);
 
   const toggleDay = (dayId: number) => {
     setSelectedDays((prev) => {

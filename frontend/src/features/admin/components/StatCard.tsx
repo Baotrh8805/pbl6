@@ -40,11 +40,11 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div
-      className={`admin-stat-card-item rounded-2xl border p-space-md bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex flex-col justify-between ${toneBorder} ${className}`}
+      className={`admin-stat-card-item rounded-xl border p-3.5 bg-surface-container-lowest shadow-xs transition-colors duration-150 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-95 aria-disabled:opacity-50 ${toneBorder} ${className}`}
     >
       <div>
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 text-label-sm uppercase tracking-wider text-outline font-bold break-words">
+          <div className="min-w-0 text-xs font-semibold text-outline break-words">
             {label}
           </div>
           {icon && (
@@ -58,7 +58,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         </div>
 
         <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
-          <div className={`font-headline-sm text-headline-sm font-bold tracking-tight ${toneValueColor}`}>
+          <div className={`font-headline-sm text-headline-sm font-bold tracking-tight tabular-nums ${toneValueColor}`}>
             {displayValue}
           </div>
 

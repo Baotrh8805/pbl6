@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import gsap from "gsap";
 import { useGsap } from "@/features/admin/useGsap";
 import { Link } from "react-router-dom";
@@ -25,7 +25,7 @@ import { AdminPageHeader } from "@/features/admin/components/AdminPageHeader";
 import { AdminFilterBar, adminFieldClass, adminLabelClass } from "@/features/admin/components/AdminFilterBar";
 import { AdminStatusBadge } from "@/features/admin/components/AdminStatusBadge";
 import { StatCard } from "@/features/admin/components/StatCard";
-import { useAdminQuery } from "@/features/admin/useAdminQuery";
+import { useAdminQuery, useDebouncedQueryParam } from "@/features/admin/useAdminQuery";
 
 const TABS = [
   { key: "decks", label: "Bộ thẻ học", icon: "style" },
@@ -40,19 +40,29 @@ const DeckInspectorDrawer: React.FC<{
   onClose: () => void;
   onFlagsChanged?: () => void;
 }> = ({ deckId, onClose, onFlagsChanged }) => {
-  const [currentCardIndex, setCurrentCardIndex] = useState(0);
-  const [isFlipped, setIsFlipped] = useState(false);
+  const [cardState, setCardState] = useState<{ deckId: string | null; idx: number; flipped: boolean }>({
+    deckId,
+    idx: 0,
+    flipped: false,
+  });
+  const currentCardIndex = cardState.deckId === deckId ? cardState.idx : 0;
+  const isFlipped = cardState.deckId === deckId ? cardState.flipped : false;
+  const setCurrentCardIndex = (next: number | ((prev: number) => number)) =>
+    setCardState((prev) => {
+      const cur = prev.deckId === deckId ? prev.idx : 0;
+      return { deckId, idx: typeof next === "function" ? next(cur) : next, flipped: prev.deckId === deckId ? prev.flipped : false };
+    });
+  const setIsFlipped = (next: boolean | ((prev: boolean) => boolean)) =>
+    setCardState((prev) => {
+      const cur = prev.deckId === deckId ? prev.flipped : false;
+      return { deckId, idx: prev.deckId === deckId ? prev.idx : 0, flipped: typeof next === "function" ? next(cur) : next };
+    });
   const [updatingFlag, setUpdatingFlag] = useState(false);
 
   const { data: deck, loading, error } = useAsync(
     () => (deckId ? fetchAdminDeck(deckId) : Promise.resolve(null)),
     [deckId]
   );
-
-  useEffect(() => {
-    setCurrentCardIndex(0);
-    setIsFlipped(false);
-  }, [deckId]);
 
   if (!deckId) return null;
 
@@ -99,19 +109,19 @@ const DeckInspectorDrawer: React.FC<{
     <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-black/50 transition-opacity"
         onClick={onClose}
       />
 
       {/* Drawer */}
-      <div className="relative w-full max-w-lg bg-surface-container-lowest h-full shadow-2xl z-10 flex flex-col justify-between overflow-y-auto p-6 animate-in slide-in-from-right duration-200">
+      <div className="relative w-full max-w-lg bg-surface-container-lowest h-full shadow-2xl z-10 flex flex-col justify-between overflow-y-auto p-6 motion-safe:animate-in motion-safe:slide-in-from-right duration-200">
         <div>
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-surface-container-high pb-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1">
                 <span className="font-semibold px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-mono text-[11px]">
-                  {deck?.level ?? "—"}
+                  {deck?.level ?? "N/A"}
                 </span>
                 <AdminStatusBadge
                   label={deck?.visibility === "public" ? "Public" : "Private"}
@@ -119,7 +129,7 @@ const DeckInspectorDrawer: React.FC<{
                 />
               </div>
               <h3 className="font-bold text-title-md text-on-surface truncate">
-                {deck?.title ?? "Đang tải bộ thẻ..."}
+                {deck?.title ?? "Đang tải bộ thẻ…"}
               </h3>
               <p className="text-label-sm text-outline mt-0.5 truncate">
                 Chủ: <span className="text-on-surface-variant font-medium">{deck?.ownerEmail}</span>
@@ -137,7 +147,7 @@ const DeckInspectorDrawer: React.FC<{
 
           {loading && (
             <div className="py-16 text-center text-outline">
-              Đang tải danh sách flashcard...
+              Đang tải danh sách flashcard…
             </div>
           )}
 
@@ -152,7 +162,7 @@ const DeckInspectorDrawer: React.FC<{
               {/* Sức khỏe chất lượng học liệu */}
               <div className="bg-surface-container-low/50 p-3.5 rounded-2xl border border-surface-container-high/60 flex flex-col gap-2">
                 <div className="flex items-center justify-between text-label-sm font-semibold">
-                  <span className="text-outline uppercase tracking-wider text-[11px]">Sức khoẻ học liệu</span>
+                  <span className="text-outline text-xs font-semibold">Sức khoẻ học liệu</span>
                   <span className="text-on-surface font-mono">{cards.length} thẻ</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center text-label-sm">
@@ -189,12 +199,12 @@ const DeckInspectorDrawer: React.FC<{
 
                   <div
                     onClick={() => setIsFlipped(!isFlipped)}
-                    className="cursor-pointer select-none min-h-[200px] p-6 rounded-2xl border-2 border-primary/20 hover:border-primary/50 bg-gradient-to-b from-surface-container-lowest to-surface-container-low/30 shadow-sm flex flex-col items-center justify-center text-center transition-all duration-200"
+                    className="cursor-pointer select-none min-h-[200px] p-6 rounded-2xl border-2 border-primary/20 hover:border-primary/50 bg-gradient-to-b from-surface-container-lowest to-surface-container-low/30 shadow-sm flex flex-col items-center justify-center text-center transition-colors duration-150"
                   >
                     {!isFlipped ? (
                       /* Mặt trước */
                       <div className="flex flex-col items-center gap-2">
-                        <div className="text-[11px] uppercase tracking-wider text-outline font-bold">Mặt trước (Tiếng Nhật)</div>
+                        <div className="text-xs text-outline font-semibold">Mặt trước (Tiếng Nhật)</div>
                         {curCard?.reading && curCard.term !== curCard.reading ? (
                           <ruby className="text-headline-md font-bold text-on-surface" lang="ja">
                             {curCard.term}
@@ -222,7 +232,7 @@ const DeckInspectorDrawer: React.FC<{
                     ) : (
                       /* Mặt sau */
                       <div className="flex flex-col items-center gap-1.5">
-                        <div className="text-[11px] uppercase tracking-wider text-secondary font-bold">Mặt sau (Định nghĩa)</div>
+                        <div className="text-xs text-secondary font-semibold">Mặt sau (Định nghĩa)</div>
                         <div className="text-title-md font-bold text-on-surface">
                           {curCard?.meaning}
                         </div>
@@ -246,7 +256,7 @@ const DeckInspectorDrawer: React.FC<{
                       }}
                       className="px-3 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container disabled:opacity-30 disabled:cursor-not-allowed text-body-sm font-semibold transition-colors cursor-pointer"
                     >
-                      ‹ Thẻ trước
+                      Thẻ trước
                     </button>
                     <button
                       type="button"
@@ -257,7 +267,7 @@ const DeckInspectorDrawer: React.FC<{
                       }}
                       className="px-3 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container disabled:opacity-30 disabled:cursor-not-allowed text-body-sm font-semibold transition-colors cursor-pointer"
                     >
-                      Thẻ sau ›
+                      Thẻ sau
                     </button>
                   </div>
                 </div>
@@ -319,26 +329,10 @@ const DeckInspectorDrawer: React.FC<{
 
 const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
   const pageSize = q.size || 10;
-  const [draft, setDraft] = useState(q.get("q"));
+  const [draft, setDraft] = useDebouncedQueryParam(q, "q");
   const [retry, setRetry] = useState(0);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [previewDeckId, setPreviewDeckId] = useState<string | null>(null);
-
-  // Đồng bộ draft khi URL thay đổi
-  useEffect(() => {
-    setDraft(q.get("q"));
-  }, [q.get("q")]);
-
-  // Debounce tìm kiếm 350ms
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const trimmed = draft.trim();
-      if (trimmed !== q.get("q")) {
-        q.set({ q: trimmed || undefined });
-      }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [draft, q]);
 
   // Tải thống kê tổng quan
   const { data: statsData } = useAsync(() => fetchAdminStats(90), [retry]);
@@ -389,7 +383,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         <button
           type="button"
           onClick={() => q.set({ visibility: undefined, official: undefined, featured: undefined })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             isAll
               ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -408,7 +402,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         <button
           type="button"
           onClick={() => q.set({ visibility: "public", official: undefined, featured: undefined })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             curVis === "public"
               ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -427,7 +421,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         <button
           type="button"
           onClick={() => q.set({ official: "true", visibility: undefined, featured: undefined })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
             curOff === "true"
               ? "ring-2 ring-secondary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -445,7 +439,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
 
         <Link
           to="/admin/reports"
-          className="text-left rounded-2xl transition-all cursor-pointer opacity-85 hover:opacity-100 focus:outline-none"
+          className="text-left rounded-2xl transition-colors cursor-pointer opacity-85 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           title="Xem báo cáo vi phạm bộ thẻ"
         >
           <StatCard
@@ -463,7 +457,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         <button
           type="button"
           onClick={() => q.set({ visibility: undefined, official: undefined, featured: undefined })}
-          className={`px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer ${
             isAll
               ? "bg-surface-container-lowest text-primary shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
@@ -474,38 +468,38 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         <button
           type="button"
           onClick={() => q.set({ visibility: "public", official: undefined, featured: undefined })}
-          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
             curVis === "public"
               ? "bg-surface-container-lowest text-primary shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
           }`}
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[16px]">public</span>
-          <span>Công khai (Public)</span>
+          <span>Công khai</span>
         </button>
         <button
           type="button"
           onClick={() => q.set({ official: "true", visibility: undefined, featured: undefined })}
-          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
             curOff === "true"
               ? "bg-surface-container-lowest text-secondary shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
           }`}
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[16px]">verified</span>
-          <span>Official (Chính thức)</span>
+          <span>Chính thức</span>
         </button>
         <button
           type="button"
           onClick={() => q.set({ featured: "true", visibility: undefined, official: undefined })}
-          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
             curFeat === "true"
               ? "bg-surface-container-lowest text-amber-600 shadow-xs"
               : "text-on-surface-variant hover:text-on-surface"
           }`}
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[16px]">grade</span>
-          <span>Featured (Nổi bật)</span>
+          <span>Nổi bật</span>
         </button>
       </div>
 
@@ -627,7 +621,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
           <button
             type="button"
             onClick={() => setViewMode("cards")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label-sm font-semibold transition-colors cursor-pointer whitespace-nowrap active:scale-[0.98] ${
               viewMode === "cards"
                 ? "bg-surface-container-lowest text-primary shadow-xs"
                 : "text-on-surface-variant hover:text-on-surface"
@@ -640,7 +634,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
           <button
             type="button"
             onClick={() => setViewMode("table")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label-sm font-semibold transition-colors cursor-pointer whitespace-nowrap active:scale-[0.98] ${
               viewMode === "table"
                 ? "bg-surface-container-lowest text-primary shadow-xs"
                 : "text-on-surface-variant hover:text-on-surface"
@@ -657,7 +651,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
         <div className="flex flex-col gap-4">
           {loading && (
             <div className="p-8 text-center text-outline bg-surface-container-lowest rounded-2xl border border-surface-container-high">
-              Đang tải danh sách bộ thẻ...
+              Đang tải danh sách bộ thẻ…
             </div>
           )}
           {error && (
@@ -678,7 +672,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
               {rows.map((d) => (
                 <div
                   key={d.id}
-                  className={`admin-deck-card p-4 rounded-2xl border bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all flex flex-col justify-between ${
+                  className={`admin-deck-card p-4 rounded-2xl border bg-surface-container-lowest shadow-xs transition-colors flex flex-col justify-between ${
                     d.featured ? "border-amber-400 ring-1 ring-amber-300" : "border-surface-container-high"
                   }`}
                 >
@@ -799,7 +793,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {d.official && <AdminStatusBadge label="Official" tone="success" icon="verified" />}
                     {d.featured && <AdminStatusBadge label="Featured" tone="warn" icon="grade" />}
-                    {!d.official && !d.featured && <span className="text-outline font-mono">—</span>}
+                    {!d.official && !d.featured && <span className="text-outline text-xs">N/A</span>}
                   </div>
                 </td>
                 <td>
@@ -810,15 +804,15 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
                     title="Bấm để lật xem các thẻ"
                   >
                     <span>{d.cardCount}</span>
-                    <span className="text-outline text-label-sm font-normal">thẻ 👁️</span>
+                    <span className="text-outline text-label-sm font-normal">thẻ</span>
                   </button>
                 </td>
                 <td>
                   <div className="flex items-center gap-1 font-mono text-body-sm font-semibold text-amber-600">
                     <span>★</span>
-                    <span>{d.avgStars === null ? "—" : d.avgStars.toFixed(1)}</span>
+                    <span>{d.avgStars === null ? "N/A" : d.avgStars.toFixed(1)}</span>
                   </div>
-                  <div className="text-[11px] text-outline font-mono">{d.downloads} lượt tải</div>
+                  <div className="text-xs text-outline">{d.downloads} lượt tải</div>
                 </td>
                 <td>
                   {d.openReports > 0 ? (
@@ -834,14 +828,14 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
                     <button
                       type="button"
                       onClick={() => setPreviewDeckId(d.id)}
-                      className="px-2 py-1 rounded-lg border border-outline-variant hover:bg-surface-container text-body-sm font-semibold text-primary transition-all cursor-pointer"
+                      className="px-2 py-1 rounded-lg border border-outline-variant hover:bg-surface-container text-body-sm font-semibold text-primary transition-colors cursor-pointer"
                       title="Lật xem nhanh các thẻ"
                     >
                       Xem thẻ
                     </button>
                     <Link
                       to={`/admin/decks/${encodeURIComponent(d.id)}`}
-                      className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container hover:border-primary text-body-sm font-semibold text-primary transition-all"
+                      className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container hover:border-primary text-body-sm font-semibold text-primary transition-colors"
                     >
                       <span>Chi tiết</span>
                       <span aria-hidden="true" className="material-symbols-outlined text-[16px]">chevron_right</span>
@@ -880,23 +874,8 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
 const RatingsTab: React.FC<{ q: ReturnType<typeof useAdminQuery>; canAct: boolean }> = ({ q, canAct }) => {
   const pageSize = q.size || 10;
   const dialog = useDialog();
-  const [draft, setDraft] = useState(q.get("q"));
+  const [draft, setDraft] = useDebouncedQueryParam(q, "q");
   const [retry, setRetry] = useState(0);
-
-  useEffect(() => {
-    setDraft(q.get("q"));
-  }, [q.get("q")]);
-
-  // Debounce tìm kiếm 350ms
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const trimmed = draft.trim();
-      if (trimmed !== q.get("q")) {
-        q.set({ q: trimmed || undefined });
-      }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [draft, q]);
 
   const { data, loading, error } = useAsync(
     () => fetchAdminRatings({ q: q.get("q"), deckId: q.get("deckId"), page: q.page, size: pageSize }),
@@ -1125,7 +1104,7 @@ const ExtractionsTab: React.FC<{ q: ReturnType<typeof useAdminQuery>; canAct: bo
               key={st.key}
               type="button"
               onClick={() => q.set({ status: st.key || undefined })}
-              className={`px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 active:scale-[0.98] cursor-pointer ${
                 isActive
                   ? "bg-surface-container-lowest text-primary shadow-xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -1217,13 +1196,13 @@ const ExtractionsTab: React.FC<{ q: ReturnType<typeof useAdminQuery>; canAct: bo
                   </div>
                   <div className="w-full bg-surface-container-high rounded-full h-1.5 overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-500 ${
+                      className={`h-full transition-colors ${
                         job.status === "DONE"
                           ? "w-full bg-secondary"
                           : job.status === "FAILED"
                             ? "w-full bg-error"
                             : job.status === "RUNNING"
-                              ? "w-3/4 bg-primary animate-pulse"
+                              ? "w-3/4 bg-primary motion-safe:animate-pulse"
                               : "w-1/4 bg-outline/40"
                       }`}
                     />
@@ -1297,7 +1276,7 @@ export const AdminDecksPage: React.FC = () => {
             key={t.key}
             to={`/admin/decks?tab=${t.key}`}
             aria-current={tab === t.key ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 active:scale-[0.98] ${
               tab === t.key
                 ? "bg-surface-container-lowest text-primary shadow-xs"
                 : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"

@@ -87,7 +87,7 @@ export const AdminAppealsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ status: "OPEN" })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 ${
             status === "OPEN"
               ? "ring-2 ring-error ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -106,7 +106,7 @@ export const AdminAppealsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ status: "RESOLVED" })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 ${
             status === "RESOLVED"
               ? "ring-2 ring-secondary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -115,7 +115,7 @@ export const AdminAppealsPage: React.FC = () => {
         >
           <StatCard
             label="Đã giải quyết"
-            value={status === "RESOLVED" ? (data?.total ?? "—") : "Đã xử lý"}
+            value={status === "RESOLVED" ? (data?.total ?? 0) : "Đã xử lý"}
             sub="Đã mở khoá hoặc giữ khoá"
             icon="check_circle"
             tone="success"
@@ -125,7 +125,7 @@ export const AdminAppealsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => q.set({ status: "DISMISSED" })}
-          className={`text-left rounded-2xl transition-all cursor-pointer focus:outline-none ${
+          className={`text-left rounded-2xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 ${
             status === "DISMISSED"
               ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-xs"
               : "opacity-85 hover:opacity-100"
@@ -134,7 +134,7 @@ export const AdminAppealsPage: React.FC = () => {
         >
           <StatCard
             label="Đã từ chối"
-            value={status === "DISMISSED" ? (data?.total ?? "—") : "Từ chối"}
+            value={status === "DISMISSED" ? (data?.total ?? 0) : "Từ chối"}
             sub="Bác bỏ yêu cầu khiếu nại"
             icon="cancel"
             tone="default"

@@ -216,7 +216,7 @@ export const AdminModerationPage: React.FC = () => {
                       Bộ thẻ {it.target.title ?? it.target.key}
                     </Link>
                   )}
-                  {it.target.sensitive && <div className="text-[#B45309]">mục nhạy cảm</div>}
+                  {it.target.sensitive && <div className="text-warning font-medium">mục nhạy cảm</div>}
                 </td>
                 <td>
                   {canAct && it.status !== "REVIEWED" && (

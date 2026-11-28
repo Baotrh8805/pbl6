@@ -74,7 +74,7 @@ export const Pager: React.FC<PagerProps> = ({
               type="button"
               onClick={() => onPage(item)}
               aria-current={isCurrent ? "page" : undefined}
-              className={`min-w-8 h-8 px-2 rounded-lg text-body-sm font-semibold transition-all cursor-pointer ${
+              className={`min-w-8 h-8 px-2 rounded-lg text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 cursor-pointer ${
                 isCurrent
                   ? "bg-primary text-on-primary shadow-2xs font-bold"
                   : "border border-outline-variant hover:bg-surface-container text-on-surface"
@@ -89,7 +89,7 @@ export const Pager: React.FC<PagerProps> = ({
   };
 
   const btn =
-    "px-2.5 py-1.5 rounded-lg text-body-sm font-semibold border border-outline-variant hover:bg-surface-container disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors";
+    "px-2.5 py-1.5 rounded-lg text-body-sm font-semibold border border-outline-variant hover:bg-surface-container disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1";
 
   return (
     <nav
@@ -99,7 +99,7 @@ export const Pager: React.FC<PagerProps> = ({
       {/* Thông tin số lượng hiển thị */}
       {showTotal && total > 0 ? (
         <div className="text-body-sm text-on-surface-variant order-2 sm:order-1">
-          Hiển thị <span className="font-semibold text-on-surface">{start}</span>–
+          Hiển thị <span className="font-semibold text-on-surface">{start}</span> đến{" "}
           <span className="font-semibold text-on-surface">{end}</span> trong tổng số{" "}
           <span className="font-semibold text-on-surface">{total.toLocaleString("vi-VN")}</span> {itemLabel}
         </div>
@@ -135,7 +135,7 @@ export const Pager: React.FC<PagerProps> = ({
             disabled={page <= 0}
             aria-label="Trang trước"
           >
-            ‹ Trước
+            Trước
           </button>
 
           {renderPageNumbers()}
@@ -147,7 +147,7 @@ export const Pager: React.FC<PagerProps> = ({
             disabled={page >= pages - 1}
             aria-label="Trang sau"
           >
-            Sau ›
+            Sau
           </button>
         </div>
       </div>

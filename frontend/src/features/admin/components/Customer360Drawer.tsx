@@ -145,7 +145,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
     <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Hồ sơ người dùng">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 animate-in fade-in"
+        className="fixed inset-0 bg-black/50 transition-opacity duration-300 animate-in fade-in"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -179,7 +179,7 @@ export const Customer360Drawer: React.FC<Customer360DrawerProps> = ({
                 <span aria-hidden="true" className="material-symbols-outlined text-4xl animate-spin">
                   progress_activity
                 </span>
-                <span className="text-body-sm font-medium">Đang tải hồ sơ 360°...</span>
+                <span className="text-body-sm font-medium">Đang tải hồ sơ 360°…</span>
               </div>
             ) : error || !user ? (
               <div className="p-4 rounded-xl bg-error/10 border border-error/20 text-error flex flex-col gap-2">

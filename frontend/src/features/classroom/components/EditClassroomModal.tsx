@@ -5,6 +5,15 @@ import { fetchFolders } from "@/services/folderService";
 import { updateClassroom } from "@/services/classroomService";
 import type { Deck, FolderNode } from "@/types/api.types";
 import type { Classroom, ClassroomPrivacy } from "@/types/classroom.types";
+import {
+    CLASSROOM_JLPT_LEVELS as JLPT_LEVELS,
+    WEEKDAYS,
+    calculateScheduleDates as calculateDates,
+    filterAndSortDecks,
+    flattenFolders,
+    sumSelectedDeckCards,
+    type DeckSortKey,
+} from "../classroomFormUtils";
 
 interface Props {
     isOpen: boolean;
@@ -22,18 +31,10 @@ interface EditableLesson {
     completedMembersCount?: number;
 }
 
-const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1", "ALL"];
-const WEEKDAYS = [
-    { id: 1, label: "T2" },
-    { id: 2, label: "T3" },
-    { id: 3, label: "T4" },
-    { id: 4, label: "T5" },
-    { id: 5, label: "T6" },
-    { id: 6, label: "T7" },
-    { id: 0, label: "CN" },
-];
+export const EditClassroomModal: React.FC<Props> = (props) =>
+    props.isOpen ? <EditClassroomModalBody key={props.classroom.id} {...props} /> : null;
 
-export const EditClassroomModal: React.FC<Props> = ({ isOpen, onClose, classroom, onUpdated }) => {
+const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, onUpdated }) => {
     const [step, setStep] = useState<1 | 2>(1);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -46,12 +47,23 @@ export const EditClassroomModal: React.FC<Props> = ({ isOpen, onClose, classroom
     const [maxStudents, setMaxStudents] = useState<number>(classroom.maxStudents || 30);
 
     // Dữ liệu Bước 2: Quản lý lộ trình buổi học
-    const [lessons, setLessons] = useState<EditableLesson[]>([]);
+    const [lessons, setLessons] = useState<EditableLesson[]>(() =>
+        (classroom.lessons || []).map((l, idx) => ({
+            id: l.id,
+            orderIndex: l.orderIndex || idx + 1,
+            title: l.title,
+            scheduledDate: l.scheduledDate || null,
+            deckIds: l.deckIds ? [...l.deckIds] : [],
+            completedMembersCount: l.completedMembersCount || 0,
+        }))
+    );
     const [myDecks, setMyDecks] = useState<Deck[]>([]);
     const [folders, setFolders] = useState<FolderNode[]>([]);
 
     // Lịch tuần & ngày bắt đầu để dời lịch hàng loạt
-    const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
+    const [startDate, setStartDate] = useState<string>(
+        () => classroom.lessons?.[0]?.scheduledDate || new Date().toISOString().split("T")[0]
+    );
     const [selectedDays, setSelectedDays] = useState<number[]>([1, 3, 5]);
     const [recalculatedMsg, setRecalculatedMsg] = useState(false);
     const [deleteConfirmLesson, setDeleteConfirmLesson] = useState<{ index: number; title: string; count: number } | null>(null);
@@ -62,7 +74,7 @@ export const EditClassroomModal: React.FC<Props> = ({ isOpen, onClose, classroom
     const [assignSearch, setAssignSearch] = useState("");
     const [assignLevelFilter, setAssignLevelFilter] = useState("ALL");
     const [assignFolderFilter, setAssignFolderFilter] = useState("ALL");
-    const [assignSortBy, setAssignSortBy] = useState<"newest" | "oldest" | "cards_desc" | "cards_asc" | "title_asc">("newest");
+    const [assignSortBy, setAssignSortBy] = useState<DeckSortKey>("newest");
     const [assignMode, setAssignMode] = useState<"SPLIT_EVENLY" | "SEQUENTIAL">("SPLIT_EVENLY");
     const [assignAutoRename, setAssignAutoRename] = useState(false);
 
@@ -71,126 +83,46 @@ export const EditClassroomModal: React.FC<Props> = ({ isOpen, onClose, classroom
     const [pickerSearch, setPickerSearch] = useState("");
     const [pickerLevelFilter, setPickerLevelFilter] = useState("ALL");
     const [pickerFolderFilter, setPickerFolderFilter] = useState("ALL");
-    const [pickerSortBy, setPickerSortBy] = useState<"newest" | "oldest" | "cards_desc" | "cards_asc" | "title_asc">("newest");
+    const [pickerSortBy, setPickerSortBy] = useState<DeckSortKey>("newest");
 
-    // Đồng bộ state khi mở modal hoặc khi props classroom đổi
+    // Nạp danh sách bộ thẻ và thư mục khi mở modal
     useEffect(() => {
-        if (isOpen) {
-            setStep(1);
-            setError(null);
-            setName(classroom.name || "");
-            setJlptLevel(classroom.jlptLevel || "N3");
-            setDescription(classroom.description || "");
-            setPrivacy(classroom.privacy || "PRIVATE");
-            setMaxStudents(classroom.maxStudents || 30);
+        void fetchDecks().then(setMyDecks).catch(() => {});
+        void fetchFolders().then(setFolders).catch(() => {});
+    }, []);
 
-            const initialLessons: EditableLesson[] = (classroom.lessons || []).map((l, idx) => ({
-                id: l.id,
-                orderIndex: l.orderIndex || idx + 1,
-                title: l.title,
-                scheduledDate: l.scheduledDate || null,
-                deckIds: l.deckIds ? [...l.deckIds] : [],
-                completedMembersCount: l.completedMembersCount || 0,
-            }));
-            setLessons(initialLessons);
-
-            if (initialLessons.length > 0 && initialLessons[0].scheduledDate) {
-                setStartDate(initialLessons[0].scheduledDate);
-            }
-
-            void fetchDecks().then(setMyDecks).catch(() => {});
-            void fetchFolders().then(setFolders).catch(() => {});
-        }
-    }, [isOpen, classroom]);
-
-    // Làm phẳng danh sách thư mục
-    const allFlatFolders = useMemo(() => {
-        const list: { id: string; title: string }[] = [];
-        const traverse = (nodes: FolderNode[]) => {
-            for (const n of nodes) {
-                list.push({ id: n.id, title: n.title });
-                if (n.children && n.children.length > 0) {
-                    traverse(n.children);
-                }
-            }
-        };
-        traverse(folders);
-        return list;
-    }, [folders]);
-
-    const folderMap = useMemo(() => {
-        const map = new Map<string, string>();
-        for (const f of allFlatFolders) {
-            map.set(f.id, f.title);
-        }
-        return map;
-    }, [allFlatFolders]);
+    const { flatFolders: allFlatFolders, folderMap } = useMemo(() => flattenFolders(folders), [folders]);
 
     // Lọc và sắp xếp bộ thẻ cho Modal phân bổ
-    const filteredDecks = useMemo(() => {
-        return myDecks
-            .filter((d) => {
-                const matchSearch = d.title.toLowerCase().includes(assignSearch.toLowerCase().trim());
-                const matchLevel = assignLevelFilter === "ALL" || d.level?.toUpperCase() === assignLevelFilter;
-                const matchFolder =
-                    assignFolderFilter === "ALL" ||
-                    (assignFolderFilter === "UNASSIGNED" ? !d.folderId : d.folderId === assignFolderFilter);
-                return matchSearch && matchLevel && matchFolder;
-            })
-            .sort((a, b) => {
-                if (assignSortBy === "cards_desc") return (b.cards?.length || 0) - (a.cards?.length || 0);
-                if (assignSortBy === "cards_asc") return (a.cards?.length || 0) - (b.cards?.length || 0);
-                if (assignSortBy === "title_asc") return a.title.localeCompare(b.title);
-                if (assignSortBy === "oldest") return (a.createdAt || "").localeCompare(b.createdAt || "");
-                return (b.createdAt || "").localeCompare(a.createdAt || "");
-            });
-    }, [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy]);
+    const filteredDecks = useMemo(
+        () =>
+            filterAndSortDecks(myDecks, {
+                search: assignSearch,
+                level: assignLevelFilter,
+                folder: assignFolderFilter,
+                sortBy: assignSortBy,
+            }),
+        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy]
+    );
 
     // Lọc và sắp xếp bộ thẻ cho ô chọn riêng của từng buổi học
-    const filteredPickerDecks = useMemo(() => {
-        return myDecks
-            .filter((d) => {
-                const matchSearch = d.title.toLowerCase().includes(pickerSearch.toLowerCase().trim());
-                const matchLevel = pickerLevelFilter === "ALL" || d.level?.toUpperCase() === pickerLevelFilter;
-                const matchFolder =
-                    pickerFolderFilter === "ALL" ||
-                    (pickerFolderFilter === "UNASSIGNED" ? !d.folderId : d.folderId === pickerFolderFilter);
-                return matchSearch && matchLevel && matchFolder;
-            })
-            .sort((a, b) => {
-                if (pickerSortBy === "cards_desc") return (b.cards?.length || 0) - (a.cards?.length || 0);
-                if (pickerSortBy === "cards_asc") return (a.cards?.length || 0) - (b.cards?.length || 0);
-                if (pickerSortBy === "title_asc") return a.title.localeCompare(b.title);
-                if (pickerSortBy === "oldest") return (a.createdAt || "").localeCompare(b.createdAt || "");
-                return (b.createdAt || "").localeCompare(a.createdAt || "");
-            });
-    }, [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy]);
+    const filteredPickerDecks = useMemo(
+        () =>
+            filterAndSortDecks(myDecks, {
+                search: pickerSearch,
+                level: pickerLevelFilter,
+                folder: pickerFolderFilter,
+                sortBy: pickerSortBy,
+            }),
+        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy]
+    );
 
-    const totalSelectedCards = useMemo(() => {
-        return assignSelectedDeckIds.reduce((sum, did) => {
-            const d = myDecks.find((x) => x.id === did);
-            return sum + (d?.cards?.length || 0);
-        }, 0);
-    }, [assignSelectedDeckIds, myDecks]);
+    const totalSelectedCards = useMemo(
+        () => sumSelectedDeckCards(assignSelectedDeckIds, myDecks),
+        [assignSelectedDeckIds, myDecks]
+    );
 
     const cardsPerLesson = Math.ceil(totalSelectedCards / (lessons.length || 1)) || 1;
-
-    // Hàm tính ngày học theo lịch tuần
-    const calculateDates = (startStr: string, days: number[], count: number): (string | null)[] => {
-        if (!startStr || days.length === 0) return Array(count).fill(null);
-        const res: (string | null)[] = [];
-        const curr = new Date(startStr);
-        let safety = 0;
-        while (res.length < count && safety < 300) {
-            safety++;
-            const dayOfWeek = curr.getDay();
-            if (days.includes(dayOfWeek)) {
-                res.push(curr.toISOString().split("T")[0]);
-            }
-            curr.setDate(curr.getDate() + 1);
-        }
-        return res;
-    };
 
     // Áp dụng tính lại ngày học cho toàn bộ buổi hiện có (tự động áp dụng không popup làm phiền)
     const handleRecalculateDates = () => {

@@ -6,19 +6,19 @@ import gsap from "gsap";
  * Tự động cập nhật mượt mà khi target thay đổi; tôn trọng prefers-reduced-motion.
  */
 export const useCountUp = (target: number, durationSec = 0.8): number => {
-  const [displayValue, setDisplayValue] = useState(target);
+  const [animatedValue, setAnimatedValue] = useState(target);
   const valRef = useRef({ val: 0 });
   const isFirstRun = useRef(true);
 
-  useEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const shouldSkip = prefersReducedMotion || !Number.isFinite(target) || target <= 0;
 
-    if (prefersReducedMotion || !Number.isFinite(target) || target <= 0) {
+  useEffect(() => {
+    if (shouldSkip) {
       valRef.current.val = target;
-      setDisplayValue(target);
       return;
     }
 
@@ -31,17 +31,17 @@ export const useCountUp = (target: number, durationSec = 0.8): number => {
       duration: durationSec,
       ease: "power2.out",
       onUpdate: () => {
-        setDisplayValue(Math.round(valRef.current.val));
+        setAnimatedValue(Math.round(valRef.current.val));
       },
       onComplete: () => {
-        setDisplayValue(target);
+        setAnimatedValue(target);
       },
     });
 
     return () => {
       tween.kill();
     };
-  }, [target, durationSec]);
+  }, [target, durationSec, shouldSkip]);
 
-  return displayValue;
+  return shouldSkip ? target : animatedValue;
 };

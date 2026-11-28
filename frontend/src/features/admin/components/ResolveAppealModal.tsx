@@ -335,7 +335,7 @@ export const ResolveAppealModal: React.FC<ResolveAppealModalProps> = ({
                       setChoice(tmpl.action);
                       setNote(tmpl.note);
                     }}
-                    className={`p-2.5 rounded-xl border text-left text-body-sm transition-all flex items-start gap-2 cursor-pointer ${
+                    className={`p-2.5 rounded-xl border text-left text-body-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 flex items-start gap-2 cursor-pointer ${
                       isDisabled
                         ? "opacity-50 cursor-not-allowed border-outline-variant bg-surface-container-low"
                         : isSelected
@@ -373,7 +373,7 @@ export const ResolveAppealModal: React.FC<ResolveAppealModalProps> = ({
               <legend className="font-semibold text-body-sm mb-1 text-on-surface">Hành động phán quyết</legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border transition-all ${
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border transition-colors ${
                     !state.canUnlock
                       ? "opacity-50 cursor-not-allowed border-outline-variant"
                       : effective === "UNLOCK"
@@ -404,7 +404,7 @@ export const ResolveAppealModal: React.FC<ResolveAppealModalProps> = ({
                 </label>
 
                 <label
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border transition-all cursor-pointer ${
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border transition-colors cursor-pointer ${
                     effective === "NONE"
                       ? "border-error bg-error/10 ring-1 ring-error"
                       : "border-surface-container-high bg-surface-container-low/40 hover:bg-surface-container"

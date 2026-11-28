@@ -52,7 +52,7 @@ export const AdminPathBreakdown: React.FC<{ view: PathBreakdownView; effect?: Ad
                 <div
                   key={s.key}
                   style={{ width: `${s.pct}%` }}
-                  className={`${SEGMENT_COLOR[s.key]} transition-all duration-500`}
+                  className={`${SEGMENT_COLOR[s.key]} transition-colors`}
                   title={`${s.label}: ${s.value} (${s.pct}%)`}
                 />
               )
@@ -95,10 +95,12 @@ export const AdminPathBreakdown: React.FC<{ view: PathBreakdownView; effect?: Ad
 };
 
 const EffectLine: React.FC<{ label: string; w: PathEffectWindow }> = ({ label, w }) => (
-  <p className="text-on-surface-variant">
+  <p className="text-on-surface-variant flex flex-wrap items-center gap-1.5">
     <span className="font-medium">{label}:</span>{" "}
     <span className="font-bold text-on-surface whitespace-nowrap">{w.reviews.toLocaleString("vi-VN")} lượt</span>
-    <span className="whitespace-nowrap"> · “Lại” {formatRate(w.againRate)}</span>
-    <span className="whitespace-nowrap"> · phản xạ {formatReaction(w.medianReactionMs)}</span>
+    <span className="text-outline">,</span>
+    <span className="whitespace-nowrap">“Lại” {formatRate(w.againRate)}</span>
+    <span className="text-outline">,</span>
+    <span className="whitespace-nowrap">phản xạ {formatReaction(w.medianReactionMs)}</span>
   </p>
 );

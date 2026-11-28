@@ -355,7 +355,7 @@ export function AdminTrendChart<K extends string = TrendSeriesKey>({
                 aria-pressed={days === d}
                 onClick={() => onDaysChange(d)}
                 disabled={isLoading}
-                className={`px-2.5 py-1 rounded-lg text-label-sm font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-label-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 active:scale-[0.98] cursor-pointer ${
                   days === d
                     ? "bg-primary text-on-primary shadow-xs"
                     : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
@@ -391,7 +391,7 @@ export function AdminTrendChart<K extends string = TrendSeriesKey>({
               aria-pressed={isSelected}
               title={cfg.label}
               onClick={() => handleSelectSeries(key)}
-              className={`trend-metric-card p-3.5 rounded-xl border text-left transition-all cursor-pointer relative overflow-hidden flex items-center justify-between gap-3 ${
+              className={`trend-metric-card p-3.5 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between gap-3 ${
                 isSelected
                   ? `border-primary bg-surface-container-low shadow-xs ring-2 ring-primary/20`
                   : `border-surface-container-high bg-surface-container-lowest hover:border-outline-variant hover:bg-surface-container-low/40`

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { Button } from "./Button";
+import { Alert } from "./Alert";
 import { extractErrorMessage } from "@/services/apiClient";
 import { DialogContext, type AlertOptions, type ConfirmOptions, type DialogApi, type DialogTone } from "./dialogContext";
 
@@ -9,7 +10,7 @@ import { DialogContext, type AlertOptions, type ConfirmOptions, type DialogApi, 
 
 const TONE: Record<DialogTone, { icon: string; className: string }> = {
     danger: { icon: "delete_forever", className: "bg-error-container text-error" },
-    warning: { icon: "warning", className: "bg-[#FEF3C7] text-[#B45309]" },
+    warning: { icon: "warning", className: "bg-warning-container text-warning" },
     info: { icon: "help", className: "bg-primary-fixed text-primary" },
     success: { icon: "check_circle", className: "bg-secondary-container text-on-secondary-container" },
     error: { icon: "error", className: "bg-error-container text-error" },
@@ -136,17 +137,7 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                         <div className="text-body-md text-on-surface-variant whitespace-pre-line break-words">
                             {pending?.options.message}
                         </div>
-                        {error && (
-                            <p
-                                role="alert"
-                                className="flex items-start gap-1.5 p-3 rounded-lg bg-error/10 border border-error/20 text-error text-body-sm"
-                            >
-                                <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0">
-                                    error
-                                </span>
-                                {error}
-                            </p>
-                        )}
+                        {error && <Alert variant="error">{error}</Alert>}
                     </div>
                 </div>
             </Modal>

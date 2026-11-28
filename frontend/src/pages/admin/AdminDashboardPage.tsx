@@ -54,30 +54,27 @@ export const AdminDashboardPage: React.FC = () => {
   const [days, setDays] = useState(30);
   const [refresh, setRefresh] = useState(0);
   const [s, setS] = useState<AdminStats | null>(null);
-  const [initialLoading, setInitialLoading] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [loadedRefresh, setLoadedRefresh] = useState<number | null>(null);
+  const initialLoading = s === null && loadedRefresh === null && statsError === null;
 
   const health = useAsync(() => fetchAdminHealth(refresh > 0), [refresh]);
 
   useEffect(() => {
     let active = true;
-    if (!s) {
-      setInitialLoading(true);
-    }
-    setStatsError(null);
-
     const isForce = refresh > 0;
     // Tải đủ 90 ngày (mức tối đa backend hỗ trợ) để phân đoạn chuỗi thời gian cục bộ tức thì (0ms)
     fetchAdminStats(90, isForce)
       .then((data) => {
         if (!active) return;
         setS(data);
-        setInitialLoading(false);
+        setStatsError(null);
+        setLoadedRefresh(refresh);
       })
       .catch((err) => {
         if (!active) return;
         setStatsError(extractErrorMessage(err));
-        setInitialLoading(false);
+        setLoadedRefresh(refresh);
       });
 
     return () => {
@@ -87,19 +84,22 @@ export const AdminDashboardPage: React.FC = () => {
 
   const handleReload = () => {
     clearAdminStatsCache();
+    setStatsError(null);
     setRefresh((n) => n + 1);
   };
 
   // Cắt chuỗi thời gian tức thì theo mốc ngày đã chọn từ tập 90 ngày đã tải
+  const series = s?.series;
   const displayedSeries = useMemo(() => {
-    if (!s?.series) return [];
-    return s.series.slice(-days);
-  }, [s?.series, days]);
+    if (!series) return [];
+    return series.slice(-days);
+  }, [series, days]);
 
+  const ocrSeries = s?.ocrSeries;
   const ocrRows = useMemo(() => {
-    const allRows = ocrChartRows(s?.ocrSeries);
+    const allRows = ocrChartRows(ocrSeries);
     return allRows.slice(-days);
-  }, [s?.ocrSeries, days]);
+  }, [ocrSeries, days]);
 
   const userDelta = s && days >= 14 ? periodDelta(displayedSeries, "newUsers") : null;
   const extDelta = s && days >= 14 ? periodDelta(displayedSeries, "extractions") : null;
@@ -188,7 +188,7 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Skeleton loading mượt mà khi tải trang lần đầu tiên */}
       {initialLoading && !s && (
-        <div className="flex flex-col gap-space-lg animate-pulse" aria-busy="true" aria-label="Đang tải dữ liệu tổng quan">
+        <div className="flex flex-col gap-space-lg motion-safe:animate-pulse" aria-busy="true" aria-label="Đang tải dữ liệu tổng quan">
           <div className="h-20 rounded-2xl bg-surface-container-low border border-surface-container-high/40" />
           <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
             {[...Array(6)].map((_, i) => (
@@ -210,15 +210,15 @@ export const AdminDashboardPage: React.FC = () => {
       {s && (
         <>
           {totalPending > 0 && (
-            <div className="p-4 rounded-2xl bg-surface-container-lowest border border-amber-300/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-surface-container-lowest border border-warning/40 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-start md:items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-                  <span aria-hidden="true" className="material-symbols-outlined text-amber-700 text-[22px]">pending_actions</span>
+                <div className="w-10 h-10 rounded-xl bg-warning/10 border border-warning/20 flex items-center justify-center shrink-0">
+                  <span aria-hidden="true" className="material-symbols-outlined text-warning text-[22px]">pending_actions</span>
                 </div>
                 <div>
                   <div className="text-body-md font-bold text-on-surface flex items-center gap-2">
                     <span>Khu vực xử lý khẩn cấp</span>
-                    <span className="px-2 py-0.5 rounded-full text-label-sm font-semibold bg-amber-500/15 text-amber-800">
+                    <span className="px-2 py-0.5 rounded-full text-label-sm font-semibold bg-warning-container text-on-warning-container">
                       {totalPending} việc đang chờ
                     </span>
                   </div>

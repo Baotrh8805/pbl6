@@ -1,7 +1,6 @@
 import { apiClient } from "./apiClient.ts";
 import type { AdminPage } from "../types/api.types.ts";
 import type {
-    ModerationCounts,
     ModerationKind,
     ModerationQueueItem,
     ModerationRescan,
@@ -18,9 +17,6 @@ export const fetchModerationQueue = async (params: {
     size?: number;
 }): Promise<AdminPage<ModerationQueueItem>> =>
     (await apiClient.get<AdminPage<ModerationQueueItem>>("/admin/moderation", { params })).data;
-
-export const fetchModerationCounts = async (): Promise<ModerationCounts> =>
-    (await apiClient.get<ModerationCounts>("/admin/moderation/counts")).data;
 
 export type ModerationAction = "ignore" | "restore" | "hide";
 
@@ -40,9 +36,6 @@ export const rescanModeration = async (): Promise<ModerationRescan> =>
     (await apiClient.post<ModerationRescan>("/admin/moderation/rescan")).data;
 
 const enc = (key: string) => encodeURIComponent(key);
-
-export const fetchDictSensitive = async (key: string): Promise<ModerationSensitive> =>
-    (await apiClient.get<ModerationSensitive>(`/admin/dictionary/entries/${enc(key)}/sensitive`)).data;
 
 export const setDictSensitive = async (key: string, sensitive: boolean, note?: string): Promise<ModerationSensitive> =>
     (await apiClient.put<ModerationSensitive>(`/admin/dictionary/entries/${enc(key)}/sensitive`, { sensitive, note: note || null })).data;

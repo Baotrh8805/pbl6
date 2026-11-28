@@ -73,10 +73,6 @@ export const addClassroomLesson = async (classroomId: number, input: AddLessonIn
     return res.data;
 };
 
-export const deleteClassroomLesson = async (classroomId: number, lessonId: number): Promise<void> => {
-    await apiClient.delete(`/classrooms/${classroomId}/lessons/${lessonId}`);
-};
-
 export const fetchLessonSubmissions = async (classroomId: number, lessonId: number): Promise<LessonSubmission[]> => {
     const res = await apiClient.get<LessonSubmission[]>(`/classrooms/${classroomId}/lessons/${lessonId}/submissions`);
     return res.data;

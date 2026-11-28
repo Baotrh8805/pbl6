@@ -143,14 +143,15 @@ export const KpiDetailModal: React.FC<KpiDetailModalProps> = ({
   reviews,
   currentLevel,
 }) => {
-  const [activeTab, setActiveTab] = useState<KpiTab>(initialTab);
+  const [tabState, setTabState] = useState<{ open: boolean; initial: KpiTab; tab: KpiTab }>({
+    open: isOpen,
+    initial: initialTab,
+    tab: initialTab,
+  });
+  const activeTab =
+    tabState.open === isOpen && tabState.initial === initialTab ? tabState.tab : initialTab;
+  const setActiveTab = (next: KpiTab) => setTabState({ open: isOpen, initial: initialTab, tab: next });
   const navigate = useNavigate();
-
-  React.useEffect(() => {
-    if (isOpen) {
-      setActiveTab(initialTab);
-    }
-  }, [isOpen, initialTab]);
 
   const weekTotal = metrics.reviewsLast7Days.reduce((a, b) => a + b, 0);
 
@@ -1476,29 +1477,35 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
   const [deckSearchQuery, setDeckSearchQuery] = useState("");
   const [quizSearchQuery, setQuizSearchQuery] = useState("");
   const [studySearchQuery, setStudySearchQuery] = useState("");
-  const [studyHistory, setStudyHistory] = useState<ReviewedCardHistory[]>([]);
-  const [studyLoading, setStudyLoading] = useState(false);
-  const [studyError, setStudyError] = useState(false);
+  const [studyState, setStudyState] = useState<{
+    key: string;
+    cards: ReviewedCardHistory[];
+    done: boolean;
+    error: boolean;
+  }>({ key: "", cards: [], done: false, error: false });
   const selectedReviewCount = activityWords(activity?.days.find((day) => day.day === selectedDate));
+  const studyReqKey = showStudyPopup && selectedReviewCount > 0 ? `${selectedDate}|${selectedReviewCount}` : "";
+  const studyLoading = studyReqKey !== "" && studyState.key !== studyReqKey;
+  const studyHistory = useMemo(
+    () => (studyReqKey !== "" && studyState.key === studyReqKey ? studyState.cards : []),
+    [studyReqKey, studyState]
+  );
+  const studyError = studyReqKey !== "" && studyState.key === studyReqKey && studyState.error;
 
   useEffect(() => {
-    if (!showStudyPopup) return;
-    if (selectedReviewCount === 0) {
-      setStudyHistory([]);
-      setStudyLoading(false);
-      setStudyError(false);
-      return;
-    }
+    if (!studyReqKey) return;
     let cancelled = false;
-    setStudyLoading(true);
-    setStudyError(false);
-    setStudyHistory([]);
     fetchReviewedCards(selectedDate)
-      .then((cards) => { if (!cancelled) setStudyHistory(cards); })
-      .catch(() => { if (!cancelled) setStudyError(true); })
-      .finally(() => { if (!cancelled) setStudyLoading(false); });
-    return () => { cancelled = true; };
-  }, [showStudyPopup, selectedDate, selectedReviewCount]);
+      .then((cards) => {
+        if (!cancelled) setStudyState({ key: studyReqKey, cards, done: true, error: false });
+      })
+      .catch(() => {
+        if (!cancelled) setStudyState({ key: studyReqKey, cards: [], done: true, error: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [studyReqKey, selectedDate]);
 
 
   useEffect(() => {
@@ -1597,9 +1604,9 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
 
   // Chi tiết ngày đang được chọn
   const dayActivity = activityMap.get(selectedDate);
-  const dayQuizzes = quizMap.get(selectedDate) ?? [];
-  const dayCreatedDecks = decksCreatedMap.get(selectedDate) ?? [];
-  const dayUpdatedDecks = decksUpdatedMap.get(selectedDate) ?? [];
+  const dayQuizzes = useMemo(() => quizMap.get(selectedDate) ?? [], [quizMap, selectedDate]);
+  const dayCreatedDecks = useMemo(() => decksCreatedMap.get(selectedDate) ?? [], [decksCreatedMap, selectedDate]);
+  const dayUpdatedDecks = useMemo(() => decksUpdatedMap.get(selectedDate) ?? [], [decksUpdatedMap, selectedDate]);
   const hasActivityOnSelectedDay =
     (activityWords(dayActivity)) > 0 || dayQuizzes.length > 0 || dayCreatedDecks.length > 0;
 

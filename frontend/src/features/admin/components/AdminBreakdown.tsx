@@ -86,28 +86,28 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
             {extDone > 0 && (
               <div
                 style={{ width: `${donePct}%` }}
-                className="bg-secondary transition-all duration-500"
+                className="bg-secondary transition-colors"
                 title={`Hoàn thành: ${extDone} (${donePct}%)`}
               />
             )}
             {extRunning > 0 && (
               <div
                 style={{ width: `${runningPct}%` }}
-                className="bg-primary-container transition-all duration-500"
+                className="bg-primary-container transition-colors"
                 title={`Đang chạy: ${extRunning} (${runningPct}%)`}
               />
             )}
             {extFailed > 0 && (
               <div
                 style={{ width: `${failedPct}%` }}
-                className="bg-error transition-all duration-500"
+                className="bg-error transition-colors"
                 title={`Thất bại: ${extFailed} (${failedPct}%)`}
               />
             )}
             {extOther > 0 && (
               <div
                 style={{ width: `${otherPct}%` }}
-                className="bg-surface-container-highest transition-all duration-500"
+                className="bg-surface-container-highest transition-colors"
                 title={`Khác/Chờ: ${extOther} (${otherPct}%)`}
               />
             )}
@@ -168,7 +168,7 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
               <div className="h-2 w-full rounded-full bg-surface-container-low overflow-hidden">
                 <div
                   style={{ width: `${userActive7dPct}%` }}
-                  className="h-full bg-secondary rounded-full transition-all duration-500"
+                  className="h-full bg-secondary rounded-full transition-colors"
                 />
               </div>
             </div>
@@ -184,7 +184,7 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
               <div className="h-2 w-full rounded-full bg-surface-container-low overflow-hidden">
                 <div
                   style={{ width: `${userPremiumPct}%` }}
-                  className="h-full bg-primary-container rounded-full transition-all duration-500"
+                  className="h-full bg-primary-container rounded-full transition-colors"
                 />
               </div>
             </div>
@@ -200,7 +200,7 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
               <div className="h-2 w-full rounded-full bg-surface-container-low overflow-hidden">
                 <div
                   style={{ width: `${userLockedPct}%` }}
-                  className={`h-full rounded-full transition-all duration-500 ${
+                  className={`h-full rounded-full transition-colors ${
                     users.locked > 0 ? "bg-error" : "bg-outline"
                   }`}
                 />
@@ -241,7 +241,7 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
               <div className="h-2 w-full rounded-full bg-surface-container-low overflow-hidden">
                 <div
                   style={{ width: `${deckPublicPct}%` }}
-                  className="h-full bg-primary-container rounded-full transition-all duration-500"
+                  className="h-full bg-primary-container rounded-full transition-colors"
                 />
               </div>
             </div>
@@ -257,7 +257,7 @@ export const AdminBreakdown: React.FC<AdminBreakdownProps> = ({ stats }) => {
               <div className="h-2 w-full rounded-full bg-surface-container-low overflow-hidden">
                 <div
                   style={{ width: `${deckOfficialPct}%` }}
-                  className="h-full bg-secondary rounded-full transition-all duration-500"
+                  className="h-full bg-secondary rounded-full transition-colors"
                 />
               </div>
             </div>

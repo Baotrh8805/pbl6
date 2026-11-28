@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 /**
@@ -7,7 +7,7 @@ import { useSearchParams } from "react-router-dom";
  */
 export function useAdminQuery(defaults: Record<string, string> = {}) {
   const [params, setParams] = useSearchParams();
-  const get = (key: string): string => params.get(key) ?? defaults[key] ?? "";
+  const get = useCallback((key: string): string => params.get(key) ?? defaults[key] ?? "", [params, defaults]);
   const page = Number(params.get("page") ?? 0) || 0;
   const size = Number(params.get("size") ?? defaults["size"] ?? 10) || 10;
 
@@ -31,5 +31,28 @@ export function useAdminQuery(defaults: Record<string, string> = {}) {
 
   /** Khoá để useAsync nhận ra thay đổi (chuỗi query đã sắp xếp). */
   const key = params.toString();
-  return { get, page, size, set, setPage, setSize, key };
+  return useMemo(() => ({ get, page, size, set, setPage, setSize, key }), [get, page, size, set, setPage, setSize, key]);
+}
+
+/** Đồng bộ ô tìm kiếm với URL query param và debounce trước khi cập nhật URL. */
+export function useDebouncedQueryParam(
+  q: ReturnType<typeof useAdminQuery>,
+  key = "q",
+  delayMs = 350
+): [string, (value: string) => void] {
+  const urlVal = q.get(key);
+  const [state, setState] = useState({ synced: urlVal, draft: urlVal });
+  const draft = state.synced === urlVal ? state.draft : urlVal;
+
+  useEffect(() => {
+    const trimmed = draft.trim();
+    if (trimmed === urlVal) return;
+    const timer = setTimeout(() => {
+      q.set({ [key]: trimmed || undefined });
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [draft, urlVal, q, key, delayMs]);
+
+  const setDraft = useCallback((next: string) => setState({ synced: urlVal, draft: next }), [urlVal]);
+  return [draft, setDraft];
 }
