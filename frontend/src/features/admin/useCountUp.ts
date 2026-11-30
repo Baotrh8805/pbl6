@@ -1,49 +1,47 @@
 import { useState, useEffect, useRef } from "react";
+import gsap from "gsap";
 
 /**
- * Hook đếm số tăng dần nhẹ nhàng bằng requestAnimationFrame (mặc định 600ms).
- * Chỉ chạy animation lần đầu khi mount/nhận giá trị; tôn trọng prefers-reduced-motion.
+ * Hook đếm số tăng dần siêu mượt bằng GSAP Tween (mặc định 0.8s, ease: "power2.out").
+ * Tự động cập nhật mượt mà khi target thay đổi; tôn trọng prefers-reduced-motion.
  */
-export const useCountUp = (target: number, durationMs = 600): number => {
-  const [displayValue, setDisplayValue] = useState(target);
+export const useCountUp = (target: number, durationSec = 0.8): number => {
+  const [animatedValue, setAnimatedValue] = useState(target);
+  const valRef = useRef({ val: 0 });
   const isFirstRun = useRef(true);
 
-  useEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const shouldSkip = prefersReducedMotion || !Number.isFinite(target) || target <= 0;
 
-    if (prefersReducedMotion || !isFirstRun.current || !Number.isFinite(target) || target <= 0) {
-      setDisplayValue(target);
+  useEffect(() => {
+    if (shouldSkip) {
+      valRef.current.val = target;
       return;
     }
 
+    const startVal = isFirstRun.current ? 0 : valRef.current.val;
     isFirstRun.current = false;
-    let startTimestamp: number | null = null;
-    let animId: number;
+    valRef.current.val = startVal;
 
-    const step = (now: number) => {
-      if (!startTimestamp) startTimestamp = now;
-      const elapsed = now - startTimestamp;
-      const progress = Math.min(1, elapsed / durationMs);
-      // easeOutExpo
-      const ease = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
-      const current = Math.round(target * ease);
-      setDisplayValue(current);
+    const tween = gsap.to(valRef.current, {
+      val: target,
+      duration: durationSec,
+      ease: "power2.out",
+      onUpdate: () => {
+        setAnimatedValue(Math.round(valRef.current.val));
+      },
+      onComplete: () => {
+        setAnimatedValue(target);
+      },
+    });
 
-      if (progress < 1) {
-        animId = requestAnimationFrame(step);
-      } else {
-        setDisplayValue(target);
-      }
-    };
-
-    animId = requestAnimationFrame(step);
     return () => {
-      if (animId) cancelAnimationFrame(animId);
+      tween.kill();
     };
-  }, [target, durationMs]);
+  }, [target, durationSec, shouldSkip]);
 
-  return displayValue;
+  return shouldSkip ? target : animatedValue;
 };

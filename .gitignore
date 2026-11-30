@@ -87,3 +87,10 @@ desktop.ini
 docs/**/browser-profile/
 ai-service/app/extract/data/jmdict.sqlite
 *.sqlite
+
+# ==============================================================================
+# AI Assistants, Agent Customizations & Local Tooling
+# ==============================================================================
+.agents/
+.codegraph/
+.gemini/

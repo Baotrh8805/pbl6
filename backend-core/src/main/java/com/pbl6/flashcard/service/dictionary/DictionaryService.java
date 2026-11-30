@@ -529,6 +529,7 @@ public class DictionaryService {
             if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
             return "AI_DOWN";
         }
+        if (res == null) return "AI_DOWN";
         String model = res.path("model").asText(null);
         String term = text(e, "headKanji", text(e, "headKana", key.kanji()));
         for (JsonNode it : res.path("items")) {

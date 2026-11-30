@@ -3,7 +3,6 @@ import { dayKey } from "../lib/learningStats.ts";
 import { parseAttemptState } from "./studyService.ts";
 import type {
     ActivateLearningPathDto,
-    CreateLearningPathInput,
     CreateRemedialDto,
     RemedialPreview,
     ExtractionItem,
@@ -65,39 +64,6 @@ export interface PathProgressHistory {
 }
 export const fetchPathProgressHistory = async (id: string): Promise<PathProgressHistory> =>
     (await apiClient.get<PathProgressHistory>(`${pathUrl(id)}/progress-history`, dated())).data;
-
-/**
- * Tạo lộ trình: multipart với `file` HOẶC `text`, `days`, `title` nếu có, `options` dạng chuỗi JSON.
- * `startDate` luôn gửi (mặc định hôm nay theo máy khách) để ngày bắt đầu không phụ thuộc múi giờ server;
- * `dailyCap` / `studyDays` (2.0) chỉ gửi khi người dùng chọn, server dùng mặc định cấu hình.
- * Ghi đè Content-Type để trình duyệt tự gắn boundary (xem extractionService).
- */
-export const createLearningPath = async ({
-    file,
-    text,
-    days,
-    title,
-    startDate,
-    options,
-    dailyCap,
-    studyDays,
-}: CreateLearningPathInput): Promise<LearningPath> => {
-    const form = new FormData();
-    if (file) form.append("file", file, file.name);
-    else if (text != null) form.append("text", text);
-    form.append("days", String(days));
-    if (title) form.append("title", title);
-    form.append("startDate", startDate || clientDate());
-    if (dailyCap != null) form.append("dailyCap", String(dailyCap));
-    if (studyDays) form.append("studyDays", studyDays);
-    form.append("options", JSON.stringify(options));
-    return (
-        await apiClient.post<LearningPath>("/learning-paths", form, {
-            headers: { "Content-Type": "multipart/form-data" },
-            timeout: 60_000,
-        })
-    ).data;
-};
 
 export interface CreateCurriculumCardInput {
     term: string;

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
 import { startClassroomQuiz, submitClassroomQuiz } from "../services/classroomService";
 import type { QuizStartResponse, QuizSubmissionResult } from "../types/classroom.types";
 
@@ -20,22 +22,21 @@ export const ClassroomQuizPage: React.FC = () => {
     const [result, setResult] = useState<QuizSubmissionResult | null>(null);
 
     // Ref để tính thời gian làm bài thực tế
-    const startTimeRef = useRef<number>(Date.now());
-    const timerRef = useRef<any>(null);
+    const startTimeRef = useRef<number>(0);
+    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     // Bắt đầu bài kiểm tra
     useEffect(() => {
         if (!classroomId || !quizId) return;
 
         let isMounted = true;
-        setLoading(true);
-        setError(null);
 
         startClassroomQuiz(Number(classroomId), Number(quizId))
             .then((data) => {
                 if (!isMounted) return;
                 setQuizData(data);
                 startTimeRef.current = Date.now();
+                setError(null);
 
                 // Tính thời gian làm bài (giây)
                 const expires = new Date(data.expiresAt).getTime();
@@ -57,6 +58,24 @@ export const ClassroomQuizPage: React.FC = () => {
         };
     }, [classroomId, quizId]);
 
+    const handleAutoSubmit = useCallback(async () => {
+        if (!classroomId || !quizId || !quizData || isSubmitting || result) return;
+        setIsSubmitting(true);
+        const timeSpent = Math.max(1, Math.floor((Date.now() - startTimeRef.current) / 1000));
+        try {
+            const res = await submitClassroomQuiz(Number(classroomId), Number(quizId), {
+                attemptId: quizData.attemptId,
+                timeSpentSeconds: timeSpent,
+                answers: userAnswers,
+            });
+            setResult(res);
+        } catch (err: any) {
+            console.error("Lỗi tự động nộp bài:", err);
+        } finally {
+            setIsSubmitting(false);
+        }
+    }, [classroomId, quizId, quizData, isSubmitting, result, userAnswers]);
+
     // Đếm ngược thời gian
     useEffect(() => {
         if (!quizData || result || timeLeft <= 0) return;
@@ -64,7 +83,7 @@ export const ClassroomQuizPage: React.FC = () => {
         timerRef.current = setInterval(() => {
             setTimeLeft((prev) => {
                 if (prev <= 1) {
-                    clearInterval(timerRef.current);
+                    if (timerRef.current) clearInterval(timerRef.current);
                     // Hết giờ -> Tự động nộp bài
                     void handleAutoSubmit();
                     return 0;
@@ -76,7 +95,7 @@ export const ClassroomQuizPage: React.FC = () => {
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
         };
-    }, [quizData, result, timeLeft]);
+    }, [quizData, result, timeLeft, handleAutoSubmit]);
 
     // Xử lý nộp bài
     const handleSubmitQuiz = async () => {
@@ -101,32 +120,14 @@ export const ClassroomQuizPage: React.FC = () => {
         }
     };
 
-    const handleAutoSubmit = useCallback(async () => {
-        if (!classroomId || !quizId || !quizData || isSubmitting || result) return;
-        setIsSubmitting(true);
-        const timeSpent = Math.max(1, Math.floor((Date.now() - startTimeRef.current) / 1000));
-        try {
-            const res = await submitClassroomQuiz(Number(classroomId), Number(quizId), {
-                attemptId: quizData.attemptId,
-                timeSpentSeconds: timeSpent,
-                answers: userAnswers,
-            });
-            setResult(res);
-        } catch (err: any) {
-            console.error("Lỗi tự động nộp bài:", err);
-        } finally {
-            setIsSubmitting(false);
-        }
-    }, [classroomId, quizId, quizData, isSubmitting, result, userAnswers]);
-
     // Chọn đáp án cho câu hỏi
-    const handleSelectOption = (option: string) => {
+    const handleSelectOption = useCallback((option: string) => {
         if (result || isSubmitting) return;
         setUserAnswers((prev) => ({
             ...prev,
             [currentIndex]: option,
         }));
-    };
+    }, [result, isSubmitting, currentIndex]);
 
     // Phím tắt bàn phím: 1, 2, 3, 4 hoặc A, B, C, D
     useEffect(() => {
@@ -153,7 +154,7 @@ export const ClassroomQuizPage: React.FC = () => {
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [currentIndex, quizData, result, isSubmitting]);
+    }, [currentIndex, quizData, result, isSubmitting, handleSelectOption]);
 
     // Định dạng mm:ss
     const formatTime = (secs: number) => {
@@ -540,43 +541,33 @@ export const ClassroomQuizPage: React.FC = () => {
             </main>
 
             {/* Modal xác nhận nộp bài */}
-            {submitConfirmOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs">
-                    <div className="w-full max-w-md p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-4">
-                        <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                            <span className="material-symbols-outlined text-[28px]">assignment_turned_in</span>
-                        </div>
-                        <div>
-                            <h3 className="text-base font-bold text-slate-900">Xác nhận nộp bài kiểm tra</h3>
-                            <p className="text-xs text-slate-500 mt-1">
-                                Bạn đã hoàn thành <strong>{answeredCount}</strong> / {totalQuestions} câu hỏi.
-                                {answeredCount < totalQuestions && (
-                                    <span className="text-amber-600 block mt-1 font-semibold">
-                                        ⚠️ Còn {totalQuestions - answeredCount} câu bạn chưa trả lời!
-                                    </span>
-                                )}
-                            </p>
-                        </div>
-                        <div className="flex items-center justify-end gap-2 pt-2">
-                            <button
-                                type="button"
-                                onClick={() => setSubmitConfirmOpen(false)}
-                                className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold text-xs transition-colors cursor-pointer"
-                            >
-                                Tiếp tục làm
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => void handleSubmitQuiz()}
-                                disabled={isSubmitting}
-                                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer disabled:opacity-50"
-                            >
-                                {isSubmitting ? "Đang chấm điểm..." : "Nộp bài ngay"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <Modal
+                isOpen={submitConfirmOpen}
+                onClose={() => setSubmitConfirmOpen(false)}
+                title="Xác nhận nộp bài kiểm tra"
+                icon="assignment_turned_in"
+                size="md"
+                closeOnBackdrop={!isSubmitting}
+                footer={
+                    <>
+                        <Button variant="outline" size="sm" onClick={() => setSubmitConfirmOpen(false)} disabled={isSubmitting}>
+                            Tiếp tục làm
+                        </Button>
+                        <Button variant="primary" size="sm" onClick={() => void handleSubmitQuiz()} isLoading={isSubmitting}>
+                            {isSubmitting ? "Đang chấm điểm..." : "Nộp bài ngay"}
+                        </Button>
+                    </>
+                }
+            >
+                <p className="text-body-sm text-on-surface-variant">
+                    Bạn đã hoàn thành <strong className="text-on-surface">{answeredCount}</strong> / {totalQuestions} câu hỏi.
+                    {answeredCount < totalQuestions && (
+                        <span className="text-warning block mt-2 font-semibold">
+                            Còn {totalQuestions - answeredCount} câu bạn chưa trả lời!
+                        </span>
+                    )}
+                </p>
+            </Modal>
         </div>
     );
 };

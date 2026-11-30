@@ -55,7 +55,7 @@ const DetailBody: React.FC<{ id: string; canAct: boolean; onChanged: () => void 
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const detail = latest ?? query.data ?? null;
 
-  if (query.loading && !detail) return <p className="text-on-surface-variant">Đang tải câu hỏi...</p>;
+  if (query.loading && !detail) return <p className="text-on-surface-variant">Đang tải câu hỏi…</p>;
   if (!detail) {
     return (
       <p role="alert" className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-body-sm">
@@ -108,7 +108,7 @@ const DetailBody: React.FC<{ id: string; canAct: boolean; onChanged: () => void 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span lang="ja" className="font-japanese text-title-md font-bold text-on-surface">
-            {detail.term || "—"}
+            {detail.term || "N/A"}
           </span>
           <AdminStatusBadge label={QUESTION_KIND_LABELS[detail.kind]} tone="info" />
           <AdminStatusBadge
@@ -118,12 +118,15 @@ const DetailBody: React.FC<{ id: string; canAct: boolean; onChanged: () => void 
           />
           {detail.generator && <AdminStatusBadge label={`Sinh bởi: ${GENERATOR_LABELS[detail.generator]}`} />}
         </div>
-        <p className="text-on-surface-variant">
-          Bộ thẻ:{" "}
+        <p className="text-on-surface-variant flex flex-wrap items-center gap-1.5">
+          <span>Bộ thẻ:</span>
           <Link to={`/admin/decks/${encodeURIComponent(detail.deckId)}`} className="text-primary font-semibold hover:underline">
             {detail.deckTitle ?? detail.deckId}
-          </Link>{" "}
-          · Cập nhật {formatShort(detail.updatedAt)} · {detail.flagCount} báo lỗi ({detail.openFlags} đang mở)
+          </Link>
+          <span className="text-outline">,</span>
+          <span>Cập nhật {formatShort(detail.updatedAt)}</span>
+          <span className="text-outline">,</span>
+          <span>{detail.flagCount} báo lỗi ({detail.openFlags} đang mở)</span>
         </p>
         {canAct && (
           <div>

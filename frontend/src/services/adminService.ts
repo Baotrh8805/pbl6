@@ -39,13 +39,75 @@ const clean = (p: Params): Params =>
 
 const enc = (v: string | number) => encodeURIComponent(String(v));
 
-// ---------- tổng quan ----------
+// ---------- tổng quan (kèm bộ nhớ đệm và gộp request song song) ----------
 
-export const fetchAdminStats = async (days = 30): Promise<AdminStats> =>
-    (await apiClient.get<AdminStats>("/admin/stats", { params: { days } })).data;
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+}
 
-export const fetchAdminHealth = async (): Promise<AdminHealth> =>
-    (await apiClient.get<AdminHealth>("/admin/health")).data;
+const statsMemoryCache = new Map<number, CacheEntry<AdminStats>>();
+const inFlightStats = new Map<number, Promise<AdminStats>>();
+let healthMemoryCache: CacheEntry<AdminHealth> | null = null;
+let inFlightHealth: Promise<AdminHealth> | null = null;
+
+// TTL 45 giây cho số liệu tổng quan (giúp chuyển qua lại các trang và dải ngày tức thì)
+const STATS_TTL_MS = 45_000;
+
+export const clearAdminStatsCache = (): void => {
+  statsMemoryCache.clear();
+  inFlightStats.clear();
+  healthMemoryCache = null;
+  inFlightHealth = null;
+};
+
+export const fetchAdminStats = async (days = 90, force = false): Promise<AdminStats> => {
+  const now = Date.now();
+  if (!force) {
+    const cached = statsMemoryCache.get(days);
+    if (cached && now - cached.timestamp < STATS_TTL_MS) {
+      return cached.data;
+    }
+    const inFlight = inFlightStats.get(days);
+    if (inFlight) return inFlight;
+  }
+
+  const promise = (async () => {
+    try {
+      const res = (await apiClient.get<AdminStats>("/admin/stats", { params: { days } })).data;
+      statsMemoryCache.set(days, { data: res, timestamp: Date.now() });
+      return res;
+    } finally {
+      inFlightStats.delete(days);
+    }
+  })();
+
+  inFlightStats.set(days, promise);
+  return promise;
+};
+
+export const fetchAdminHealth = async (force = false): Promise<AdminHealth> => {
+  const now = Date.now();
+  if (!force) {
+    if (healthMemoryCache && now - healthMemoryCache.timestamp < STATS_TTL_MS) {
+      return healthMemoryCache.data;
+    }
+    if (inFlightHealth) return inFlightHealth;
+  }
+
+  const promise = (async () => {
+    try {
+      const res = (await apiClient.get<AdminHealth>("/admin/health")).data;
+      healthMemoryCache = { data: res, timestamp: Date.now() };
+      return res;
+    } finally {
+      inFlightHealth = null;
+    }
+  })();
+
+  inFlightHealth = promise;
+  return promise;
+};
 
 // ---------- người dùng ----------
 
@@ -142,7 +204,7 @@ export const fetchAnnouncement = async (): Promise<string> =>
  * Số việc chờ cho badge điều hướng admin (mẹo chờ duyệt, khiếu nại mở, báo lỗi câu hỏi, báo cáo mở).
  * Lấy từ /admin/stats (days=7 cho nhẹ); trường null = backend chưa trả -> không hiện badge.
  */
-export const fetchAdminQueueCounts = async () => queueCounts(await fetchAdminStats(7));
+export const fetchAdminQueueCounts = async () => queueCounts(await fetchAdminStats(90));
 
 // ---------- §3 xác thực email ----------
 

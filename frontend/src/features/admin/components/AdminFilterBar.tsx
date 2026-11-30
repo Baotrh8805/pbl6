@@ -1,7 +1,7 @@
 import React from "react";
 
 export const adminFieldClass =
-  "rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+  "rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 
 export const adminLabelClass =
   "flex flex-col gap-1 text-label-sm text-outline font-semibold";

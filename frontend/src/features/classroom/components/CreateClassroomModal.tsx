@@ -12,6 +12,15 @@ import { STAGE_STEPS, UPLOAD_ACCEPT, UPLOAD_MAX_BYTES } from "@/features/extract
 import { extractErrorMessage } from "@/services/apiClient";
 import type { ExtractionStage } from "@/types/api.types";
 import { parseCurriculumFromFile, type AiCard, type LessonTemplate } from "../aiCurriculumParser";
+import {
+    CLASSROOM_JLPT_LEVELS as JLPT_LEVELS,
+    WEEKDAYS,
+    calculateScheduleDates as calculateDates,
+    filterAndSortDecks,
+    flattenFolders,
+    sumSelectedDeckCards,
+    type DeckSortKey,
+} from "../classroomFormUtils";
 
 interface Props {
     isOpen: boolean;
@@ -28,19 +37,6 @@ export interface AiDeck {
     level: string;
     cards: AiCard[];
 }
-
-
-
-const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1", "ALL"];
-const WEEKDAYS = [
-    { id: 1, label: "T2" },
-    { id: 2, label: "T3" },
-    { id: 3, label: "T4" },
-    { id: 4, label: "T5" },
-    { id: 5, label: "T6" },
-    { id: 6, label: "T7" },
-    { id: 0, label: "CN" },
-];
 
 export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreated }) => {
     const { userProfile } = useAuth();
@@ -80,7 +76,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [assignSearch, setAssignSearch] = useState("");
     const [assignLevelFilter, setAssignLevelFilter] = useState("ALL");
     const [assignFolderFilter, setAssignFolderFilter] = useState("ALL");
-    const [assignSortBy, setAssignSortBy] = useState<"newest" | "oldest" | "cards_desc" | "cards_asc" | "title_asc">("newest");
+    const [assignSortBy, setAssignSortBy] = useState<DeckSortKey>("newest");
     const [assignMode, setAssignMode] = useState<"SPLIT_EVENLY" | "SEQUENTIAL">("SPLIT_EVENLY");
     const [assignAutoRename, setAssignAutoRename] = useState(true);
 
@@ -89,7 +85,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [pickerSearch, setPickerSearch] = useState("");
     const [pickerLevelFilter, setPickerLevelFilter] = useState("ALL");
     const [pickerFolderFilter, setPickerFolderFilter] = useState("ALL");
-    const [pickerSortBy, setPickerSortBy] = useState<"newest" | "oldest" | "cards_desc" | "cards_asc" | "title_asc">("newest");
+    const [pickerSortBy, setPickerSortBy] = useState<DeckSortKey>("newest");
 
     useEffect(() => {
         if (isOpen) {
@@ -98,109 +94,51 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         }
     }, [isOpen]);
 
-    // Làm phẳng danh sách thư mục (hỗ trợ thư mục con nếu có)
-    const allFlatFolders = useMemo(() => {
-        const list: { id: string; title: string }[] = [];
-        const traverse = (nodes: FolderNode[]) => {
-            for (const n of nodes) {
-                list.push({ id: n.id, title: n.title });
-                if (n.children && n.children.length > 0) {
-                    traverse(n.children);
-                }
-            }
-        };
-        traverse(folders);
-        return list;
-    }, [folders]);
-
-    const folderMap = useMemo(() => {
-        const map = new Map<string, string>();
-        for (const f of allFlatFolders) {
-            map.set(f.id, f.title);
-        }
-        return map;
-    }, [allFlatFolders]);
+    const { flatFolders: allFlatFolders, folderMap } = useMemo(() => flattenFolders(folders), [folders]);
 
     // Lọc và sắp xếp bộ thẻ cho Modal phân bổ
-    const filteredDecks = useMemo(() => {
-        return myDecks
-            .filter((d) => {
-                const matchSearch = d.title.toLowerCase().includes(assignSearch.toLowerCase().trim());
-                const matchLevel = assignLevelFilter === "ALL" || d.level?.toUpperCase() === assignLevelFilter;
-                const matchFolder =
-                    assignFolderFilter === "ALL" ||
-                    (assignFolderFilter === "UNASSIGNED" ? !d.folderId : d.folderId === assignFolderFilter);
-                return matchSearch && matchLevel && matchFolder;
-            })
-            .sort((a, b) => {
-                if (assignSortBy === "cards_desc") return (b.cards?.length || 0) - (a.cards?.length || 0);
-                if (assignSortBy === "cards_asc") return (a.cards?.length || 0) - (b.cards?.length || 0);
-                if (assignSortBy === "title_asc") return a.title.localeCompare(b.title);
-                if (assignSortBy === "oldest") return (a.createdAt || "").localeCompare(b.createdAt || "");
-                return (b.createdAt || "").localeCompare(a.createdAt || "");
-            });
-    }, [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy]);
+    const filteredDecks = useMemo(
+        () =>
+            filterAndSortDecks(myDecks, {
+                search: assignSearch,
+                level: assignLevelFilter,
+                folder: assignFolderFilter,
+                sortBy: assignSortBy,
+            }),
+        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy]
+    );
 
     // Lọc và sắp xếp bộ thẻ cho ô chọn riêng của từng buổi học
-    const filteredPickerDecks = useMemo(() => {
-        return myDecks
-            .filter((d) => {
-                const matchSearch = d.title.toLowerCase().includes(pickerSearch.toLowerCase().trim());
-                const matchLevel = pickerLevelFilter === "ALL" || d.level?.toUpperCase() === pickerLevelFilter;
-                const matchFolder =
-                    pickerFolderFilter === "ALL" ||
-                    (pickerFolderFilter === "UNASSIGNED" ? !d.folderId : d.folderId === pickerFolderFilter);
-                return matchSearch && matchLevel && matchFolder;
-            })
-            .sort((a, b) => {
-                if (pickerSortBy === "cards_desc") return (b.cards?.length || 0) - (a.cards?.length || 0);
-                if (pickerSortBy === "cards_asc") return (a.cards?.length || 0) - (b.cards?.length || 0);
-                if (pickerSortBy === "title_asc") return a.title.localeCompare(b.title);
-                if (pickerSortBy === "oldest") return (a.createdAt || "").localeCompare(b.createdAt || "");
-                return (b.createdAt || "").localeCompare(a.createdAt || "");
-            });
-    }, [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy]);
+    const filteredPickerDecks = useMemo(
+        () =>
+            filterAndSortDecks(myDecks, {
+                search: pickerSearch,
+                level: pickerLevelFilter,
+                folder: pickerFolderFilter,
+                sortBy: pickerSortBy,
+            }),
+        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy]
+    );
 
     // Tổng số thẻ của các bộ đã chọn
-    const totalSelectedCards = useMemo(() => {
-        return assignSelectedDeckIds.reduce((sum, did) => {
-            const d = myDecks.find((x) => x.id === did);
-            return sum + (d?.cards?.length || 0);
-        }, 0);
-    }, [assignSelectedDeckIds, myDecks]);
+    const totalSelectedCards = useMemo(
+        () => sumSelectedDeckCards(assignSelectedDeckIds, myDecks),
+        [assignSelectedDeckIds, myDecks]
+    );
 
     const cardsPerLesson = Math.ceil(totalSelectedCards / (lessons.length || 1)) || 1;
 
-    // Hàm tính ngày học thực tế theo lịch tuần
-    const calculateDates = (startStr: string, days: number[], count: number): (string | null)[] => {
-        if (!startStr || days.length === 0) return Array(count).fill(null);
-        const res: (string | null)[] = [];
-        const curr = new Date(startStr);
-        let safety = 0;
-        while (res.length < count && safety < 300) {
-            safety++;
-            const dayOfWeek = curr.getDay();
-            if (days.includes(dayOfWeek)) {
-                res.push(curr.toISOString().split("T")[0]);
-            }
-            curr.setDate(curr.getDate() + 1);
-        }
-        return res;
+    const rescheduleLessons = (nextStart: string, nextDays: number[]) => {
+        if (step !== 2) return;
+        setLessons((prev) => {
+            if (prev.length === 0) return prev;
+            const dates = calculateDates(nextStart, nextDays, prev.length);
+            return prev.map((l, i) => ({
+                ...l,
+                scheduledDate: dates[i] || null,
+            }));
+        });
     };
-
-    // Khi thay đổi ngày bắt đầu hoặc lịch tuần ở Bước 2: Tự động dời lại ngày học cho các buổi
-    useEffect(() => {
-        if (step === 2) {
-            setLessons((prev) => {
-                if (prev.length === 0) return prev;
-                const dates = calculateDates(startDate, selectedDays, prev.length);
-                return prev.map((l, i) => ({
-                    ...l,
-                    scheduledDate: dates[i] || null,
-                }));
-            });
-        }
-    }, [startDate, selectedDays, step]);
 
     const applyExtractedLessons = (templates: LessonTemplate[], requestedWordsPerLesson?: number) => {
         const dates = calculateDates(startDate, selectedDays, templates.length);
@@ -719,7 +657,11 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                     <input
                                         type="date"
                                         value={startDate}
-                                        onChange={(e) => setStartDate(e.target.value)}
+                                        onChange={(e) => {
+                                            const nextStart = e.target.value;
+                                            setStartDate(nextStart);
+                                            rescheduleLessons(nextStart, selectedDays);
+                                        }}
                                         className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white"
                                     />
                                 </div>
@@ -734,9 +676,11 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                 key={w.id}
                                                 type="button"
                                                 onClick={() => {
-                                                    setSelectedDays((prev) =>
-                                                        active ? prev.filter((d) => d !== w.id) : [...prev, w.id]
-                                                    );
+                                                    const nextDays = active
+                                                        ? selectedDays.filter((d) => d !== w.id)
+                                                        : [...selectedDays, w.id];
+                                                    setSelectedDays(nextDays);
+                                                    rescheduleLessons(startDate, nextDays);
                                                 }}
                                                 className={`w-8 h-8 rounded-lg font-bold text-xs flex items-center justify-center transition-all cursor-pointer ${
                                                     active
@@ -1400,12 +1344,32 @@ interface PreviewAiDeckModalProps {
 }
 
 const PreviewAiDeckModal: React.FC<PreviewAiDeckModalProps> = ({ isOpen, onClose, deck, allDecks, onSave, onSwitch, onMoveCard }) => {
-    const [cards, setCards] = useState<AiCard[]>([]);
-    const [title, setTitle] = useState("");
-    const [expandedCell, setExpandedCell] = useState<{ row: number; field: "term" | "reading" | "meaning" } | null>(null);
-    useEffect(() => {
-        if (deck) { setCards([...deck.cards]); setTitle(deck.title); setExpandedCell(null); }
-    }, [deck]);
+    const [editState, setEditState] = useState<{
+        src: AiDeck | null;
+        cards: AiCard[];
+        title: string;
+        expandedCell: { row: number; field: "term" | "reading" | "meaning" } | null;
+    }>({ src: deck, cards: deck ? [...deck.cards] : [], title: deck?.title ?? "", expandedCell: null });
+
+    const cards = editState.src === deck ? editState.cards : (deck ? [...deck.cards] : []);
+    const title = editState.src === deck ? editState.title : (deck?.title ?? "");
+    const expandedCell = editState.src === deck ? editState.expandedCell : null;
+
+    const setCards = (updater: React.SetStateAction<AiCard[]>) =>
+        setEditState((prev) => {
+            const curCards = prev.src === deck ? prev.cards : (deck ? [...deck.cards] : []);
+            const curTitle = prev.src === deck ? prev.title : (deck?.title ?? "");
+            const curExp = prev.src === deck ? prev.expandedCell : null;
+            return { src: deck, cards: typeof updater === "function" ? updater(curCards) : updater, title: curTitle, expandedCell: curExp };
+        });
+    const setExpandedCell = (nextExp: { row: number; field: "term" | "reading" | "meaning" } | null) =>
+        setEditState((prev) => ({
+            src: deck,
+            cards: prev.src === deck ? prev.cards : (deck ? [...deck.cards] : []),
+            title: prev.src === deck ? prev.title : (deck?.title ?? ""),
+            expandedCell: nextExp,
+        }));
+
     if (!deck) return null;
     const currentIndex = allDecks.findIndex((item) => item.tempId === deck.tempId);
     const draft = (): AiDeck => ({ ...deck, title: title.trim() || deck.title, cards });

@@ -159,7 +159,7 @@ export const AdminKnowledgePage: React.FC = () => {
                 <td>
                   <AdminStatusBadge label={knowledgeKindLabel(k.kind)} tone="info" />
                 </td>
-                <td className="font-mono">{k.level ?? <span className="text-outline">—</span>}</td>
+                <td className="font-mono">{k.level ?? <span className="text-outline">N/A</span>}</td>
                 <td className="font-mono">v{k.version}</td>
                 <td className="text-right font-mono">{(k.entryCount ?? 0).toLocaleString("vi-VN")}</td>
                 <td>
@@ -169,7 +169,7 @@ export const AdminKnowledgePage: React.FC = () => {
                     icon={k.status === "ACTIVE" ? "check_circle" : "inventory_2"}
                   />
                 </td>
-                <td className="text-on-surface-variant break-all">{k.uploadedByEmail ?? "—"}</td>
+                <td className="text-on-surface-variant break-all">{k.uploadedByEmail ?? "N/A"}</td>
                 <td className="whitespace-nowrap text-label-sm text-on-surface-variant">{formatShort(k.updatedAt ?? k.createdAt)}</td>
               </tr>
             ))}

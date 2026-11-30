@@ -561,17 +561,6 @@ export interface ActivateLearningPathDto {
     studyDays?: string;
 }
 
-export interface CreateLearningPathInput {
-    file?: File;
-    text?: string;
-    days: number;
-    title?: string;
-    startDate?: string;
-    options: ExtractionOptions;
-    dailyCap?: number;
-    studyDays?: string;
-}
-
 // ----- Lộ trình 2.0: tiến độ, dự báo, phiên học hợp nhất, tóm tắt hôm nay -----
 
 export interface LearningPathCompletion {
@@ -974,8 +963,6 @@ export interface AdminSettings {
 }
 
 // ===== Bản đồ Hán–Việt (F1, proxy /api/nlp/han-viet-graph & han-viet-suggest) =====
-
-export type HanVietNodeType = "reading" | "kanji" | "word";
 
 /** Nút tâm: âm Hán-Việt đang tra (id "r:NHẬT"). */
 export interface HanVietReadingNode {

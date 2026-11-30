@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { ProBadge } from "@/components/ui/ProBadge";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
@@ -22,14 +22,19 @@ export const ClassroomsPage: React.FC = () => {
     const [joinModalOpen, setJoinModalOpen] = useState(false);
     const [joinSuccessMsg, setJoinSuccessMsg] = useState<string | null>(null);
 
-    const loadData = async () => {
+    const fetchLists = useCallback(async () => {
+        const [enrolled, teaching] = await Promise.all([
+            fetchMyEnrolledClassrooms(),
+            isPremium ? fetchMyTeachingClassrooms() : Promise.resolve([]),
+        ]);
+        return { enrolled, teaching };
+    }, [isPremium]);
+
+    const loadData = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const [enrolled, teaching] = await Promise.all([
-                fetchMyEnrolledClassrooms(),
-                isPremium ? fetchMyTeachingClassrooms() : Promise.resolve([]),
-            ]);
+            const { enrolled, teaching } = await fetchLists();
             setEnrolledList(enrolled);
             setTeachingList(teaching);
             if (isPremium && teaching.length > 0 && enrolled.length === 0) {
@@ -40,11 +45,30 @@ export const ClassroomsPage: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [fetchLists, isPremium]);
 
     useEffect(() => {
-        void loadData();
-    }, [isPremium]);
+        let active = true;
+        void fetchLists()
+            .then(({ enrolled, teaching }) => {
+                if (!active) return;
+                setEnrolledList(enrolled);
+                setTeachingList(teaching);
+                if (isPremium && teaching.length > 0 && enrolled.length === 0) {
+                    setActiveTab("teaching");
+                }
+                setError(null);
+            })
+            .catch((err: any) => {
+                if (active) setError(err.message || "Không thể tải danh sách lớp học.");
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [fetchLists, isPremium]);
 
     const handleCreated = (id: number) => {
         void loadData();

@@ -9,7 +9,6 @@ import { useAsync } from "@/lib/useAsync";
 import { isDue } from "@/lib/srs";
 import { Ruby } from "@/lib/ja";
 import { canSpeak, speak } from "@/lib/speech";
-import { Button } from "@/components/ui/Button";
 import { CardModal } from "@/features/decks/components/DeckModals";
 import { ShareDeckModal } from "@/features/decks/components/ShareDeckModal";
 import { downloadDeckExport } from "@/services/deckShareService";

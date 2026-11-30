@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
+import { useDialog } from "@/components/ui/dialogContext";
+import { useAuth } from "@/context/useAuth";
+import { getCommentLockStatus } from "@/lib/moderation";
+import { JLPT_LEVELS } from "@/lib/deckUtils";
 import { EditClassroomModal } from "@/features/classroom/components/EditClassroomModal";
 import { CreateClassroomQuizModal } from "@/features/classroom/components/CreateClassroomQuizModal";
 import {
@@ -19,7 +23,6 @@ import {
     addAnnouncementComment,
     deleteAnnouncementComment,
     fetchClassroomQuizzes,
-    createClassroomQuiz,
     deleteClassroomQuiz,
     fetchQuizSubmissions,
     fetchClassroomLeaderboard,
@@ -37,11 +40,12 @@ import type {
 } from "@/types/classroom.types";
 import type { Deck } from "@/types/api.types";
 
-const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1"];
-
 export const ClassroomDetailPage: React.FC = () => {
     const { id = "" } = useParams();
     const classroomId = Number(id);
+    const dialog = useDialog();
+    const { userProfile, refreshProfile } = useAuth();
+    const lockStatus = getCommentLockStatus(userProfile?.commentLockedUntil);
 
     const [classroom, setClassroom] = useState<Classroom | null>(null);
     const [loading, setLoading] = useState(true);
@@ -92,11 +96,9 @@ export const ClassroomDetailPage: React.FC = () => {
 
     // Bảng xếp hạng lớp học
     const [leaderboard, setLeaderboard] = useState<LeaderboardMember[]>([]);
-    const [loadingLeaderboard, setLoadingLeaderboard] = useState(false);
 
     // Tab Bảng tin
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-    const [loadingAnnouncements, setLoadingAnnouncements] = useState(false);
     const [newPostTitle, setNewPostTitle] = useState("");
     const [newPostContent, setNewPostContent] = useState("");
     const [newPostPinned, setNewPostPinned] = useState(false);
@@ -104,86 +106,128 @@ export const ClassroomDetailPage: React.FC = () => {
     const [commentTexts, setCommentTexts] = useState<Record<number, string>>({});
     const [sendingComment, setSendingComment] = useState<Record<number, boolean>>({});
 
-    const loadClassroom = async () => {
+    const applyClassroomData = useCallback(async (data: Classroom) => {
+        setClassroom(data);
+        setEditName(data.name);
+        setEditDesc(data.description || "");
+        setEditJlpt(data.jlptLevel || "N5");
+        setEditPrivacy(data.privacy);
+        setEditMaxStudents(data.maxStudents || 30);
+
+        try {
+            if (data.isOwner) {
+                const [pending, approved, quizList, decks] = await Promise.all([
+                    fetchPendingMembers(classroomId).catch(() => []),
+                    fetchApprovedMembers(classroomId).catch(() => []),
+                    fetchClassroomQuizzes(classroomId).catch(() => []),
+                    fetchDecks().catch(() => []),
+                ]);
+                setPendingMembers(pending);
+                setApprovedMembers(approved);
+                setQuizzes(quizList);
+                if (decks && decks.length > 0) {
+                    setMyDecks(decks);
+                }
+            } else {
+                const [approved, quizList] = await Promise.all([
+                    fetchApprovedMembers(classroomId).catch(() => []),
+                    fetchClassroomQuizzes(classroomId).catch(() => []),
+                ]);
+                setApprovedMembers(approved);
+                setQuizzes(quizList);
+            }
+        } catch (memberErr) {
+            console.warn("Lỗi nạp thành viên / quizzes:", memberErr);
+        }
+    }, [classroomId]);
+
+    const loadClassroom = useCallback(async () => {
         if (!classroomId) return;
         setLoading(true);
         setError(null);
         try {
             const data = await fetchClassroomDetail(classroomId);
-            setClassroom(data);
-            setEditName(data.name);
-            setEditDesc(data.description || "");
-            setEditJlpt(data.jlptLevel || "N5");
-            setEditPrivacy(data.privacy);
-            setEditMaxStudents(data.maxStudents || 30);
-
-            try {
-                if (data.isOwner) {
-                    const [pending, approved, quizList, decks] = await Promise.all([
-                        fetchPendingMembers(classroomId).catch(() => []),
-                        fetchApprovedMembers(classroomId).catch(() => []),
-                        fetchClassroomQuizzes(classroomId).catch(() => []),
-                        fetchDecks().catch(() => []),
-                    ]);
-                    setPendingMembers(pending);
-                    setApprovedMembers(approved);
-                    setQuizzes(quizList);
-                    if (decks && decks.length > 0) {
-                        setMyDecks(decks);
-                    }
-                } else {
-                    const [approved, quizList] = await Promise.all([
-                        fetchApprovedMembers(classroomId).catch(() => []),
-                        fetchClassroomQuizzes(classroomId).catch(() => []),
-                    ]);
-                    setApprovedMembers(approved);
-                    setQuizzes(quizList);
-                }
-            } catch (memberErr) {
-                console.warn("Lỗi nạp thành viên / quizzes:", memberErr);
-            }
+            await applyClassroomData(data);
         } catch (err: any) {
             console.error("[ClassroomDetail] Lỗi tải chi tiết lớp học:", err);
             setError(err.response?.data?.message || err.message || "Không thể tải thông tin lớp học.");
         } finally {
             setLoading(false);
         }
-    };
+    }, [classroomId, applyClassroomData]);
 
     useEffect(() => {
-        void loadClassroom();
-    }, [classroomId]);
+        if (!classroomId) return;
+        let active = true;
+        void fetchClassroomDetail(classroomId)
+            .then((data) => (active ? applyClassroomData(data) : undefined))
+            .then(() => {
+                if (active) setError(null);
+            })
+            .catch((err: any) => {
+                if (!active) return;
+                console.error("[ClassroomDetail] Lỗi tải chi tiết lớp học:", err);
+                setError(err.response?.data?.message || err.message || "Không thể tải thông tin lớp học.");
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [classroomId, applyClassroomData]);
 
+    const myDecksCount = myDecks.length;
     // Khi giáo viên mở modal thêm buổi học hoặc tạo quiz, nạp danh sách bộ thẻ của giáo viên
     useEffect(() => {
-        if ((addLessonModalOpen || createQuizModalOpen) && myDecks.length === 0) {
+        if ((addLessonModalOpen || createQuizModalOpen) && myDecksCount === 0) {
             void fetchDecks()
                 .then((d) => setMyDecks(d || []))
                 .catch(() => {});
         }
-    }, [addLessonModalOpen, createQuizModalOpen]);
+    }, [addLessonModalOpen, createQuizModalOpen, myDecksCount]);
+
+    const [loadedLeaderboardFor, setLoadedLeaderboardFor] = useState<string | null>(null);
+    const [loadedAnnouncementsFor, setLoadedAnnouncementsFor] = useState<string | null>(null);
+    const lbKey = activeTab === "leaderboard" && classroomId ? String(classroomId) : null;
+    const annKey = activeTab === "announcements" && classroomId ? String(classroomId) : null;
 
     // Nạp Bảng xếp hạng khi mở Tab Bảng xếp hạng
     useEffect(() => {
-        if (activeTab === "leaderboard" && classroomId) {
-            setLoadingLeaderboard(true);
-            void fetchClassroomLeaderboard(classroomId)
-                .then((data) => setLeaderboard(data || []))
-                .catch((e) => console.warn("Lỗi nạp bảng xếp hạng:", e))
-                .finally(() => setLoadingLeaderboard(false));
-        }
-    }, [activeTab, classroomId]);
+        if (!lbKey) return;
+        let active = true;
+        void fetchClassroomLeaderboard(Number(lbKey))
+            .then((data) => {
+                if (active) setLeaderboard(data || []);
+            })
+            .catch((e) => console.warn("Lỗi nạp bảng xếp hạng:", e))
+            .finally(() => {
+                if (active) setLoadedLeaderboardFor(lbKey);
+            });
+        return () => {
+            active = false;
+        };
+    }, [lbKey]);
 
     // Nạp Bảng tin khi mở Tab Bảng tin
     useEffect(() => {
-        if (activeTab === "announcements" && classroomId) {
-            setLoadingAnnouncements(true);
-            void fetchAnnouncements(classroomId)
-                .then((data) => setAnnouncements(data || []))
-                .catch((e) => console.warn("Lỗi nạp bảng tin:", e))
-                .finally(() => setLoadingAnnouncements(false));
-        }
-    }, [activeTab, classroomId]);
+        if (!annKey) return;
+        let active = true;
+        void fetchAnnouncements(Number(annKey))
+            .then((data) => {
+                if (active) setAnnouncements(data || []);
+            })
+            .catch((e) => console.warn("Lỗi nạp bảng tin:", e))
+            .finally(() => {
+                if (active) setLoadedAnnouncementsFor(annKey);
+            });
+        return () => {
+            active = false;
+        };
+    }, [annKey]);
+
+    const loadingLeaderboard = lbKey !== null && loadedLeaderboardFor !== lbKey;
+    const loadingAnnouncements = annKey !== null && loadedAnnouncementsFor !== annKey;
 
     const handleCopyCode = () => {
         if (!classroom?.code) return;
@@ -278,41 +322,6 @@ export const ClassroomDetailPage: React.FC = () => {
         return `Buổi ${l.orderIndex}: ${trimmed}`;
     };
 
-    // Helper trích xuất dải thẻ từ tiêu đề buổi học
-    const extractLessonRange = (title?: string | null): { start: number; end: number; count: number } | null => {
-        if (!title) return null;
-        const m = title.match(/(\d+)\s*-\s*(\d+)/);
-        if (!m) return null;
-        const start = parseInt(m[1], 10);
-        const end = parseInt(m[2], 10);
-        if (isNaN(start) || isNaN(end) || start <= 0 || end < start) return null;
-        return { start, end, count: end - start + 1 };
-    };
-
-    // Đếm số thẻ của một buổi học cụ thể
-    const getCardsCountForLesson = (lesson: ClassroomLesson): number => {
-        const range = extractLessonRange(lesson.title);
-        if (range) return range.count;
-        if (!lesson.deckIds || lesson.deckIds.length === 0) return 0;
-        return myDecks
-            .filter((d) => lesson.deckIds?.includes(d.id))
-            .reduce((sum, d) => sum + (d.cards?.length || 0), 0);
-    };
-
-    // Đếm số thẻ tích lũy cuốn chiếu từ Buổi 1 đến buổi mục tiêu
-    const getCardsCountForCumulative = (targetLesson: ClassroomLesson): number => {
-        const targetIdx = lessons.findIndex((l) => l.id === targetLesson.id);
-        if (targetIdx === -1) return getCardsCountForLesson(targetLesson);
-        return lessons
-            .slice(0, targetIdx + 1)
-            .reduce((sum, l) => sum + getCardsCountForLesson(l), 0);
-    };
-
-    // Đếm tổng số thẻ của tất cả các buổi học trong lớp
-    const getCardsCountForClassroomAll = (): number => {
-        return lessons.reduce((sum, l) => sum + getCardsCountForLesson(l), 0);
-    };
-
     // Mở modal tạo bài kiểm tra riêng
     const handleOpenCreateQuizModal = (lesson?: ClassroomLesson) => {
         setSelectedQuizLesson(lesson || null);
@@ -388,8 +397,23 @@ export const ClassroomDetailPage: React.FC = () => {
     };
 
     const handleSendComment = async (announcementId: number) => {
+        if (lockStatus.isLocked) {
+            void dialog.alert({
+                title: "Bị khoá tính năng bình luận",
+                message: lockStatus.message,
+                tone: "warning",
+            });
+            return;
+        }
         const text = commentTexts[announcementId]?.trim();
-        if (!text) return;
+        if (!text) {
+            void dialog.alert({
+                title: "Thông báo",
+                message: "Vui lòng nhập nội dung bình luận.",
+                tone: "info",
+            });
+            return;
+        }
         setSendingComment((prev) => ({ ...prev, [announcementId]: true }));
         try {
             const cm = await addAnnouncementComment(classroomId, announcementId, text);
@@ -403,7 +427,15 @@ export const ClassroomDetailPage: React.FC = () => {
             );
             setCommentTexts((prev) => ({ ...prev, [announcementId]: "" }));
         } catch (err: any) {
-            alert(err.message || "Không thể gửi bình luận");
+            const msg = err.message || "Không thể gửi bình luận";
+            void dialog.alert({
+                title: "Không thể gửi bình luận",
+                message: msg,
+                tone: "error",
+            });
+            if (/khoá bình luận|cấm bình luận|COMMENT_LOCKED/i.test(msg)) {
+                void refreshProfile?.();
+            }
         } finally {
             setSendingComment((prev) => ({ ...prev, [announcementId]: false }));
         }
@@ -1471,7 +1503,7 @@ export const ClassroomDetailPage: React.FC = () => {
                                             />
                                             <button
                                                 type="button"
-                                                disabled={sendingComment[post.id] || !commentTexts[post.id]?.trim()}
+                                                disabled={sendingComment[post.id]}
                                                 onClick={() => void handleSendComment(post.id)}
                                                 className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs transition-colors cursor-pointer"
                                             >

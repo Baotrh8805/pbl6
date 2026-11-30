@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useDialog } from "@/components/ui/dialogContext";
+import { useAuth } from "@/context/useAuth";
 import {
   describeNotification,
   fetchNotifications,
@@ -20,21 +22,74 @@ const timeAgo = (iso: string): string => {
 /** Chuông ở header người học: badge chưa đọc, dropdown 20 mục mới nhất. Tải khi mount và mỗi lần mở. */
 export const NotificationBell: React.FC = () => {
   const navigate = useNavigate();
+  const dialog = useDialog();
+  const { refreshProfile } = useAuth();
   const [open, setOpen] = useState(false);
   const [feed, setFeed] = useState<NotificationFeed>({ items: [], unread: 0 });
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const isInitialRef = useRef(true);
+  const seenIdsRef = useRef<Set<number>>(new Set());
 
   const load = useCallback(() => {
     fetchNotifications()
       .then((f) => {
         setFeed(f);
         setError(null);
+
+        // Báo ngay lập tức khi có thông báo kiểm duyệt / khoá bình luận mới đến
+        if (isInitialRef.current) {
+          isInitialRef.current = false;
+          f.items.forEach((it) => seenIdsRef.current.add(it.id));
+        } else {
+          for (const it of f.items) {
+            if (!seenIdsRef.current.has(it.id) && !it.readAt) {
+              seenIdsRef.current.add(it.id);
+              const d = describeNotification(it);
+              if (it.type === "MOD_COMMENT_LOCKED") {
+                void dialog.alert({
+                  title: "Thông báo cấm bình luận",
+                  message: d.text,
+                  tone: "warning",
+                });
+                void refreshProfile?.();
+              } else if (it.type === "MOD_COMMENT_UNLOCKED") {
+                void dialog.alert({
+                  title: "Mở khoá tính năng bình luận",
+                  message: d.text,
+                  tone: "success",
+                });
+                void refreshProfile?.();
+              } else if (it.type === "MOD_COMMENT_BLOCKED" || it.type === "DICT_COMMENT_HIDDEN") {
+                void dialog.alert({
+                  title: "Thông báo kiểm duyệt",
+                  message: d.text,
+                  tone: "warning",
+                });
+              }
+            }
+          }
+        }
       })
       .catch(() => setError("Không tải được thông báo."));
-  }, []);
+  }, [dialog, refreshProfile]);
 
-  useEffect(load, [load]);
+  // Tự động kiểm tra thông báo định kỳ (8 giây) và khi chuyển lại cửa sổ
+  useEffect(() => {
+    load();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        load();
+      }
+    }, 8000);
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [load]);
+
   useEffect(() => {
     if (open) load();
   }, [open, load]);

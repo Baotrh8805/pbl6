@@ -3,6 +3,7 @@
 import {
   aiLabelText,
   deckRecallText,
+  getCommentLockStatus,
   highlightSpans,
   moderationTone,
   parseModerationStatus,
@@ -51,4 +52,20 @@ export function runModerationChecks(assert: (cond: boolean, msg: string) => void
   assert(deckRecallText({ studied: 0, avgRecall: null, forgettingSoon: 0 }) === null, "Bộ chưa học: không chip");
   assert(deckRecallText({ studied: 5, avgRecall: 0.78, forgettingSoon: 2 }) === "Độ nhớ ≈ 78 % · 2 thẻ sắp quên", "Chip có thẻ sắp quên");
   assert(deckRecallText({ studied: 5, avgRecall: 0.9, forgettingSoon: 0 }) === "Độ nhớ ≈ 90 %", "Chip không có thẻ sắp quên");
+
+  // Kiểm tra tính toán trạng thái khoá bình luận
+  assert(getCommentLockStatus(null).isLocked === false, "null không khoá");
+  assert(getCommentLockStatus(undefined).isLocked === false, "undefined không khoá");
+  const past = new Date(Date.now() - 60000).toISOString();
+  assert(getCommentLockStatus(past).isLocked === false, "Mốc quá khứ không khoá");
+
+  const baseMs = 1700000000000;
+  const future2h = new Date(baseMs + 2 * 3600 * 1000).toISOString();
+  const st2h = getCommentLockStatus(future2h, baseMs);
+  assert(st2h.isLocked === true && st2h.remainingText === "2 giờ", "Khoá tương lai 2 giờ");
+  assert(st2h.message.includes("Bạn đã bị khoá tính năng bình luận, mở khoá trong 2 giờ"), "Nội dung thông báo khoá 2 giờ");
+
+  const future45m = new Date(baseMs + 45 * 60 * 1000).toISOString();
+  const st45m = getCommentLockStatus(future45m, baseMs);
+  assert(st45m.isLocked === true && st45m.remainingText === "45 phút", "Khoá tương lai 45 phút");
 }

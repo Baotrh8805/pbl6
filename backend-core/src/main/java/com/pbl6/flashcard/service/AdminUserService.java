@@ -170,6 +170,9 @@ public class AdminUserService {
                 if (until != null) {
                     notifications.notify(target.getId(), com.pbl6.flashcard.model.Notification.MOD_COMMENT_LOCKED,
                             Map.of("until", until.toString(), "byAdmin", true));
+                } else {
+                    notifications.notify(target.getId(), com.pbl6.flashcard.model.Notification.MOD_COMMENT_UNLOCKED,
+                            Map.of("byAdmin", true));
                 }
             }
         }

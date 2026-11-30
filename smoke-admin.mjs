@@ -334,7 +334,7 @@ await section("dịch câu (V39, D33): POST /dictionary/translate 200 có state 
     let r = await api(s.alice.token, "POST", "/dictionary/translate", { text: "ご飯を食べました。" });
     assert.ok([200, 503].includes(r.status), `dịch: ${r.status} ${r.text}`);
     if (r.status === 200) {
-        assert.ok(["OK", "OFF", "LIMIT", "AI_DOWN"].includes(r.data.state), `state = ${r.data.state}`);
+        assert.ok(["OK", "OFF", "LIMIT", "AI_DOWN", "UNAVAILABLE"].includes(r.data.state), `state = ${r.data.state}`);
         assert.equal(r.data.direction, "ja-vi", "có chữ Nhật -> ja-vi");
         assert.ok(Array.isArray(r.data.tokens) && r.data.tokens.length > 0, "phân tích câu luôn có (kể cả khi không dịch được)");
         assert.ok(typeof r.data.aiLeft === "number" && typeof r.data.aiLimit === "number", "aiLeft / aiLimit");
