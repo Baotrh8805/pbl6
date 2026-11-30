@@ -129,9 +129,25 @@ export function parseReviewActivity(raw: unknown): ReviewActivity | null {
                 if (typeof deck.deckId !== "string" || !deck.deckId.trim()
                     || typeof deck.deckTitle !== "string" || !deck.deckTitle.trim()
                     || words === null || reviews === null) continue;
-                prev.reviewedDecks.push({ deckId: deck.deckId, deckTitle: deck.deckTitle, words, reviews });
+                const item: import("../types/learner.types.ts").DeckReviewActivity = {
+                    deckId: deck.deckId,
+                    deckTitle: deck.deckTitle,
+                    words,
+                    reviews,
+                };
                 const newWords = nonNegInt(deck.newWords);
-                if (newWords !== null) prev.reviewedDecks[prev.reviewedDecks.length - 1].newWords = newWords;
+                if (newWords !== null) item.newWords = newWords;
+                const againCount = nonNegInt(deck.againCount);
+                if (againCount !== null) item.againCount = againCount;
+                const hardCount = nonNegInt(deck.hardCount);
+                if (hardCount !== null) item.hardCount = hardCount;
+                const goodCount = nonNegInt(deck.goodCount);
+                if (goodCount !== null) item.goodCount = goodCount;
+                const easyCount = nonNegInt(deck.easyCount);
+                if (easyCount !== null) item.easyCount = easyCount;
+                const durationMs = nonNegInt(deck.durationMs);
+                if (durationMs !== null) item.durationMs = durationMs;
+                prev.reviewedDecks.push(item);
             }
         }
         byDay.set(d.day, prev);

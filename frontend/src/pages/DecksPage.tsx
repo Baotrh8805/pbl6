@@ -9,6 +9,7 @@ import type { Deck, FolderNode, FolderDto } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { FolderModal } from "@/features/decks/components/DeckModals";
 import { AddExistingDeckModal } from "@/features/decks/components/AddExistingDeckModal";
+import { MergeDecksModal } from "@/features/decks/components/MergeDecksModal";
 import { DeckCard, DeckCardSkeleton } from "@/features/decks/components/DeckCard";
 import { DECK_PERIODS, DECK_SORTS, dueByDeck, filterDecks, isDeckPeriod, isDeckSort, sortDecks } from "@/features/decks/deckListUtils";
 import { useShell } from "@/components/layout/shellContext";
@@ -45,6 +46,7 @@ export const DecksPage: React.FC = () => {
   const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
   const [editingFolder, setEditingFolder] = useState<FolderNode | null>(null);
   const [isAddExistingModalOpen, setIsAddExistingModalOpen] = useState(false);
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
   const [folderForAddExisting, setFolderForAddExisting] = useState<{ id: string; title: string } | null>(null);
 
   const tree = useMemo(() => folderTree || [], [folderTree]);
@@ -181,6 +183,20 @@ export const DecksPage: React.FC = () => {
                 playlist_add
               </span>
               <span>Thêm thẻ có sẵn</span>
+            </button>
+          )}
+
+          {(decksData ?? []).length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setIsMergeModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+              title="Gộp nhiều bộ thẻ thành một bộ mới hoặc nhập vào bộ có sẵn"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-indigo-600">
+                merge
+              </span>
+              <span>Ghép bộ thẻ</span>
             </button>
           )}
 
@@ -595,6 +611,19 @@ export const DecksPage: React.FC = () => {
           onSuccess={() => setRefreshIndex((n) => n + 1)}
         />
       )}
+
+      {/* Merge Decks Modal */}
+      <MergeDecksModal
+        isOpen={isMergeModalOpen}
+        onClose={() => setIsMergeModalOpen(false)}
+        decks={decksData ?? []}
+        folders={tree}
+        defaultFolderId={folderId || null}
+        onMerged={(merged) => {
+          setRefreshIndex((n) => n + 1);
+          navigate(`/decks/${encodeURIComponent(merged.id)}`);
+        }}
+      />
     </section>
   );
 };

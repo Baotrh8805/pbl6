@@ -1,5 +1,6 @@
 package com.pbl6.flashcard.service;
 
+import com.pbl6.flashcard.dto.deck.ReviewRequest;
 import com.pbl6.flashcard.dto.deck.ReviewResponse;
 import com.pbl6.flashcard.model.Review;
 import com.pbl6.flashcard.repository.FlashcardRepository;
@@ -66,6 +67,51 @@ public class ReviewService {
         }
         UUID owned = pathId != null && paths.existsByIdAndUserId(pathId, uid) ? pathId : null;
         return apply(uid, cardId, grade, cram ? "cram" : "flip", reactionMs, owned);
+    }
+
+    /**
+     * Micro-batching review: Xử lý nhiều lượt ôn tập trong 1 transaction duy nhất.
+     * Tối ưu hóa truy vấn: nạp thẻ theo lô, cache quyền truy cập và tận dụng JDBC batching.
+     */
+    @Transactional
+    public List<ReviewResponse> reviewBatch(Long uid, List<ReviewRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return List.of();
+        }
+        int limit = Math.min(requests.size(), 50);
+        List<ReviewRequest> safeRequests = requests.subList(0, limit);
+
+        List<String> cardIds = safeRequests.stream().map(ReviewRequest::cardId).distinct().toList();
+        java.util.Map<String, com.pbl6.flashcard.model.Flashcard> cardMap = flashcardRepository.findAllById(cardIds).stream()
+                .collect(java.util.stream.Collectors.toMap(com.pbl6.flashcard.model.Flashcard::getId, java.util.function.Function.identity(), (a, b) -> a));
+
+        java.util.Map<String, Boolean> deckAccessCache = new java.util.HashMap<>();
+        java.util.Map<UUID, Boolean> pathAccessCache = new java.util.HashMap<>();
+
+        List<ReviewResponse> responses = new java.util.ArrayList<>(safeRequests.size());
+        for (ReviewRequest req : safeRequests) {
+            com.pbl6.flashcard.model.Flashcard card = cardMap.get(req.cardId());
+            if (card == null || card.getDeck() == null) {
+                continue;
+            }
+            boolean canAccess = deckAccessCache.computeIfAbsent(card.getDeck().getId(),
+                    did -> deckService.canView(uid, card.getDeck()));
+            if (!canAccess) {
+                continue;
+            }
+
+            UUID owned = null;
+            if (req.pathId() != null) {
+                boolean pathValid = pathAccessCache.computeIfAbsent(req.pathId(),
+                        pid -> paths.existsByIdAndUserId(pid, uid));
+                if (pathValid) owned = req.pathId();
+            }
+
+            ReviewResponse res = apply(uid, req.cardId(), req.grade(),
+                    Boolean.TRUE.equals(req.cram()) ? "cram" : "flip", req.reactionMs(), owned);
+            responses.add(res);
+        }
+        return responses;
     }
 
     /** Quiz practice trả lời xong thì cập nhật lịch (đúng = good, sai = again). Quiz exam không gọi hàm này. */

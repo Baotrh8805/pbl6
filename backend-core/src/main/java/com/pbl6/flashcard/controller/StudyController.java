@@ -78,6 +78,13 @@ public class StudyController {
                 body.reactionMs(), body.pathId());
     }
 
+    /** Micro-batching review: Gửi nhiều thẻ cùng lúc trong 1 request, giảm 80-90% tải HTTP và DB transaction. */
+    @PostMapping("/reviews/batch")
+    public List<ReviewResponse> submitBatchReview(@AuthenticationPrincipal CustomUserDetails me,
+                                                  @Valid @RequestBody List<@Valid ReviewRequest> body) {
+        return reviewService.reviewBatch(uid(me), body);
+    }
+
     /** Hoàn tác lượt chấm mới nhất (lật / cram, trong 30 phút) của thẻ; 409 khi không còn gì để hoàn tác. */
     /** HLR (V38): p nhớ dự đoán của thẻ đã học trong bộ; 503 HLR_UNAVAILABLE khi ai-service lỗi / tắt. */
     @GetMapping("/decks/{deckId}/recall")

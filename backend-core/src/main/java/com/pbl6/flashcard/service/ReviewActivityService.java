@@ -58,8 +58,11 @@ public class ReviewActivityService {
     @Transactional(readOnly = true)
     public List<ActivityResponse.ReviewedCard> reviewedCards(Long uid, LocalDate day, ZoneId zone) {
         return reviews.reviewedCards(uid, day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant())
-                .stream().map(row -> new ActivityResponse.ReviewedCard(row.getCardId(), row.getDeckId(),
-                        row.getDeckTitle(), row.getTerm(), row.getReading(), row.getMeaning(), row.getReviews())).toList();
+                .stream().map(row -> new ActivityResponse.ReviewedCard(
+                        row.getCardId(), row.getDeckId(), row.getDeckTitle(),
+                        row.getTerm(), row.getReading(), row.getMeaning(), row.getReviews(),
+                        row.getAgainCount(), row.getHardCount(), row.getGoodCount(), row.getEasyCount(),
+                        row.getLastGrade(), row.getReactionMs())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -83,8 +86,11 @@ public class ReviewActivityService {
             active = reviews.activeDays(uid, sqlZone);
             for (var row : reviews.reviewedDecksByDay(uid, from.atStartOfDay(zone).toInstant(), sqlZone)) {
                 decksByDay.computeIfAbsent(row.getDay().toLocalDate(), ignored -> new ArrayList<>())
-                        .add(new ActivityResponse.DeckReview(row.getDeckId(), row.getDeckTitle(),
-                                row.getWords(), row.getReviews(), row.getNewWords()));
+                        .add(new ActivityResponse.DeckReview(
+                                row.getDeckId(), row.getDeckTitle(),
+                                row.getWords(), row.getReviews(), row.getNewWords(),
+                                row.getAgainCount(), row.getHardCount(), row.getGoodCount(), row.getEasyCount(),
+                                row.getDurationMs()));
             }
         } catch (DataAccessException e) {
             if (e.getMostSpecificCause() instanceof SQLException sql && PG_INVALID_PARAMETER.equals(sql.getSQLState())) {

@@ -12,6 +12,12 @@ export interface DeckCardProps {
   dueCount?: number;
   /** Đang xem trong một thư mục: menu có "Đưa ra khỏi thư mục". */
   inFolder?: boolean;
+  /** ID thư mục cha hiện tại để gắn vào URL và chuyển hướng quay lại */
+  folderId?: string;
+  /** URL quay lại khi học hoặc làm quiz xong */
+  returnTo?: string;
+  /** Có hiển thị nút Quiz cạnh nút Ôn tập hay không (mặc định true khi inFolder=true) */
+  showQuiz?: boolean;
   onDelete?: (deck: Deck) => void;
   onRemoveFromFolder?: (deck: Deck) => void;
 }
@@ -38,6 +44,9 @@ export const DeckCard: React.FC<DeckCardProps> = ({
   isNew = false,
   dueCount = 0,
   inFolder = false,
+  folderId,
+  returnTo,
+  showQuiz = inFolder,
   onDelete,
   onRemoveFromFolder,
 }) => {
@@ -75,6 +84,18 @@ export const DeckCard: React.FC<DeckCardProps> = ({
   const owner = deck.access === "owner";
   const hasCards = deck.cards.length > 0;
   const levelClass = LEVEL_BADGES[deck.level] ?? "bg-slate-100 text-slate-800 border-slate-200";
+
+  const effectiveFolderId = folderId || (inFolder ? deck.folderId ?? undefined : undefined);
+  const folderReturnParam = returnTo || (effectiveFolderId ? encodeURIComponent(`/folders?folderId=${encodeURIComponent(effectiveFolderId)}`) : "");
+  const deckPath = effectiveFolderId ? `/decks/${id}?folderId=${encodeURIComponent(effectiveFolderId)}` : `/decks/${id}`;
+
+  const studyUrl = (cram = false) => {
+    const queryParts: string[] = [];
+    if (cram) queryParts.push("cram=1");
+    if (folderReturnParam) queryParts.push(`returnTo=${folderReturnParam}`);
+    return `/decks/${id}/study${queryParts.length ? `?${queryParts.join("&")}` : ""}`;
+  };
+  const quizUrl = `/decks/${id}/quiz${folderReturnParam ? `?returnTo=${folderReturnParam}` : ""}`;
 
   return (
     <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all shadow-xs group ${isNew ? "ring-2 ring-emerald-400" : ""} ${open ? "z-30" : ""}`}>
@@ -142,7 +163,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => go(`/decks/${id}/study${dueCount === 0 ? "?cram=1" : ""}`)}
+                        onClick={() => go(studyUrl(dueCount === 0))}
                         className={`${menuItem} text-slate-800 hover:bg-slate-50`}
                       >
                         <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-blue-600">play_arrow</span>
@@ -151,11 +172,11 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => go(`/decks/${id}/quiz`)}
+                        onClick={() => go(quizUrl)}
                         className={`${menuItem} text-slate-800 hover:bg-slate-50`}
                       >
                         <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-indigo-600">quiz</span>
-                        Kiểm tra
+                        Kiểm tra Quiz
                       </button>
                     </>
                   )}
@@ -232,7 +253,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
         {/* Title & Description */}
         <h2 className="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-blue-600 transition-colors">
           <Link
-            to={`/decks/${id}`}
+            to={deckPath}
             className="focus:outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-blue-500"
           >
             {deck.title}
@@ -250,33 +271,50 @@ export const DeckCard: React.FC<DeckCardProps> = ({
         </span>
 
         {hasCards && (
-          dueCount > 0 ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/decks/${id}/study`);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
-              title="Ôn các thẻ đến hạn hôm nay"
-            >
-              <span>Ôn ngay ({dueCount})</span>
-              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/decks/${id}/study?cram=1`);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer"
-              title="Ôn lại toàn bộ thẻ trong bộ"
-            >
-              <span>Ôn tập</span>
-              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
-            </button>
-          )
+          <div className="flex items-center gap-1.5">
+            {dueCount > 0 ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(studyUrl(false));
+                }}
+                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
+                title="Ôn các thẻ đến hạn hôm nay"
+              >
+                <span>Ôn ngay ({dueCount})</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(studyUrl(true));
+                }}
+                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer"
+                title="Ôn lại toàn bộ thẻ trong bộ"
+              >
+                <span>Ôn tập</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
+              </button>
+            )}
+
+            {showQuiz && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(quizUrl);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors flex items-center gap-1 cursor-pointer"
+                title="Kiểm tra Quiz"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">quiz</span>
+                <span>Quiz</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
     </li>

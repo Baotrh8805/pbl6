@@ -6,6 +6,7 @@ import type {
     DeckDto,
     DeckMember,
     DeckVisibility,
+    MergeDecksRequest,
     SharePermission,
 } from "../types/api.types.ts";
 
@@ -109,3 +110,7 @@ export const suggestDeckLevel = async (
     readings?: string[]
 ): Promise<SuggestLevelResult> =>
     (await apiClient.post<SuggestLevelResult>("/decks/suggest-level", { title, terms, readings })).data;
+
+/** Ghép nhiều bộ thẻ thành một bộ mới hoặc gộp vào bộ thẻ đã có sẵn. */
+export const mergeDecks = async (req: MergeDecksRequest): Promise<Deck> =>
+    (await apiClient.post<Deck>("/decks/merge", req)).data;

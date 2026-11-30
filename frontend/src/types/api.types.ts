@@ -78,6 +78,18 @@ export interface DeckDto {
     allowDuplicate?: boolean;
 }
 
+export interface MergeDecksRequest {
+    sourceDeckIds: string[];
+    targetDeckId?: string | null;
+    newDeckTitle?: string;
+    newDeckDescription?: string;
+    newDeckLevel?: string;
+    folderId?: string | null;
+    skipDuplicates?: boolean;
+    keepProgress?: boolean;
+    deleteSourceDecks?: boolean;
+}
+
 /** DeckShareRepository.Member */
 export interface DeckMember {
     userId: number;

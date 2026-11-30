@@ -264,6 +264,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
         long getWords();
         long getNewWords();
         long getReviews();
+        long getAgainCount();
+        long getHardCount();
+        long getGoodCount();
+        long getEasyCount();
+        long getDurationMs();
     }
 
     interface ReviewedCardRow {
@@ -274,11 +279,23 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
         String getReading();
         String getMeaning();
         long getReviews();
+        long getAgainCount();
+        long getHardCount();
+        long getGoodCount();
+        long getEasyCount();
+        String getLastGrade();
+        long getReactionMs();
     }
 
     @Query(value = """
             SELECT f.id AS "cardId", d.id AS "deckId", d.title AS "deckTitle",
-                   f.term AS "term", f.reading AS "reading", f.meaning AS "meaning", count(*) AS "reviews"
+                   f.term AS "term", f.reading AS "reading", f.meaning AS "meaning", count(*) AS "reviews",
+                   count(*) FILTER (WHERE l.grade = 'again') AS "againCount",
+                   count(*) FILTER (WHERE l.grade = 'hard') AS "hardCount",
+                   count(*) FILTER (WHERE l.grade = 'good') AS "goodCount",
+                   count(*) FILTER (WHERE l.grade = 'easy') AS "easyCount",
+                   (ARRAY_AGG(l.grade ORDER BY l.reviewed_at DESC))[1] AS "lastGrade",
+                   CAST(COALESCE(sum(l.reaction_ms), 0) AS bigint) AS "reactionMs"
             FROM review_logs l
             JOIN flashcards f ON f.id = l.card_id
             JOIN decks d ON d.id = f.deck_id
@@ -301,7 +318,15 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
                    count(DISTINCT l.card_id) FILTER (
                        WHERE CAST(first_review.first_at AT TIME ZONE :zone AS date)
                            = CAST(l.reviewed_at AT TIME ZONE :zone AS date)
-                   ) AS "newWords"
+                   ) AS "newWords",
+                   count(*) FILTER (WHERE l.grade = 'again') AS "againCount",
+                   count(*) FILTER (WHERE l.grade = 'hard') AS "hardCount",
+                   count(*) FILTER (WHERE l.grade = 'good') AS "goodCount",
+                   count(*) FILTER (WHERE l.grade = 'easy') AS "easyCount",
+                   CAST(GREATEST(
+                       COALESCE(sum(l.reaction_ms), 0),
+                       EXTRACT(EPOCH FROM (max(l.reviewed_at) - min(l.reviewed_at))) * 1000 + 4000
+                   ) AS bigint) AS "durationMs"
             FROM review_logs l
             JOIN first_review ON first_review.card_id = l.card_id
             JOIN flashcards f ON f.id = l.card_id

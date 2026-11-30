@@ -112,6 +112,11 @@ export interface DeckReviewActivity {
     words: number;
     newWords?: number;
     reviews: number;
+    againCount?: number;
+    hardCount?: number;
+    goodCount?: number;
+    easyCount?: number;
+    durationMs?: number;
 }
 
 export interface ActivityDay {

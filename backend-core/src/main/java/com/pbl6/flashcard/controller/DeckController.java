@@ -6,6 +6,7 @@ import com.pbl6.flashcard.dto.deck.DeckRequest.Card;
 import com.pbl6.flashcard.dto.deck.DeckResponse;
 import com.pbl6.flashcard.dto.deck.DeckResponse.CardResponse;
 import com.pbl6.flashcard.dto.deck.DistractorsResponse;
+import com.pbl6.flashcard.dto.deck.MergeDecksRequest;
 import com.pbl6.flashcard.dto.deck.QuizCapabilitiesResponse;
 import com.pbl6.flashcard.dto.deck.ShareMemberResponse;
 import com.pbl6.flashcard.dto.deck.ShareRequest;
@@ -88,6 +89,13 @@ public class DeckController {
                                                   @RequestBody(required = false) CloneRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(deckService.cloneDeck(uid(me), deckId, req != null ? req.folderId() : null));
+    }
+
+    /** Ghép nhiều bộ thẻ thành bộ thẻ mới hoặc gộp vào một bộ thẻ có sẵn. */
+    @PostMapping("/merge")
+    public ResponseEntity<DeckResponse> mergeDecks(@AuthenticationPrincipal CustomUserDetails me,
+                                                   @Valid @RequestBody MergeDecksRequest req) {
+        return ResponseEntity.ok(deckService.mergeDecks(uid(me), req));
     }
 
     /** Ghi danh học trực tiếp bộ thẻ công khai dưới dạng lối tắt (VIEWER). Không nhân bản thẻ. */

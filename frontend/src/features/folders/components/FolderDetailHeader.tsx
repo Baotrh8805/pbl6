@@ -34,6 +34,16 @@ export const FolderDetailHeader: React.FC<FolderDetailHeaderProps> = ({
   const navigate = useNavigate();
   // Thư mục người khác chia sẻ / public: chỉ xem & học
   const readOnly = folder.access === "viewer";
+  const parentFolder = breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
+
+  const handleGoBack = () => {
+    if (folder.parentId) {
+      onNavigate(folder.parentId);
+    } else {
+      onNavigate("");
+    }
+  };
+
   const accessLabel = readOnly
     ? `Chia sẻ bởi ${folder.ownerName ?? "người khác"} · Chỉ xem`
     : folder.accessType === "public"
@@ -44,48 +54,64 @@ export const FolderDetailHeader: React.FC<FolderDetailHeaderProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Đường dẫn thư mục"
-        className="flex items-center flex-wrap gap-1.5 text-xs text-on-surface-variant"
-      >
+      {/* Nút Quay lại từng lớp & Breadcrumb */}
+      <div className="flex items-center flex-wrap gap-2.5">
         <button
           type="button"
-          onClick={() => onNavigate("")}
-          className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer hover:underline font-medium"
+          onClick={handleGoBack}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-surface-container hover:bg-surface-container-high hover:text-primary transition-all cursor-pointer shadow-2xs shrink-0 active:scale-95"
+          title={parentFolder ? `Lên thư mục cha: ${parentFolder.title}` : "Quay về Danh sách Thư mục gốc"}
+          aria-label="Quay lại cấp trên"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
-            {readOnly ? "folder_shared" : "folder_special"}
-          </span>
-          {readOnly ? "Được chia sẻ với tôi" : "Thư mục của tôi"}
+          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>{parentFolder ? `Lên: ${parentFolder.title}` : (readOnly ? "Thư mục chia sẻ" : "Thư mục của tôi")}</span>
         </button>
-        {breadcrumbs.map((bc, idx) => {
-          const isLast = idx === breadcrumbs.length - 1;
-          return (
-            <React.Fragment key={bc.id}>
-              <span aria-hidden="true" className="text-outline/50">
-                /
-              </span>
-              <button
-                type="button"
-                disabled={isLast}
-                aria-current={isLast ? "page" : undefined}
-                onClick={() => onNavigate(bc.id)}
-                className={`inline-flex items-center gap-1 transition-colors ${
-                  isLast
-                    ? "font-bold text-primary cursor-default"
-                    : "hover:text-primary cursor-pointer hover:underline font-medium"
-                }`}
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                  folder
+
+        <span aria-hidden="true" className="text-outline/40 select-none">|</span>
+
+        {/* Breadcrumb */}
+        <nav
+          aria-label="Đường dẫn thư mục"
+          className="flex items-center flex-wrap gap-1.5 text-xs text-on-surface-variant min-w-0"
+        >
+          <button
+            type="button"
+            onClick={() => onNavigate("")}
+            className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer hover:underline font-medium"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+              {readOnly ? "folder_shared" : "folder_special"}
+            </span>
+            {readOnly ? "Được chia sẻ với tôi" : "Thư mục của tôi"}
+          </button>
+          {breadcrumbs.map((bc, idx) => {
+            const isLast = idx === breadcrumbs.length - 1;
+            return (
+              <React.Fragment key={bc.id}>
+                <span aria-hidden="true" className="text-outline/50">
+                  /
                 </span>
-                {bc.title}
-              </button>
-            </React.Fragment>
-          );
-        })}
-      </nav>
+                <button
+                  type="button"
+                  disabled={isLast}
+                  aria-current={isLast ? "page" : undefined}
+                  onClick={() => onNavigate(bc.id)}
+                  className={`inline-flex items-center gap-1 transition-colors ${
+                    isLast
+                      ? "font-bold text-primary cursor-default"
+                      : "hover:text-primary cursor-pointer hover:underline font-medium"
+                  }`}
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+                    folder
+                  </span>
+                  {bc.title}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </nav>
+      </div>
 
       {/* Banner thư mục */}
       <div className="p-6 rounded-2xl bg-surface-container-lowest border border-surface-container-high/70 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">

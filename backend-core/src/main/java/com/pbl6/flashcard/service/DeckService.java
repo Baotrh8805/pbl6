@@ -5,6 +5,7 @@ import com.pbl6.flashcard.dto.deck.DeckRequest;
 import com.pbl6.flashcard.dto.deck.DeckResponse;
 import com.pbl6.flashcard.dto.deck.DeckResponse.CardResponse;
 import com.pbl6.flashcard.dto.deck.DistractorsResponse;
+import com.pbl6.flashcard.dto.deck.MergeDecksRequest;
 import com.pbl6.flashcard.dto.deck.QuizCapabilitiesResponse;
 import com.pbl6.flashcard.dto.deck.ShareRequest;
 import com.pbl6.flashcard.dto.deck.SuggestLevelResponse;
@@ -12,6 +13,7 @@ import com.pbl6.flashcard.model.Deck;
 import com.pbl6.flashcard.model.DeckShare;
 import com.pbl6.flashcard.model.Flashcard;
 import com.pbl6.flashcard.model.Folder;
+import com.pbl6.flashcard.model.Review;
 import com.pbl6.flashcard.model.User;
 import com.pbl6.flashcard.dto.deck.ShareMemberResponse;
 import com.pbl6.flashcard.repository.ClassroomMemberRepository;
@@ -292,6 +294,157 @@ public class DeckService {
             copy.getCards().add(card);
         }
         return DeckResponse.of(deckRepository.save(copy), Access.OWNER.json());
+    }
+
+    /**
+     * Ghép nhiều bộ thẻ thành một bộ thẻ mới hoặc gộp vào một bộ thẻ đã có sẵn.
+     * Quy tắc an toàn: Khi gộp vào bộ thẻ đã có sẵn (targetDeckId != null), tuyệt đối không cho phép xóa bộ thẻ nguồn.
+     */
+    @Transactional
+    public DeckResponse mergeDecks(Long uid, MergeDecksRequest req) {
+        boolean isIntoExisting = req.targetDeckId() != null && !req.targetDeckId().isBlank();
+        if (isIntoExisting && Boolean.TRUE.equals(req.deleteSourceDecks())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không thể xóa bộ thẻ gốc khi đang ở chế độ gộp vào bộ thẻ có sẵn.");
+        }
+
+        boolean skipDuplicates = !Boolean.FALSE.equals(req.skipDuplicates());
+        boolean keepProgress = !Boolean.FALSE.equals(req.keepProgress());
+        boolean deleteSources = !isIntoExisting && Boolean.TRUE.equals(req.deleteSourceDecks());
+
+        // Chuẩn hoá danh sách sourceDeckIds, giữ nguyên thứ tự và bỏ trùng ID
+        Set<String> uniqueSourceIds = new java.util.LinkedHashSet<>();
+        for (String id : req.sourceDeckIds()) {
+            if (id != null && !id.isBlank()) {
+                String trimmed = id.trim();
+                if (!isIntoExisting || !trimmed.equals(req.targetDeckId().trim())) {
+                    uniqueSourceIds.add(trimmed);
+                }
+            }
+        }
+
+        if (isIntoExisting && uniqueSourceIds.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cần chọn ít nhất một bộ thẻ nguồn khác với bộ thẻ đích.");
+        }
+        if (!isIntoExisting && uniqueSourceIds.size() < 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cần chọn ít nhất 2 bộ thẻ nguồn để ghép thành bộ thẻ mới.");
+        }
+        if (!isIntoExisting && (req.newDeckTitle() == null || req.newDeckTitle().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng nhập tên cho bộ thẻ mới.");
+        }
+
+        // Kiểm tra quyền trên bộ thẻ đích trước (nếu gộp vào bộ có sẵn)
+        Deck targetDeck = isIntoExisting ? writable(uid, req.targetDeckId().trim()) : null;
+        String targetAccess = targetDeck != null
+                ? access(uid, targetDeck).map(Access::json).orElse(Access.EDITOR.json())
+                : Access.OWNER.json();
+
+        // Đọc và kiểm tra quyền xem trên các bộ thẻ nguồn
+        List<Deck> sourceDecks = new ArrayList<>(uniqueSourceIds.size());
+        for (String srcId : uniqueSourceIds) {
+            sourceDecks.add(readable(uid, srcId));
+        }
+
+        // Thu thập các thuật ngữ đã có sẵn để lọc trùng lặp
+        Set<String> seenTerms = new HashSet<>();
+        if (skipDuplicates && targetDeck != null) {
+            for (Flashcard existing : targetDeck.getCards()) {
+                String norm = normalizeTerm(existing.getTerm());
+                if (norm != null) seenTerms.add(norm);
+            }
+        }
+
+        // Tạo mới deck đích nếu chưa có
+        Deck resultDeck;
+        int nextPos;
+        if (targetDeck != null) {
+            resultDeck = targetDeck;
+            nextPos = targetDeck.getCards().stream()
+                    .map(Flashcard::getPosition)
+                    .filter(Objects::nonNull)
+                    .max(Comparator.naturalOrder())
+                    .orElse(0) + 1;
+        } else {
+            resultDeck = new Deck();
+            resultDeck.setId(UUID.randomUUID().toString());
+            resultDeck.setTitle(req.newDeckTitle().trim());
+            resultDeck.setDescription(req.newDeckDescription() != null ? req.newDeckDescription().trim() : null);
+            resultDeck.setLevel(req.newDeckLevel() != null && !req.newDeckLevel().isBlank()
+                    ? req.newDeckLevel().trim() : "N5");
+            resultDeck.setOwnerId(uid);
+            resultDeck.setFolder(ownedFolder(uid, req.folderId()));
+            nextPos = 1;
+        }
+
+        Map<String, String> oldToNewCardId = new LinkedHashMap<>();
+        for (Deck src : sourceDecks) {
+            List<Flashcard> ordered = src.getCards().stream()
+                    .sorted(Comparator.comparing(Flashcard::getPosition, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .toList();
+            for (Flashcard f : ordered) {
+                String normTerm = normalizeTerm(f.getTerm());
+                if (skipDuplicates && normTerm != null && !seenTerms.add(normTerm)) {
+                    continue;
+                }
+                Flashcard cloned = newCard(resultDeck, new DeckRequest.Card(
+                        null, f.getTerm(), f.getReading(), f.getMeaning(),
+                        f.getLevel(), f.getKind(), f.getReadingSegments(), f.getHanViet(), f.getPos()), nextPos++);
+                if (f.getDistractors() != null) {
+                    cloned.setDistractors(new LinkedHashMap<>(f.getDistractors()));
+                }
+                resultDeck.getCards().add(cloned);
+                oldToNewCardId.put(f.getId(), cloned.getId());
+            }
+        }
+
+        if (targetDeck != null) {
+            resultDeck.touch();
+            resultDeck = deckRepository.save(resultDeck);
+        } else {
+            entityManager.persist(resultDeck);
+        }
+
+        // Sao chép tiến độ SRS (reviews) sang card mới nếu người dùng bật tùy chọn bảo lưu
+        if (keepProgress && !oldToNewCardId.isEmpty()) {
+            List<Review> srcReviews = reviewRepository.findByUserIdAndCardIdIn(uid, oldToNewCardId.keySet());
+            if (!srcReviews.isEmpty()) {
+                List<Review> newReviews = new ArrayList<>(srcReviews.size());
+                for (Review srcRev : srcReviews) {
+                    String newCardId = oldToNewCardId.get(srcRev.getCardId());
+                    if (newCardId == null) continue;
+                    Review copyRev = new Review();
+                    copyRev.setUserId(uid);
+                    copyRev.setCardId(newCardId);
+                    copyRev.setReps(srcRev.getReps());
+                    copyRev.setIntervalDays(srcRev.getIntervalDays());
+                    copyRev.setEase(srcRev.getEase());
+                    copyRev.setDueAt(srcRev.getDueAt());
+                    copyRev.setSeen(srcRev.getSeen());
+                    copyRev.setCorrect(srcRev.getCorrect());
+                    copyRev.setLastReviewedAt(srcRev.getLastReviewedAt());
+                    copyRev.setRecallP(srcRev.getRecallP());
+                    copyRev.setHlrBrake(srcRev.isHlrBrake());
+                    newReviews.add(copyRev);
+                }
+                if (!newReviews.isEmpty()) {
+                    reviewRepository.saveAll(newReviews);
+                }
+            }
+        }
+
+        // Xóa các bộ thẻ nguồn nếu người dùng chọn (chỉ áp dụng khi tạo bộ thẻ mới và chỉ xóa bộ thuộc sở hữu của user)
+        if (deleteSources) {
+            for (Deck src : sourceDecks) {
+                if (uid.equals(src.getOwnerId())) {
+                    deleteDeck(lockedWith(uid, src.getId(), Access.OWNER));
+                }
+            }
+        }
+
+        return DeckResponse.of(resultDeck, targetAccess);
     }
 
     /**

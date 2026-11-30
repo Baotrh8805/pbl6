@@ -46,6 +46,8 @@ export interface KeyState {
     revealed: boolean;
     /** Chế độ Nghe đang chờ cú bấm "Bắt đầu nghe". */
     audioGate: boolean;
+    /** Chế độ "Lướt thẻ": 1/← = Chưa thuộc, 2/→ = Thuộc rồi, Space/Enter/↑/↓ = Lật thẻ. */
+    swipeMode?: boolean;
 }
 
 /** "none" = nuốt phím (chặn cuộn trang / bấm nút đang focus) nhưng không làm gì. */
@@ -53,6 +55,7 @@ export type StudyKeyAction =
     | { kind: "reveal" }
     | { kind: "hide" }
     | { kind: "grade"; grade: Grade }
+    | { kind: "swipeMark"; result: "unknown" | "known" }
     | { kind: "undo" }
     | { kind: "shuffle" }
     | { kind: "help" }
@@ -90,6 +93,18 @@ export const studyKeyAction = (e: KeyInput, s: KeyState): StudyKeyAction | null 
         if (e.repeat) return { kind: "none" };
         if (s.audioGate) return { kind: "openAudio" };
         return { kind: s.revealed ? "hide" : "reveal" };
+    }
+    if (s.swipeMode) {
+        if (e.key === "ArrowUp" || e.code === "ArrowUp" || e.key === "ArrowDown" || e.code === "ArrowDown") {
+            return e.repeat ? { kind: "none" } : { kind: s.revealed ? "hide" : "reveal" };
+        }
+        if (e.key === "1" || e.code === "Digit1" || e.code === "Numpad1" || e.key === "ArrowLeft" || e.code === "ArrowLeft") {
+            return e.repeat ? { kind: "none" } : { kind: "swipeMark", result: "unknown" };
+        }
+        if (e.key === "2" || e.code === "Digit2" || e.code === "Numpad2" || e.key === "ArrowRight" || e.code === "ArrowRight") {
+            return e.repeat ? { kind: "none" } : { kind: "swipeMark", result: "known" };
+        }
+        return null;
     }
     const grade = DIGIT_GRADES[e.key] || CODE_GRADES[e.code];
     if (grade && !e.repeat) {

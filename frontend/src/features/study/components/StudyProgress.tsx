@@ -6,6 +6,8 @@ interface StudyProgressProps {
     done: number;
     size: number;
     counts: QueueCounts;
+    /** Nếu truyền: hiển thị thanh tiến độ dành riêng cho chế độ Lướt thẻ. */
+    swipeCounts?: { round: number; known: number; unknown: number };
 }
 
 const GROUPS: { key: keyof QueueCounts; label: string; dot: string; pill: string }[] = [
@@ -14,8 +16,8 @@ const GROUPS: { key: keyof QueueCounts; label: string; dot: string; pill: string
     { key: "relearn", label: "Học lại", dot: "bg-rose-500", pill: "text-rose-700 bg-rose-50/80 border-rose-200/60" },
 ];
 
-/** Thanh tiến độ hiện đại + bộ đếm "Đã xong X/Y thẻ" và các nhóm "Mới · Ôn · Học lại". */
-export const StudyProgress: React.FC<StudyProgressProps> = ({ done, size, counts }) => {
+/** Thanh tiến độ hiện đại + bộ đếm "Đã xong X/Y thẻ" và các nhóm "Mới · Ôn · Học lại" (hoặc trạng thái Lướt thẻ). */
+export const StudyProgress: React.FC<StudyProgressProps> = ({ done, size, counts, swipeCounts }) => {
     const pct = size > 0 ? Math.min(100, Math.round((done / size) * 100)) : 0;
     return (
         <div className="flex flex-col gap-2">
@@ -29,26 +31,51 @@ export const StudyProgress: React.FC<StudyProgressProps> = ({ done, size, counts
                 className="h-2 rounded-full bg-slate-200/80 overflow-hidden shadow-inner"
             >
                 <div
-                    className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                    className={`h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none ${
+                        swipeCounts ? "bg-gradient-to-r from-emerald-500 to-teal-500" : "bg-gradient-to-r from-blue-500 to-indigo-600"
+                    }`}
                     style={{ width: `${pct}%` }}
                 />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-label-sm">
                 <span className="font-medium text-slate-600">
-                    Đã học <span className="font-semibold text-slate-900 tabular-nums">{done}</span>/{size} thẻ{" "}
-                    <span className="text-slate-500 font-normal">({pct}%)</span>
+                    {swipeCounts ? (
+                        <>
+                            Vòng {swipeCounts.round} · Đã lướt{" "}
+                            <span className="font-semibold text-slate-900 tabular-nums">{done}</span>/{size} thẻ{" "}
+                            <span className="text-slate-500 font-normal">({pct}%)</span>
+                        </>
+                    ) : (
+                        <>
+                            Đã học <span className="font-semibold text-slate-900 tabular-nums">{done}</span>/{size} thẻ{" "}
+                            <span className="text-slate-500 font-normal">({pct}%)</span>
+                        </>
+                    )}
                 </span>
-                <p aria-live="polite" className="flex flex-wrap items-center gap-1.5">
-                    {GROUPS.map((g) => (
-                        <span
-                            key={g.key}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium ${g.pill}`}
-                        >
-                            <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${g.dot}`} />
-                            {g.label} <span className="font-semibold tabular-nums">{counts[g.key]}</span>
+                {swipeCounts ? (
+                    <p aria-live="polite" className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium text-rose-700 bg-rose-50/80 border-rose-200/60">
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                            Chưa thuộc <span className="font-semibold tabular-nums">{swipeCounts.unknown}</span>
                         </span>
-                    ))}
-                </p>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium text-emerald-700 bg-emerald-50/80 border-emerald-200/60">
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Thuộc rồi <span className="font-semibold tabular-nums">{swipeCounts.known}</span>
+                        </span>
+                    </p>
+                ) : (
+                    <p aria-live="polite" className="flex flex-wrap items-center gap-1.5">
+                        {GROUPS.map((g) => (
+                            <span
+                                key={g.key}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium ${g.pill}`}
+                            >
+                                <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${g.dot}`} />
+                                {g.label} <span className="font-semibold tabular-nums">{counts[g.key]}</span>
+                            </span>
+                        ))}
+                    </p>
+                )}
             </div>
         </div>
     );

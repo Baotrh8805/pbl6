@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { fetchDeck, deleteDeck, addCard, updateCard, deleteCard, resetDeckProgress, unenrollDeck } from "@/services/deckService";
+import { fetchDeck, fetchDecks, deleteDeck, addCard, updateCard, deleteCard, resetDeckProgress, unenrollDeck } from "@/services/deckService";
 import { CARD_SORTS, sortCards, type CardSort } from "@/features/decks/deckListUtils";
 import { withinDays } from "@/lib/timeLabel";
 import { fetchReviews } from "@/services/studyService";
-import type { Card, CardDto } from "@/types/api.types";
+import type { Card, CardDto, Deck, FolderNode } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { isDue } from "@/lib/srs";
 import { Ruby } from "@/lib/ja";
 import { canSpeak, speak } from "@/lib/speech";
 import { CardModal } from "@/features/decks/components/DeckModals";
 import { ShareDeckModal } from "@/features/decks/components/ShareDeckModal";
+import { MergeDecksModal } from "@/features/decks/components/MergeDecksModal";
 import { downloadDeckExport } from "@/services/deckShareService";
 import { extractErrorMessage } from "@/services/apiClient";
 import { SaveToFolderModal } from "@/features/decks/components/SaveToFolderModal";
@@ -28,6 +29,7 @@ import { extractKanji, hasCjkIdeograph } from "@/lib/textUtils";
 import { HanVietBadge } from "@/features/hanviet/components/HanVietBadge";
 import { useDeckLearningPath } from "@/features/roadmap/useDeckLearningPath";
 import { DeckPathNotice } from "@/features/roadmap/components/DeckPathNotice";
+import { fetchFolders } from "@/services/folderService";
 import { deleteCardMessage } from "@/features/roadmap/roadmapUtils";
 
 const LEVEL_BADGES: Record<string, string> = {
@@ -45,7 +47,14 @@ export const DeckDetailPage: React.FC = () => {
 
     const [refreshIndex, setRefreshIndex] = useState(0);
     const { data, error, loading } = useAsync(
-        async () => ({ deck: await fetchDeck(deckId), reviews: await fetchReviews() }),
+        async () => {
+            const [deck, reviews, folders] = await Promise.all([
+                fetchDeck(deckId),
+                fetchReviews(),
+                fetchFolders().catch(() => [] as FolderNode[]),
+            ]);
+            return { deck, reviews, folders };
+        },
         [deckId],
         refreshIndex // sửa / xoá thẻ xong tải lại ngầm, không nháy "Đang tải"
     );
@@ -59,6 +68,8 @@ export const DeckDetailPage: React.FC = () => {
     const [cardSort, setCardSort] = useState<CardSort>("position");
     const [cardPeriod, setCardPeriod] = useState<0 | 1 | 7 | 30>(0);
     const [isSaveCopyOpen, setIsSaveCopyOpen] = useState(false);
+    const [isMergeOpen, setIsMergeOpen] = useState(false);
+    const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
     const [isReportOpen, setIsReportOpen] = useState(false);
     const [reported, markReported] = useReportedByMe(
         deckId,
@@ -475,6 +486,22 @@ export const DeckDetailPage: React.FC = () => {
                                     </button>
                                 )}
 
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                        setMoreOpen(false);
+                                        setIsMergeOpen(true);
+                                        if (!allDecksForMerge) {
+                                            fetchDecks().then(setAllDecksForMerge).catch(() => setAllDecksForMerge([deck]));
+                                        }
+                                    }}
+                                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                >
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-indigo-600">merge</span>
+                                    <span>Ghép với bộ thẻ khác...</span>
+                                </button>
+
                                 <div className="my-1 border-t border-slate-100" />
                                 <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                     Xuất dữ liệu
@@ -846,6 +873,25 @@ export const DeckDetailPage: React.FC = () => {
                     }}
                 />
             )}
+
+            <MergeDecksModal
+                isOpen={isMergeOpen}
+                onClose={() => setIsMergeOpen(false)}
+                decks={
+                    allDecksForMerge && allDecksForMerge.some((d) => d.id === deck.id)
+                        ? allDecksForMerge
+                        : [deck, ...(allDecksForMerge ?? [])]
+                }
+                folders={data.folders}
+                initialSourceDeckIds={[deck.id]}
+                defaultFolderId={deck.folderId ?? null}
+                onMerged={(merged) => {
+                    setRefreshIndex((n) => n + 1);
+                    if (merged.id !== deck.id) {
+                        navigate(`/decks/${encodeURIComponent(merged.id)}`);
+                    }
+                }}
+            />
         </section>
     );
 };

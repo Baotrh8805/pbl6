@@ -9,6 +9,12 @@ export interface ReviewedCardHistory {
     reading: string | null;
     meaning: string;
     reviews: number;
+    againCount?: number;
+    hardCount?: number;
+    goodCount?: number;
+    easyCount?: number;
+    lastGrade?: string | null;
+    reactionMs?: number;
 }
 
 export const fetchReviewedCards = async (day: string): Promise<ReviewedCardHistory[]> => {

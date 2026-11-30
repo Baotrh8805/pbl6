@@ -3,11 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import type { Deck, QuizResult } from "@/types/api.types";
-import type { ReviewActivity, ActivityDay } from "@/types/learner.types";
+import type { ReviewActivity, ActivityDay, DeckReviewActivity } from "@/types/learner.types";
 import type { UserMetrics } from "../../types/dashboard.types";
 import type { Review } from "@/lib/srs";
 import { activityWords } from "@/lib/learningStats";
 import { fetchReviewedCards, type ReviewedCardHistory } from "@/services/activityService";
+import { StudySessionDetailModal } from "./StudySessionDetailModal";
+import { formatDuration } from "@/features/study/studyUtils";
 
 export type KpiTab = "reviews" | "quiz" | "streak";
 
@@ -311,6 +313,7 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth()); // 0-11
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [selectedDeckDetail, setSelectedDeckDetail] = useState<DeckReviewActivity | null>(null);
 
   const weekTotal = metrics.reviewsLast7Days.reduce((a, b) => a + b, 0);
   const dailyTarget = metrics.dailyGoalWords || 20;
@@ -633,9 +636,21 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
           <div className="mt-3 space-y-2" aria-live="polite">
             <h5 className="text-sm font-bold text-slate-800">Bộ thẻ đã học và ôn trong ngày</h5>
             {selectedDayDecks.map((deck) => (
-              <div key={deck.deckId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 px-4 py-3">
-                <span className="min-w-0 break-words font-semibold text-sm text-slate-900">{deck.deckTitle}</span>
-                <div className="flex flex-wrap gap-2 text-xs font-bold">
+              <button
+                key={deck.deckId}
+                type="button"
+                onClick={() => setSelectedDeckDetail(deck)}
+                className="w-full text-left flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 hover:bg-emerald-100/60 px-4 py-3 transition-colors cursor-pointer group"
+              >
+                <span className="min-w-0 break-words font-semibold text-sm text-slate-900 group-hover:text-emerald-900">
+                  {deck.deckTitle}
+                </span>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  {deck.durationMs && deck.durationMs > 0 ? (
+                    <span className="rounded-full bg-white px-2.5 py-1 text-slate-600 border border-slate-200/80 font-medium">
+                      {formatDuration(deck.durationMs)}
+                    </span>
+                  ) : null}
                   {deck.newWords !== undefined ? (
                     <>
                       <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-800">
@@ -650,8 +665,11 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
                       Đã học/ôn {deck.words} từ
                     </span>
                   )}
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-emerald-600 group-hover:translate-x-0.5 transition-transform">
+                    arrow_forward
+                  </span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         ) : (
@@ -705,6 +723,15 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
           </div>
         )}
       </div>
+      {selectedDeckDetail && (
+        <StudySessionDetailModal
+          isOpen={Boolean(selectedDeckDetail)}
+          onClose={() => setSelectedDeckDetail(null)}
+          deck={selectedDeckDetail}
+          dateStr={selectedDate}
+          onNavigate={onNavigate}
+        />
+      )}
     </div>
   );
 };
@@ -1470,6 +1497,7 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [selectedDeckDetail, setSelectedDeckDetail] = useState<DeckReviewActivity | null>(null);
 
   const [showStudyPopup, setShowStudyPopup] = useState(false);
   const [showDeckPopup, setShowDeckPopup] = useState(false);
@@ -2648,6 +2676,16 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
           ))}
         </div>
       </div>
+      {selectedDeckDetail && (
+        <StudySessionDetailModal
+          isOpen={Boolean(selectedDeckDetail)}
+          onClose={() => setSelectedDeckDetail(null)}
+          deck={selectedDeckDetail}
+          dateStr={selectedDate}
+          initialCards={studyHistory}
+          onNavigate={onNavigate}
+        />
+      )}
     </div>
   );
 };

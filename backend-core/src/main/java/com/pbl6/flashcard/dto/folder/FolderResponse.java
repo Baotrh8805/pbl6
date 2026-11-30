@@ -21,6 +21,8 @@ public class FolderResponse {
     private String access = OWNER;
     /** Tên chủ thư mục, chỉ có khi người gọi không phải chủ. */
     private String ownerName;
+    private java.time.LocalDateTime createdAt;
+    private java.time.LocalDateTime updatedAt;
 
     public static final String OWNER = "owner";
     public static final String VIEWER = "viewer";
@@ -116,5 +118,21 @@ public class FolderResponse {
 
     public void setOwnerName(String ownerName) {
         this.ownerName = ownerName;
+    }
+
+    public java.time.LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(java.time.LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public java.time.LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(java.time.LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

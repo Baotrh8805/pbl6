@@ -31,6 +31,8 @@ import {
   matchesFilter,
 } from "@/features/folders/components/folderTree";
 import { DeleteDeckMessage } from "@/features/decks/components/DeleteDeckMessage";
+import { dueByDeck } from "@/features/decks/deckListUtils";
+import { useShell } from "@/components/layout/shellContext";
 
 type FolderRef = { id: string; title: string; accessType?: string | null };
 
@@ -44,6 +46,7 @@ export const FoldersPage: React.FC = () => {
   const qParam = params.get("q") ?? "";
 
   // Tăng để tải lại dữ liệu
+  const { reviews } = useShell();
   const [refreshIndex, setRefreshIndex] = useState(0);
   const refresh = () => setRefreshIndex((n) => n + 1);
 
@@ -98,6 +101,7 @@ export const FoldersPage: React.FC = () => {
   };
 
   const folderMetrics = useMemo(() => computeFolderMetrics(allDecksData), [allDecksData]);
+  const dueMap = useMemo(() => dueByDeck(allDecksData ?? [], reviews), [allDecksData, reviews]);
 
   const filteredSubfolders = useMemo(
     () => subfolders.filter((f) => matchesFilter(f, qParam, levelParam)),
@@ -303,6 +307,7 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
         <FolderDeckList
           folder={currentFolder}
           decks={currentFolderDecks}
+          dueMap={dueMap}
           newDeckIds={createdIds}
           loading={decksLoading}
           onAddExistingDeck={openAddExisting}
