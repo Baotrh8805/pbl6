@@ -159,24 +159,30 @@ export function computeBalancedDailyCounts(totalCards: number, totalDays: number
     let bestCounts: number[] = new Array(D).fill(0);
     let bestMetric = Infinity;
 
+    const milestones = [1, 3, 7, 14] as const;
+
     for (let T = minT; T <= maxT; T++) {
         const counts = new Array(D).fill(0);
-        const revCounts = new Array(D).fill(0);
+        const revDue = new Array(D).fill(0);
+        const revTaken = new Array(D).fill(0);
         let remaining = N;
+        let spillover = 0;
 
         for (let d = 1; d <= D; d++) {
-            const r = revCounts[d - 1];
-            const cap = Math.max(remaining > (D - d + 1) ? 1 : 0, T - r);
-            const alloc = Math.min(remaining, cap);
+            const availableDue = revDue[d - 1] + spillover;
+            const minNewNeeded = remaining > (D - d + 1) ? 1 : 0;
+            const maxRevForDay = Math.max(0, T - minNewNeeded);
+            const takenRev = Math.min(availableDue, maxRevForDay);
+            spillover = availableDue - takenRev;
+            revTaken[d - 1] = takenRev;
+
+            const alloc = Math.min(remaining, Math.max(minNewNeeded, T - takenRev));
             counts[d - 1] = alloc;
             remaining -= alloc;
 
-            for (let j = 0; j < alloc; j++) {
-                const reviews = getCardReviewDays(d, j, D);
-                for (const rev of reviews) {
-                    if (rev.day <= D) {
-                        revCounts[rev.day - 1]++;
-                    }
+            for (const m of milestones) {
+                if (d + m <= D) {
+                    revDue[d + m - 1] += alloc;
                 }
             }
         }
@@ -184,9 +190,9 @@ export function computeBalancedDailyCounts(totalCards: number, totalDays: number
         if (remaining > 0) {
             for (let rem = 0; rem < remaining; rem++) {
                 let minIdx = 0;
-                let minLoad = counts[0] + revCounts[0];
+                let minLoad = counts[0] + revTaken[0];
                 for (let i = 1; i < D; i++) {
-                    const load = counts[i] + revCounts[i];
+                    const load = counts[i] + revTaken[i];
                     if (load < minLoad) {
                         minLoad = load;
                         minIdx = i;
@@ -194,17 +200,16 @@ export function computeBalancedDailyCounts(totalCards: number, totalDays: number
                 }
                 counts[minIdx]++;
                 const day = minIdx + 1;
-                const reviews = getCardReviewDays(day, counts[minIdx] - 1, D);
-                for (const rev of reviews) {
-                    if (rev.day <= D) {
-                        revCounts[rev.day - 1]++;
+                for (const m of milestones) {
+                    if (day + m <= D) {
+                        revTaken[day + m - 1]++;
                     }
                 }
             }
         }
 
-        const loads = counts.map((c, i) => c + revCounts[i]);
-        const diff = Math.max(...loads) - Math.min(...loads);
+        const loads = counts.map((c, i) => c + revTaken[i]);
+        const diff = Math.max(...loads) - Math.min(...loads) + spillover;
         if (diff < bestMetric) {
             bestMetric = diff;
             bestCounts = counts;
@@ -278,17 +283,20 @@ export function calculateDailySchedule(
     }
 
     let unassignedEvents = [...allEvents];
+    const totalNewCards = newCardsPerDay.reduce((sum, n) => sum + n, 0);
+    const targetDailyLoad = Math.ceil((totalNewCards + allEvents.length) / validDays);
 
     for (let d = 2; d <= validDays; d++) {
         const daysRemaining = validDays - d + 1;
         const dueEvents = unassignedEvents.filter((e) => e.targetDay <= d);
 
         const avgRemainingNeeded = Math.ceil(unassignedEvents.length / daysRemaining);
-        let dayCap = Math.max(15, avgRemainingNeeded);
+        const roomInDay = Math.max(1, targetDailyLoad - (newCardsPerDay[d] || 0));
+        let dayCap = Math.max(roomInDay, avgRemainingNeeded);
         if (d === validDays) {
             dayCap = 999999;
         } else {
-            dayCap = Math.min(50, Math.max(dayCap, dueEvents.length > 40 ? 40 : 20));
+            dayCap = Math.min(50, dayCap);
         }
 
         dueEvents.sort((a, b) => {
@@ -327,11 +335,11 @@ export function calculateDailySchedule(
     if (unassignedEvents.length > 0) {
         for (const ev of unassignedEvents) {
             let bestDay = validDays;
-            let minRev = 999999;
+            let minLoad = 999999;
             for (let d = ev.learnedDay + 1; d <= validDays; d++) {
-                const c = reviewsByDay.get(d)?.length || 0;
-                if (c < minRev) {
-                    minRev = c;
+                const load = (newCardsPerDay[d] || 0) + (reviewsByDay.get(d)?.length || 0);
+                if (load < minLoad) {
+                    minLoad = load;
                     bestDay = d;
                 }
             }

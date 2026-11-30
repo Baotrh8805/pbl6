@@ -928,13 +928,13 @@ async function runSelfCheck() {
   assertStrictEqual(completionPhrase({ ...comp, total: 0 }), "Lộ trình chưa có thẻ nào.", "Không có thẻ");
   assertStrictEqual(`${clampReactionMs(-5)},${clampReactionMs(700000)},${clampReactionMs(1234.6)},${clampReactionMs(Number.NaN)},${clampReactionMs(Infinity)}`, "0,600000,1235,undefined,undefined", "Phản xạ: kẹp 0..600000, làm tròn, số hỏng không gửi");
   assertStrictEqual(`${parseSessionKind("today")},${parseSessionKind("chapter")},${parseSessionKind("x")},${parseSessionKind(null)}`, "today,chapter,null,null", "Đọc ?session=");
-  assertStrictEqual(sessionUrl("p 1", "chapter", "c/2"), "/session?session=chapter&path=p%201&chapter=c%2F2", "URL phiên: mã hoá id");
+  assertStrictEqual(sessionUrl("p 1", "chapter", "c/2"), "/session?session=chapter&path=p+1&chapter=c%2F2", "URL phiên: mã hoá id");
   assertStrictEqual(sessionUrl("p1", "today", null), "/session?session=today&path=p1", "URL phiên không chương");
   assertStrictEqual(sessionCountsLabel({ new: 10, due: 5, catchup: 3, total: 18 }), "Ôn 5 · Nợ 3 · Mới 10", "Thứ tự Ôn · Nợ · Mới như hàng đợi");
   assertStrictEqual(`${sessionCountsLabel({ new: 4, due: 0, catchup: 0, total: 4 })}|${sessionCountsLabel({ new: 0, due: 0, catchup: 0, total: 0 })}`, "Mới 4|0 thẻ", "Bỏ nhóm 0; rỗng -> 0 thẻ");
   assertStrictEqual(sessionEmptyMessage("today", "rest").includes("nghỉ theo lịch"), true, "Phiên rỗng ngày nghỉ");
   assertStrictEqual(sessionEmptyMessage("today", "before").includes("chưa bắt đầu"), true, "Phiên rỗng trước ngày bắt đầu");
-  assertStrictEqual(`${sessionEmptyMessage("catchup", "during")}|${sessionEmptyMessage("due", "during")}|${sessionEmptyMessage("chapter", "rest")}`, "Bạn không nợ thẻ nào. Tuyệt!|Không có thẻ nào đến hạn ôn.|Chương này không còn thẻ nào để học.", "Theo loại phiên; chương không xét ngày nghỉ");
+  assertStrictEqual(`${sessionEmptyMessage("catchup", "during")}|${sessionEmptyMessage("due", "during")}|${sessionEmptyMessage("chapter", "rest")}`, "Bạn không nợ thẻ nào. Tuyệt!|Không có thẻ nào đến hạn ôn.|Bài này không còn thẻ nào để học.", "Theo loại phiên; chương không xét ngày nghỉ");
   assertStrictEqual(`${deckCardMode(undefined, rcNow)},${deckCardMode(rcReview("2026-10-13T00:00:00Z"), rcNow)},${deckCardMode(rcReview("2026-10-20T00:00:00Z"), rcNow)}`, "new,due,cram", "Chế độ thẻ khi học bộ thẻ: mới / đến hạn / chưa đến hạn = luyện (cùng quy tắc rangeCram)");
   const sc = sessionCardToCard({ cardId: "k1", deckId: "d1", chapterId: "c1", chapterTitle: "Bài 1", term: "学校", reading: "がっこう", readingSegments: [{ kanji: "学校", kana: "がっこう" }], meaning: "trường học", hanViet: "HỌC HIỆU", level: "N5", kind: "vocab", mode: "new" });
   assertStrictEqual(`${sc.id},${sc.term},${sc.reading},${sc.meaning},${sc.hanViet},${sc.level},${sc.kind},${sc.readingSegments?.length}`, "k1,学校,がっこう,trường học,HỌC HIỆU,N5,vocab,1", "Thẻ phiên -> Card (id = cardId)");
@@ -1031,7 +1031,7 @@ async function runSelfCheck() {
   assertStrictEqual(`${canReEnrichPath(jobOf("FAILED", false, "quota"))},${canReEnrichPath(jobOf("FAILED", false, "error"))},${canReEnrichPath(jobOf("FAILED", false, "no_api_key"))},${canReEnrichPath(jobOf("FAILED", true, "quota"))}`, "true,true,false,false", "Job lộ trình FAILED (dịch lại bị ngắt) vẫn cho Dịch lại nghĩa; vẫn đòi lý do quota/lỗi và chưa dịch được");
   assertStrictEqual(sessionCountsLabel({ new: 3, due: 2, catchup: 0, total: 10 }, 5), "Ôn 2 · Mới 3 · Luyện 5", "Phiên chương: thêm Luyện = thẻ đã học chưa đến hạn để cộng đủ số thẻ");
   assertStrictEqual(sessionCountsLabel({ new: 10, due: 5, catchup: 3, total: 18 }, 0), "Ôn 5 · Nợ 3 · Mới 10", "Không có thẻ luyện -> nhãn như cũ");
-  assertStrictEqual(`${sessionDoneHeading(null)}|${sessionDoneHeading("today")}|${sessionDoneHeading("chapter")}|${sessionDoneHeading("catchup")}|${sessionDoneHeading("due")}`, "Xong phiên hôm nay!|Xong phiên hôm nay!|Xong phiên học chương!|Xong phiên học bù!|Xong phiên ôn thẻ đến hạn!", "Tiêu đề kết thúc theo loại phiên; học bộ thẻ giữ câu cũ");
+  assertStrictEqual(`${sessionDoneHeading(null)}|${sessionDoneHeading("today")}|${sessionDoneHeading("chapter")}|${sessionDoneHeading("catchup")}|${sessionDoneHeading("due")}`, "Xong phiên hôm nay!|Xong phiên hôm nay!|Xong phiên học bài!|Xong phiên học bù!|Xong phiên ôn thẻ đến hạn!", "Tiêu đề kết thúc theo loại phiên; học bộ thẻ giữ câu cũ");
   assertStrictEqual(`${MAX_REACTION_MS},${clampReactionMs(MAX_REACTION_MS + 1)}`, "600000,600000", "Trần phản xạ một nguồn (lib/srs) = CHECK review_logs; kẹp đúng tại trần");
 
   // 25. E5 — chế độ chỉ nghe (audio-only)

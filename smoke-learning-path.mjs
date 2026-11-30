@@ -182,7 +182,7 @@ await section("today-summary và /insights/next liệt kê lộ trình đang h�
 });
 
 await section("lộ trình bổ khuyết: chưa đủ thẻ yếu -> 409 (đủ thì 201 và xoá được)", async () => {
-    const r = await api("POST", `/learning-paths/remedial?date=${localToday()}`, { days: 3, groupBy: "level" });
+    const r = await api("POST", `/learning-paths/remedial?date=${localToday()}`, { days: 3, groupBy: "deck" });
     assert.ok([201, 409].includes(r.status), `${r.status} ${r.text}`);
     if (r.status === 409) assert.ok(/thẻ yếu/.test(r.data?.message ?? ""), `409 phải nói rõ thiếu thẻ yếu: ${r.text}`);
     if (r.status === 201) {

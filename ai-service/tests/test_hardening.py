@@ -51,7 +51,7 @@ def test_ocr_handlers_are_sync_so_fastapi_runs_them_in_threadpool():
 # ---------- O2: cỡ upload / điểm ảnh ----------
 
 def test_read_upload_stops_after_the_limit():
-    exact_limit = b"x" * (20 * 1024 * 1024)
+    exact_limit = b"x" * MAX_FILE_BYTES
     assert read_upload(io.BytesIO(exact_limit)) == exact_limit
     with pytest.raises(FileTooLarge):
         read_upload(io.BytesIO(exact_limit + b"x"))
