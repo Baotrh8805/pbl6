@@ -1825,13 +1825,6 @@ export const StudyPage: React.FC = () => {
                                     localStorage.setItem("nihongen_study_auto_shuffle", "false");
                                 } catch {}
                             }}
-                            onStartSwipeUnknown={(unknownIds) => {
-                                const ordered = isShuffled && unknownIds.length > 1 ? shuffleIds(unknownIds) : unknownIds;
-                                setSwipeSessionState(buildSwipeSession(fetchKey, ordered, 1));
-                                setStudyModeState({ ownerKey: fetchKey, mode: "swipe" });
-                                setRevealed(false);
-                                setNotice("");
-                            }}
                         />
                     </>
                 ) : current ? (
