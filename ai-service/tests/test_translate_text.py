@@ -9,7 +9,7 @@ import pytest
 
 from app.core.config import settings
 from app.extract import gemini
-from app.extract import translate_text as tt
+from app.translation import translate_text as tt
 
 
 # ----------------------------------------------------------------------------- hướng dịch + phân tích câu

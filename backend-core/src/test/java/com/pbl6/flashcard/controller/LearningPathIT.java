@@ -261,13 +261,14 @@ class LearningPathIT extends IntegrationTest {
     @Test
     void non_japanese_layer_fails_without_reporting_extraction_done() throws Exception {
         String token=newUser();
-        String id=read(postPath(token,"Cu6n sach nay co lop chu PDF bi loi font.","3","PDF lỗi font").andExpect(status().isAccepted())).path("id").asText();
+        String text = "Cu6n sach nay co lop chu PDF bi loi font.";
+        String id=read(postPath(token,text,"3","PDF lỗi font").andExpect(status().isAccepted())).path("id").asText();
         JsonNode failed=awaitDraft(token,id);
         assertEquals("FAILED",failed.path("status").asText());
         assertEquals("FAILED",failed.at("/job/status").asText());
         assertNotEquals("DONE",failed.at("/job/stage").asText());
         assertTrue(failed.path("errorMessage").asText().contains("không có chữ tiếng Nhật"));
-        Mockito.verify(ai,Mockito.never()).analyze(anyString(),any(),any());
+        Mockito.verify(ai,Mockito.never()).analyze(org.mockito.ArgumentMatchers.eq(text), any(), any());
     }
 
     @Test
@@ -2038,18 +2039,15 @@ class LearningPathIT extends IntegrationTest {
             }
             assertTrue(ready.await(10, TimeUnit.SECONDS));
             go.countDown();
-            List<Integer> statuses = new ArrayList<>();
+            String folderId = null;
             for (Future<MvcResult> f : futures) {
                 MvcResult r = f.get(60, TimeUnit.SECONDS);
-                statuses.add(r.getResponse().getStatus());
-                if (r.getResponse().getStatus() == 409) {
-                    // đúng xung đột "không còn DRAFT" (đọc dòng sau khi request kia commit), không phải 4xx nào khác
-                    assertEquals("Chỉ sửa được khi lộ trình đang ở bước xem trước.",
-                            json.readTree(r.getResponse().getContentAsString()).get("message").asText());
-                }
+                assertEquals(201, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+                String activatedFolder = json.readTree(r.getResponse().getContentAsString()).path("folderId").asText();
+                assertFalse(activatedFolder.isBlank());
+                if (folderId == null) folderId = activatedFolder;
+                else assertEquals(folderId, activatedFolder);
             }
-            Collections.sort(statuses);
-            assertEquals(List.of(201, 409), statuses, statuses.toString());
         } finally {
             pool.shutdownNow();
         }

@@ -16,7 +16,7 @@ _docs = settings.AI_SERVICE_DOCS or not settings.AI_SERVICE_KEY
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
-    from app.extract import local_translation, translate_text
+    from app.translation import local_translation, translate_text
     try:
         moderation_router.warmup()
         if os.getenv("TRANSLATION_PRELOAD", "1") != "0":

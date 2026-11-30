@@ -5,8 +5,8 @@
 > được và có test tự động (backend `mvn test`, ai-service `pytest`, frontend `npm run selfcheck`); `[~]` = làm một phần (ghi chú nói
 > rõ phần thiếu); `[ ]` = chưa làm. Các mục đợt 2 có test backend (ai-service giả lập) và self-check frontend; đã kiểm trực tiếp trên
 > trình duyệt với ai-service thật nhiều đợt (20/10, 26–27/10) và smoke e2e `npm run e2e` phủ auth / CRUD / bóc tách / lộ trình 2.0 / admin. Phạm vi theo [Plan/specs/2026-10-19-quyet-dinh-da-chot.md](Plan/specs/2026-10-19-quyet-dinh-da-chot.md):
-> thanh toán (UC-40), Google OAuth và ASR / Praat phía server nằm **ngoài phạm vi** (GraphRAG / Neo4j — UC-34, UC-35 — làm đúng đề cương từ 27/10 theo D30) — vẫn ghi
-> là chưa làm / làm một phần ở dưới cho trung thực, không tính là xong. Tiến trình gần nhất:
+> thanh toán (UC-40), Google OAuth và ASR / Praat phía server nằm ngoài phạm vi hiện tại. Phần triển khai Neo4j và GraphRAG
+> cho UC-34/35 đã được gỡ. Tiến trình:
 > [Progress/2026-11-05-tien-trinh.md](Progress/2026-11-05-tien-trinh.md) (các mốc trước: [Progress/2026-10-19-tien-trinh.md](Progress/2026-10-19-tien-trinh.md)).
 
 | Sprint | Số UC | Xong | Một phần | Còn lại |
@@ -76,9 +76,9 @@ Dự án gồm **7 phân hệ chức năng** và **42 use case**. Để nhóm v�
 
 ---
 
-## 🏃 Sprint 3: Tính Năng Đột Phá, Praat & GraphRAG (Tuần 7 - 9)
-*Mục tiêu: Đánh giá ngữ điệu phát âm (Praat), đồ thị tri thức Neo4j, phát hiện mâu thuẫn tài liệu và báo cáo thống kê.*
-*(Kế hoạch gốc. Theo quyết định 19/10: phát âm / trọng âm làm trong trình duyệt thay cho Praat; không dùng Neo4j / GraphRAG — mâu thuẫn tài liệu so với từ điển + nguồn tri thức chuẩn.)*
+## 🏃 Sprint 3: Phát âm, lộ trình và quản trị (Tuần 7 - 9)
+
+*Mục tiêu: Đánh giá phát âm, phát hiện mâu thuẫn tài liệu và báo cáo thống kê.*
 
 ### Tiếp nối Phân hệ 5 (Luyện phát âm):
 - [x] UC-30: Thu âm giọng đọc từ vựng / câu tiếng Nhật của người học. *(thu qua micro ngay trong trình duyệt (`PronunciationPanel`, mở từ trang bộ thẻ và màn hình học); theo quyết định 19/10 âm thanh không lưu và không gửi lên backend / ai-service, chỉ gửi kết quả chấm — riêng nhận dạng giọng nói của Chrome tự gửi âm thanh tới dịch vụ của Google)*
@@ -86,10 +86,11 @@ Dự án gồm **7 phân hệ chức năng** và **42 use case**. Để nhóm v�
 - [x] UC-32: Trích xuất đường bao cao độ F0 (Pitch Accent) bằng Praat / Parselmouth. *(F0 ước lượng bằng WebAudio + tự tương quan trong trình duyệt — `lib/pitch.ts` — thay cho Praat / Parselmouth theo quyết định 19/10; ai-service không dùng Praat)*
 - [~] UC-33: So sánh biểu đồ cao độ của học viên với người bản xứ và chấm điểm khách quan. *(`POST /api/practice/pitch/score` so đường F0 lượng tử H/L theo mora với mẫu trọng âm chuẩn kanjium (tệp `pitch_accent.csv` không commit, tạo bằng `ai-service/scripts/build_dicts.py --only pitch`; thiếu thì 404, giao diện chỉ cho nghe mẫu TTS và tự so); **mẫu là kiểu trọng âm từ điển, không phải bản ghi giọng người bản xứ**)*
 
-### Phân hệ 6: Cá nhân hóa lộ trình & GraphRAG
-- [x] UC-34: Xây dựng đồ thị tri thức (Knowledge Graph) từ vựng - ngữ pháp trên Neo4j. *(27/10, D30: Neo4j thật (`docker compose up -d neo4j`), ai-service `app/graph/builder.py` dựng lớp tham chiếu Word / Kanji / Radical / Component / HanViet / Grammar / Sentence với quan hệ CONTAINS, HAS_RADICAL, HAS_COMPONENT, READ_AS, HOMOPHONE_OF, LOOKS_LIKE, EXAMPLE_OF, USES_GRAMMAR (23 202 từ, 2 652 chữ, 121 mẫu, 15 571 câu; dựng 73 giây); backend `GraphSyncService` đồng bộ Postgres → Neo4j (bộ thẻ, thẻ, lịch ôn, lộ trình, nghĩa Việt) theo lô + job đêm + đồng bộ lười theo người dùng; truy vấn Cypher `queries.py` (lân cận, shortestPath, gợi ý, xung đột); trang `/graph` (**đến 30/10**: trang này nay là Sơ đồ chữ Hán chạy từ dữ liệu tĩnh, spec 2026-10-30, tra được bằng chữ, từ 2–4 chữ (chế độ "Phân tích từ"), kana và âm Hán-Việt một hoặc nhiều âm; API `/api/graph/*` và Admin dựng / đồng bộ vẫn giữ, giao diện khám phá / đường nối / gợi ý của người học đã gỡ). Bản đồ Hán-Việt trong bộ nhớ (`/dictionary?tab=hanviet`) vẫn giữ. Test: `test_graph_*.py`, `test_graph_live.py` trên Neo4j thật, `GraphIT`, selfcheck `graph.ts`)*
-- [x] UC-35: Ứng dụng GraphRAG truy vấn ngữ cảnh học tập theo đồ thị. *(27/10, D30: `ai-service/app/graph/rag.py` — thực thể trong câu hỏi → nhánh đồ thị (lân cận Cypher + thẻ / lịch ôn / chương lộ trình của người hỏi) hợp nhất với nhánh văn bản (FTS gloss, câu ví dụ tiếng Việt) → Gemini trả lời tiếng Việt có trích nguồn `[n]`; **chưa có khoá Gemini trên máy dev nên đã kiểm bằng trả lời mẫu ghép từ đồ thị (`model: "template"`)**, Gemini được mock trong test. `POST /api/graph/ask` 20 câu / giờ; tab Hỏi đáp ở `/graph` với nguồn bấm được và đồ thị con (**giao diện đã gỡ 30/10** cùng trang `/graph` cũ, API giữ). Gợi ý «Học gì tiếp» của Lộ trình 2.0 vẫn dựa trên luật; gợi ý theo đồ thị ở tab Gợi ý cho bạn)*
-- [~] UC-36: Phát hiện mâu thuẫn kiến thức giữa các tài liệu tự sưu tầm của người học. *(đợt 2: mỗi mục bóc tách được so cái tài liệu tự ghi (cách đọc / furigana / nghĩa EN / cấp / mẫu ngữ pháp) với tham chiếu — JMdict, danh sách JLPT, danh mục ngữ pháp + nguồn tri thức chuẩn admin tải lên ở `/admin/knowledge` — kèm độ tin cậy, ngưỡng `contradiction_alert_threshold`; hiện ở trang bóc tách và bản nháp lộ trình; "Kiểm tra lại" khi nguồn chuẩn đổi (đánh giá lại cách đọc / nghĩa từ `doc_reading` / `doc_meaning_en` đã lưu, cấp và ngữ pháp giữ cảnh báo lúc phân tích). 27/10: thêm so **giữa các bộ thẻ của chính người học** trên đồ thị Neo4j (`GET /api/graph/conflicts`: cùng thuật ngữ khác cách đọc hoặc trỏ hai mục từ khác, hiện ở `/graph` tab Gợi ý); chưa so giữa các tài liệu bóc tách với nhau)*
+### Phân hệ 6: Cá nhân hóa lộ trình
+
+- [ ] UC-34: Đồ thị tri thức từ vựng và ngữ pháp trên Neo4j. *Đã gỡ triển khai cũ. Trang `/graph` hiện cung cấp Sơ đồ chữ Hán từ dữ liệu từ điển.*
+- [ ] UC-35: Hỏi đáp theo ngữ cảnh học tập bằng GraphRAG. *Đã gỡ triển khai cũ. Lộ trình dùng quy tắc ưu tiên để gợi ý học tiếp.*
+- [~] UC-36: Phát hiện mâu thuẫn kiến thức. *Mục bóc tách được đối chiếu với JMdict, JLPT, mẫu ngữ pháp và nguồn tri thức chuẩn do quản trị viên cung cấp. Chưa đối chiếu trực tiếp giữa các tài liệu của người học.*
 - [x] UC-37: Đề xuất lộ trình học bổ khuyết các điểm yếu của từng cá nhân. *(Lộ trình 2.0: lộ trình theo tài liệu có lịch theo thẻ, phiên học hợp nhất, cân lại khi học trễ, kiểm tra chương; `/api/insights/weaknesses` (sai nhiều, ease thấp, phản xạ chậm, sai quiz), ma sát trí nhớ, "học gì tiếp", `POST /api/learning-paths/remedial` dựng lộ trình bổ khuyết từ thẻ yếu nhất, nhắc học mỗi ngày bằng thông báo trong app; xem [LEARNING_PATH.md](LEARNING_PATH.md) mục 9–11)*
 
 ### Phân hệ 7: Quản trị hệ thống & Thương mại hóa

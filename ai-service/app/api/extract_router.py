@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.core.security import require_internal_key
+from app.translation import local_translation, local_translation_cpp
 from app.extract import (conflicts, distractors, gemini, han_viet, han_viet_graph, jmdict, kanji_cards, kanjidata,
                          radicals, sentence_mining, tokenizer)
 from app.extract import dictionary, overrides  # cờ health của từ điển
@@ -292,6 +293,8 @@ def extract_health() -> dict:
         "dictExamples": dictionary.has_examples(),
         "dictFts": dictionary.has_fts(),
         "dictOverridesVersion": overrides.version(),
+        "translationModelFiles": local_translation.model_files_present(),
+        "translationRuntime": {"nativeAvailable": local_translation_cpp.available(local_translation.MODEL_DIR)},
         # Kiểm duyệt bình luận + HLR (spec 2026-10-27 đêm): model 3 lớp numpy + pyvi; PhoBERT đánh dấu từ (torch, tuỳ chọn);
         # JSON trọng số HLR
         "moderation": mod_preprocess.available() and vihsd.available(),

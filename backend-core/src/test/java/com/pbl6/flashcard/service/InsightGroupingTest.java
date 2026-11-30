@@ -66,16 +66,16 @@ class InsightGroupingTest {
     }
     @Test void level_order_is_n5_to_n1_even_when_harder_groups_have_more_words() {
         var cards=List.of(weak("a","水","N1","vocab","d"),weak("b","火","N1","vocab","d"),weak("c","日","N5","vocab","d"),weak("d","木","N3","vocab","d"));
-        assertEquals(List.of("N5","N3","N1"),new ArrayList<>(LearningPathService.remedialGroups(cards,"level").keySet()));
+        assertEquals(List.of("N5","N3","N1"),new ArrayList<>(RemedialPlan.groups(cards,"level").keySet()));
     }
     @Test void primary_part_of_speech_groups_each_word_once_and_grammar_is_other() {
         var noun=new WeakCard("noun","deck","Nguồn","学校",null,"trường","N5","vocab",List.of("lapses"),3,2.0,1,null,0,null,List.of("vocab","noun","verb"),null,null);
         var grammar=new WeakCard("grammar","deck","Nguồn","〜ます",null,"ngữ pháp","N5","grammar",List.of("lapses"),3,2.0,1,null,0,null,List.of("grammar","verb"),null,null);
-        var groups=LearningPathService.remedialGroups(List.of(noun,grammar,weak("unknown","未知")),"kind");
+        var groups=RemedialPlan.groups(List.of(noun,grammar,weak("unknown","未知")),"kind");
         assertEquals(List.of("noun","other"),new ArrayList<>(groups.keySet()));
         assertEquals(1,groups.get("noun").size());assertEquals(2,groups.get("other").size());
-        assertEquals("Danh từ",LearningPathService.remedialChapterTitle("noun","kind",groups.get("noun")));
-        assertEquals("Khác",LearningPathService.remedialChapterTitle("other","kind",groups.get("other")));
+        assertEquals("Danh từ",RemedialPlan.chapterTitle("noun","kind",groups.get("noun")));
+        assertEquals("Khác",RemedialPlan.chapterTitle("other","kind",groups.get("other")));
         assertEquals(3,groups.values().stream().mapToInt(List::size).sum());
     }
 
@@ -85,7 +85,7 @@ class InsightGroupingTest {
                 weak("k1", "ひらがな"), weak("k2", "カタカナ"), weak("k3", "ローマ字じゃない"),
                 weak("w1", "水曜日"), weak("w2", "水道"), weak("f1", "火山"));
         // ローマ字じゃない có chữ Hán 字 -> nhóm riêng
-        Map<String, List<WeakCard>> out = LearningPathService.remedialGroups(cards, "kanji");
+        Map<String, List<WeakCard>> out = RemedialPlan.groups(cards, "kanji");
         assertEquals(List.of("水", "字", "火", "Khác"), new ArrayList<>(out.keySet()));
         assertEquals(List.of("w1", "w2"), ids(out.get("水")));
         assertEquals(List.of("k1", "k2"), ids(out.get("Khác")), "thứ tự thẻ = thứ tự điểm yếu");
@@ -98,7 +98,7 @@ class InsightGroupingTest {
         cards.add(weak("kana", "かな"));
         for (int i = 0; i < kanji.length(); i++) cards.add(weak("c" + i, kanji.charAt(i) + "つ"));
         cards.add(weak("c0b", "一番")); // nhóm 一 có 2 thẻ -> đứng đầu
-        Map<String, List<WeakCard>> out = LearningPathService.remedialGroups(cards, "kanji");
+        Map<String, List<WeakCard>> out = RemedialPlan.groups(cards, "kanji");
         // 一 (2 thẻ) đứng đầu; 13 nhóm 1 thẻ tranh 10 chỗ còn lại theo thứ tự khoá (mã UTF-16: 七 U+4E03 < 万 < 三 < 九 < 二 <
         // 五 < 八 < 六 < 円 < 十 < 千 < 四 < 百) -> 千, 四, 百 tràn vào "Khác" cùng thẻ kana; "Khác" giữ thứ tự điểm yếu gốc
         assertEquals(List.of("一", "七", "万", "三", "九", "二", "五", "八", "六", "円", "十", "Khác"),

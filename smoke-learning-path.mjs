@@ -181,14 +181,10 @@ await section("today-summary và /insights/next liệt kê lộ trình đang h�
     assert.ok(r.data.some((n) => n.kind === "path_today" || n.kind === "path_catchup" || String(n.to ?? "").includes(pathId)), `không thấy lộ trình trong "học gì tiếp": ${JSON.stringify(r.data)}`);
 });
 
-await section("lộ trình bổ khuyết: chưa đủ thẻ yếu -> 409 (đủ thì 201 và xoá được)", async () => {
+await section("lộ trình bổ khuyết yêu cầu chọn thẻ yếu", async () => {
     const r = await api("POST", `/learning-paths/remedial?date=${localToday()}`, { days: 3, groupBy: "deck" });
-    assert.ok([201, 409].includes(r.status), `${r.status} ${r.text}`);
-    if (r.status === 409) assert.ok(/thẻ yếu/.test(r.data?.message ?? ""), `409 phải nói rõ thiếu thẻ yếu: ${r.text}`);
-    if (r.status === 201) {
-        assert.equal(r.data.status, "ACTIVE");
-        assert.equal((await api("DELETE", `/learning-paths/${r.data.id}`)).status, 204);
-    }
+    assert.equal(r.status, 409, r.text);
+    assert.match(r.data?.message ?? "", /ít nhất 1/, r.text);
 });
 
 await section("dọn: xoá lộ trình, bộ thẻ còn nguyên", async () => {

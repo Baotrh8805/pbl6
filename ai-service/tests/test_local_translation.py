@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.extract import local_translation as mt
+from app.translation import local_translation as mt
 
 
 @pytest.fixture(autouse=True)

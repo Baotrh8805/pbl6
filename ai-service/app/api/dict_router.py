@@ -17,7 +17,8 @@ from pydantic import BaseModel, Field
 from app.core.security import require_internal_key
 import time
 
-from app.extract import dictionary, gemini, handwriting, local_translation, overrides, translate_text, vietnamese_gloss
+from app.extract import dictionary, gemini, handwriting, overrides, vietnamese_gloss
+from app.translation import local_translation, translate_text
 from app.extract.jachars import has_japanese
 
 router = APIRouter(prefix="/dict", tags=["Từ điển"], dependencies=[Depends(require_internal_key)])

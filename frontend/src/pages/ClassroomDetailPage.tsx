@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
-import { useDialog } from "@/components/ui/dialogContext";
-import { useAuth } from "@/context/useAuth";
-import { getCommentLockStatus } from "@/lib/moderation";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
+import { useClassroomAnnouncements } from "@/features/classroom/useClassroomAnnouncements";
 import { EditClassroomModal } from "@/features/classroom/components/EditClassroomModal";
 import { CreateClassroomQuizModal } from "@/features/classroom/components/CreateClassroomQuizModal";
 import {
@@ -17,11 +15,6 @@ import {
     updateClassroom,
     addClassroomLesson,
     fetchLessonSubmissions,
-    fetchAnnouncements,
-    createAnnouncement,
-    deleteAnnouncement,
-    addAnnouncementComment,
-    deleteAnnouncementComment,
     fetchClassroomQuizzes,
     deleteClassroomQuiz,
     fetchQuizSubmissions,
@@ -32,7 +25,6 @@ import type {
     Classroom,
     ClassroomLesson,
     ClassroomMember,
-    Announcement,
     LessonSubmission,
     ClassroomQuiz,
     QuizStudentSubmission,
@@ -43,9 +35,6 @@ import type { Deck } from "@/types/api.types";
 export const ClassroomDetailPage: React.FC = () => {
     const { id = "" } = useParams();
     const classroomId = Number(id);
-    const dialog = useDialog();
-    const { userProfile, refreshProfile } = useAuth();
-    const lockStatus = getCommentLockStatus(userProfile?.commentLockedUntil);
 
     const [classroom, setClassroom] = useState<Classroom | null>(null);
     const [loading, setLoading] = useState(true);
@@ -97,14 +86,11 @@ export const ClassroomDetailPage: React.FC = () => {
     // Bảng xếp hạng lớp học
     const [leaderboard, setLeaderboard] = useState<LeaderboardMember[]>([]);
 
-    // Tab Bảng tin
-    const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-    const [newPostTitle, setNewPostTitle] = useState("");
-    const [newPostContent, setNewPostContent] = useState("");
-    const [newPostPinned, setNewPostPinned] = useState(false);
-    const [posting, setPosting] = useState(false);
-    const [commentTexts, setCommentTexts] = useState<Record<number, string>>({});
-    const [sendingComment, setSendingComment] = useState<Record<number, boolean>>({});
+    const {
+        announcements, loadingAnnouncements, newPostTitle, setNewPostTitle, newPostContent, setNewPostContent,
+        newPostPinned, setNewPostPinned, posting, commentTexts, setCommentTexts, sendingComment,
+        handleCreateAnnouncement, handleDeleteAnnouncement, handleSendComment, handleDeleteComment,
+    } = useClassroomAnnouncements(classroomId, activeTab === "announcements", setActionMsg);
 
     const applyClassroomData = useCallback(async (data: Classroom) => {
         setClassroom(data);
@@ -188,9 +174,7 @@ export const ClassroomDetailPage: React.FC = () => {
     }, [addLessonModalOpen, createQuizModalOpen, myDecksCount]);
 
     const [loadedLeaderboardFor, setLoadedLeaderboardFor] = useState<string | null>(null);
-    const [loadedAnnouncementsFor, setLoadedAnnouncementsFor] = useState<string | null>(null);
     const lbKey = activeTab === "leaderboard" && classroomId ? String(classroomId) : null;
-    const annKey = activeTab === "announcements" && classroomId ? String(classroomId) : null;
 
     // Nạp Bảng xếp hạng khi mở Tab Bảng xếp hạng
     useEffect(() => {
@@ -209,25 +193,7 @@ export const ClassroomDetailPage: React.FC = () => {
         };
     }, [lbKey]);
 
-    // Nạp Bảng tin khi mở Tab Bảng tin
-    useEffect(() => {
-        if (!annKey) return;
-        let active = true;
-        void fetchAnnouncements(Number(annKey))
-            .then((data) => {
-                if (active) setAnnouncements(data || []);
-            })
-            .catch((e) => console.warn("Lỗi nạp bảng tin:", e))
-            .finally(() => {
-                if (active) setLoadedAnnouncementsFor(annKey);
-            });
-        return () => {
-            active = false;
-        };
-    }, [annKey]);
-
     const loadingLeaderboard = lbKey !== null && loadedLeaderboardFor !== lbKey;
-    const loadingAnnouncements = annKey !== null && loadedAnnouncementsFor !== annKey;
 
     const handleCopyCode = () => {
         if (!classroom?.code) return;
@@ -360,100 +326,6 @@ export const ClassroomDetailPage: React.FC = () => {
             setQuizSubmissions([]);
         } finally {
             setLoadingQuizSubmissions(false);
-        }
-    };
-
-    const handleCreateAnnouncement = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newPostContent.trim()) return;
-        setPosting(true);
-        try {
-            const post = await createAnnouncement(classroomId, {
-                title: newPostTitle.trim() || undefined,
-                content: newPostContent.trim(),
-                isPinned: newPostPinned,
-            });
-            setAnnouncements((prev) => [post, ...prev]);
-            setNewPostTitle("");
-            setNewPostContent("");
-            setNewPostPinned(false);
-            setActionMsg("Đã đăng thông báo lên bảng tin!");
-            setTimeout(() => setActionMsg(null), 3000);
-        } catch (err: any) {
-            alert(err.message || "Không thể đăng thông báo");
-        } finally {
-            setPosting(false);
-        }
-    };
-
-    const handleDeleteAnnouncement = async (announcementId: number) => {
-        if (!window.confirm("Bạn có chắc muốn xóa bài đăng này?")) return;
-        try {
-            await deleteAnnouncement(classroomId, announcementId);
-            setAnnouncements((prev) => prev.filter((a) => a.id !== announcementId));
-        } catch (err: any) {
-            alert(err.message || "Không thể xóa bài");
-        }
-    };
-
-    const handleSendComment = async (announcementId: number) => {
-        if (lockStatus.isLocked) {
-            void dialog.alert({
-                title: "Bị khoá tính năng bình luận",
-                message: lockStatus.message,
-                tone: "warning",
-            });
-            return;
-        }
-        const text = commentTexts[announcementId]?.trim();
-        if (!text) {
-            void dialog.alert({
-                title: "Thông báo",
-                message: "Vui lòng nhập nội dung bình luận.",
-                tone: "info",
-            });
-            return;
-        }
-        setSendingComment((prev) => ({ ...prev, [announcementId]: true }));
-        try {
-            const cm = await addAnnouncementComment(classroomId, announcementId, text);
-            setAnnouncements((prev) =>
-                prev.map((a) => {
-                    if (a.id === announcementId) {
-                        return { ...a, comments: [...(a.comments || []), cm] };
-                    }
-                    return a;
-                })
-            );
-            setCommentTexts((prev) => ({ ...prev, [announcementId]: "" }));
-        } catch (err: any) {
-            const msg = err.message || "Không thể gửi bình luận";
-            void dialog.alert({
-                title: "Không thể gửi bình luận",
-                message: msg,
-                tone: "error",
-            });
-            if (/khoá bình luận|cấm bình luận|COMMENT_LOCKED/i.test(msg)) {
-                void refreshProfile?.();
-            }
-        } finally {
-            setSendingComment((prev) => ({ ...prev, [announcementId]: false }));
-        }
-    };
-
-    const handleDeleteComment = async (announcementId: number, commentId: number) => {
-        try {
-            await deleteAnnouncementComment(classroomId, announcementId, commentId);
-            setAnnouncements((prev) =>
-                prev.map((a) => {
-                    if (a.id === announcementId) {
-                        return { ...a, comments: (a.comments || []).filter((c) => c.id !== commentId) };
-                    }
-                    return a;
-                })
-            );
-        } catch (err: any) {
-            alert(err.message || "Lỗi xóa bình luận");
         }
     };
 

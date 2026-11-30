@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from app.extract import offline_mt
+from app.translation import offline_mt
 
 
 def test_split_sentences_keeps_lines_and_punctuation():

@@ -86,6 +86,11 @@ desktop.ini
 *.gguf
 docs/**/browser-profile/
 ai-service/app/extract/data/jmdict.sqlite
+# Archives in models/runtime are the inputs. These directories are extracted by the installer.
+ai-service/models/runtime/source/
+ai-service/models/runtime/llama-b11960/
+ai-service/models/runtime/*.part
+ai-service/scripts/.download_cache/
 *.sqlite
 
 # ==============================================================================

@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from app.extract import han_viet, han_viet_graph, jmdict, kanji_readings, kanjidata
+from app.extract import dictionary, han_viet, han_viet_graph, jmdict, kanji_readings, kanjidata
 from app.extract.jlpt import classifier
 
 # 顔 NHAN: âm không dấu trùng khoá gấp dấu của NHÂN (人) — "nhan" phải ra cả hai
@@ -33,6 +33,7 @@ FREQ = {"日": 6.4, "毎日": 5.1, "日曜日": 4.4, "日本": 6.0, "本日": 4.
 
 @pytest.fixture
 def data(tmp_path, monkeypatch):
+    monkeypatch.setattr(dictionary, "key_for", lambda *_: None)
     (tmp_path / "viet.csv").write_text(VIET_CSV, encoding="utf-8")
     (tmp_path / "over.csv").write_text(OVERRIDE_CSV, encoding="utf-8")
     (tmp_path / "ja.csv").write_text(JA_CSV, encoding="utf-8")

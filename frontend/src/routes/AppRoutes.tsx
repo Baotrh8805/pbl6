@@ -5,8 +5,6 @@ import { RegisterPage } from "@/pages/RegisterPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { AppLayout } from "@/components/layout/AppLayout";
 import { Spinner } from "@/components/ui/Spinner";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { PublicRoute } from "./PublicRoute";
@@ -20,6 +18,8 @@ function lazyNamed<K extends string, P = object>(
 }
 
 // Learner pages (tải lười các màn nặng / phụ để giữ bundle khởi đầu gọn)
+const AppLayout = lazyNamed(() => import("@/components/layout/AppLayout"), "AppLayout");
+const DashboardPage = lazyNamed(() => import("@/pages/DashboardPage"), "DashboardPage");
 const DecksPage = lazyNamed(() => import("@/pages/DecksPage"), "DecksPage");
 const DeckDetailPage = lazyNamed(() => import("@/pages/DeckDetailPage"), "DeckDetailPage");
 const DeckEditorPage = lazyNamed(() => import("@/pages/DeckEditorPage"), "DeckEditorPage");
@@ -35,7 +35,7 @@ const DeckLibraryPage = lazyNamed(() => import("@/pages/DeckLibraryPage"), "Deck
 const FoldersPage = lazyNamed(() => import("@/pages/FoldersPage"), "FoldersPage");
 const ExtractionPage = lazyNamed(() => import("@/pages/ExtractionPage"), "ExtractionPage");
 const ExtractionsPage = lazyNamed(() => import("@/pages/ExtractionsPage"), "ExtractionsPage");
-const KnowledgeGraphPage = lazyNamed(() => import("@/pages/KnowledgeGraphPage"), "KnowledgeGraphPage");
+const KanjiDiagramPage = lazyNamed(() => import("@/pages/KanjiDiagramPage"), "KanjiDiagramPage");
 const ClassroomsPage = lazyNamed(() => import("@/pages/ClassroomsPage"), "ClassroomsPage");
 const ClassroomDetailPage = lazyNamed(() => import("@/pages/ClassroomDetailPage"), "ClassroomDetailPage");
 const ClassroomQuizPage = lazyNamed(() => import("@/pages/ClassroomQuizPage"), "ClassroomQuizPage");
@@ -149,7 +149,7 @@ export const AppRoutes: React.FC = () => {
           {/* Từ điển (spec 2026-10-26, D14): Từ vựng + Hán tự (/kanji cũ) + Hán-Việt (/han-viet cũ) + Sổ tay */}
           <Route path="/dictionary" element={<DictionaryPage />} />
           {/* Sơ đồ chữ Hán (spec 2026-10-30): ?q=&mode=&k= */}
-          <Route path="/graph" element={<KnowledgeGraphPage />} />
+          <Route path="/graph" element={<KanjiDiagramPage />} />
           {/* Route cũ chuyển sang tab tương ứng, giữ tham số (link trong thông báo, bộ thẻ, bookmark vẫn đúng) */}
           <Route path="/han-viet" element={<LegacyRedirect tab="hanviet" />} />
           <Route path="/kanji" element={<LegacyRedirect tab="kanji" />} />

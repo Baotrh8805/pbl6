@@ -37,19 +37,7 @@ Tệp cấu hình: `backend-core/src/main/resources/application.properties` (bi�
 - ai-service chỉ nhận request có `X-Internal-Key` (`AI_SERVICE_KEY`); thiếu khoá chỉ chấp nhận localhost.
 - Nhật ký admin (`audit_logs`) cho mọi thao tác quản trị.
 
-## 3a. Đồ thị tri thức (Neo4j, 27/10)
-
-- Neo4j chỉ ai-service nối tới (`NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD`); backend đi qua `/api/graph/*` với khoá nội bộ. **Không
-  mở cổng 7474 / 7687 ra ngoài**; đổi `NEO4J_AUTH` trong `docker-compose.yml` khi triển khai (mật khẩu mặc định `password123` chỉ
-  cho dev — ai-service cảnh báo khi URI không phải localhost mà vẫn dùng mặc định).
-- Trong Neo4j **không có PII**: node `User` chỉ có id + cấp JLPT; thẻ cắt `meaning` 200 ký tự; staff và tài khoản đã xoá không đồng bộ.
-- `userId` của mọi truy vấn lấy từ JWT ở backend; Cypher chỉ trả thẻ / bộ thẻ / lộ trình có `ownerId` trùng người hỏi; đường nối
-  ngắn nhất chỉ đi qua quan hệ lớp tham chiếu. Hạn mức: hỏi đáp 20 / giờ, khám phá 120 / phút, tự đồng bộ 1 / phút / người;
-  build / sync toàn bộ chỉ ADMIN và ghi `audit_logs`.
-- Mọi Cypher tham số hoá (không ghép chuỗi người dùng), có `LIMIT`; câu hỏi GraphRAG ≤ 300 ký tự, Gemini chỉ nhận ngữ cảnh đã cắt
-  (≤ 24 mẩu / 6 000 ký tự).
-
-## 3b. Kiểm duyệt bình luận bằng AI (27/10 đêm, V38)
+## 3a. Kiểm duyệt bình luận bằng AI (27/10 đêm, V38)
 
 - Văn bản người dùng (bình luận từ điển, bình luận đánh giá, mẹo nhớ, tên hiển thị) chỉ đi backend → ai-service nội bộ (`X-Internal-Key`),
   không gửi dịch vụ ngoài; model nằm ở `ai-service/models/` (không commit, `MANIFEST.json` có sha256).
@@ -60,7 +48,7 @@ Tệp cấu hình: `backend-core/src/main/resources/application.properties` (bi�
 - ai-service lỗi không chặn người dùng: bình luận ở `PENDING`, job quét lại; tên hiển thị cho qua. Ngưỡng cố định trong `ModerationPolicy`
   (không nhận từ client).
 
-## 3c. Dịch câu Nhật ↔ Việt (28/10, V39, D33 + D34)
+## 3b. Dịch câu Nhật ↔ Việt (28/10, V39, D33 + D34)
 
 - Câu người học nhập ở tab Dịch **được gửi sang Google Gemini** (như dịch nghĩa / ví dụ, OCR dự phòng, mẹo nhớ); trang ghi nguồn
   `/about/data` và chân tab Dịch nói rõ. Không gửi khi admin tắt (`dictionary_translate_hourly_limit` = 0), hết lượt hay không có khoá —
@@ -86,7 +74,5 @@ Tệp cấu hình: `backend-core/src/main/resources/application.properties` (bi�
    backend lẫn ai-service — thiếu thì backend ghi WARN lúc khởi động (B5.7) và ai-service chỉ nhận request từ localhost.
 4. Sao lưu DB (`scripts/backup.*`, `app.backup.marker`) và xoay vòng `AI_SERVICE_KEY`.
 5. Khi có nhiều instance: các bộ đếm trong RAM (đăng nhập sai, hạn mức) không chia sẻ — cần Redis nếu mở rộng.
-6. Neo4j: đổi mật khẩu mặc định, không mở cổng ra Internet, sao lưu volume `neo4jdata` (dựng lại được từ dữ liệu: Admin › Dựng lại
-   đồ thị + Đồng bộ dữ liệu học).
-7. Model kiểm duyệt: chép `vihsd_cnn_lstm.npz` (+ `phobert_hatespeech_best.pt`, `phobert-base/` nếu máy ≥ 1 GB RAM trống) vào
+6. Model kiểm duyệt: chép `vihsd_cnn_lstm.npz` (+ `phobert_hatespeech_best.pt`, `phobert-base/` nếu máy ≥ 1 GB RAM trống) vào
    `ai-service/models/` bằng `scripts/fetch_models.py`; thiếu → bình luận ở PENDING cho tới khi có model (xem cờ `moderation` ở health).

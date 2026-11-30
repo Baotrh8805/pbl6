@@ -116,24 +116,28 @@ Hệ thống được chia thành 3 phần độc lập (Service-oriented):
 
 ---
 
-## ⚡ Chạy nhanh Frontend + Backend bằng 1 lệnh
+## Chạy nhanh trên máy local
 
-Tại thư mục gốc dự án:
+Dùng JDK 17, Maven 3.9+, Node 24 và Docker Compose. Cài dependency frontend một lần ở thư mục gốc.
 
 ```bash
-npm run dev      # bật cả ai-service :8000 (nếu đã tạo ai-service/venv), chạy song song Backend (:8080) và Frontend (:5173)
-npm run smoke    # kiểm chứng register -> login end-to-end qua proxy Vite
-npm run e2e      # smoke test trên Postgres nhúng (không ghi vào Supabase)
-npm run smoke:extraction   # bóc tách tài liệu end-to-end, cần backend + ai-service thật đang chạy
+npm ci --prefix frontend
+npm run dev:local    # PostgreSQL local + Spring Boot + Vite
+npm run dev:full     # thêm FastAPI, cần ai-service/venv theo Bước 2
 ```
 
-Log các tiến trình có tiền tố `[AI]` / `[BE]` / `[FE]`. Nhấn Ctrl+C là tắt tất cả.
-Script tự giải phóng cổng 8000/8080/5173 trước khi start, nên không còn lỗi
-`Port 8080 was already in use` do tiến trình mồ côi từ lần chạy trước.
-Yêu cầu: JDK 17+, Maven 3.9+, Node 22.18+, `npm install` trong `frontend/`, và (để có AI) Python 3.10+ với
-`ai-service/venv` đã cài theo Bước 2. Chưa có venv thì script bỏ qua ai-service và vẫn chạy BE/FE.
-Backend cần cấu hình database + `jwt.secret` trước (xem Bước 1), thiếu `jwt.secret` app không khởi động.
-Ba dịch vụ chạy cùng lúc cần khoảng 4 GB RAM trống (2 JVM + Vite + Python với từ điển Sudachi).
+Mở `http://localhost:5173`. Các cổng ứng dụng có thể đổi qua `FE_PORT`, `BE_PORT` và `AI_PORT`. Hai chế độ trên tự dựng PostgreSQL bằng Compose, dùng DB local và cho phép thử đăng ký khi chưa có SMTP. Đặt `JWT_SECRET` nếu muốn giữ phiên đăng nhập qua lần khởi động lại.
+
+Runner báo khi cổng bị chiếm và chờ từng dịch vụ phản hồi HTTP. Ctrl+C dừng các tiến trình ứng dụng của lần chạy. PostgreSQL tiếp tục chạy để tái sử dụng dữ liệu. Dùng `docker compose stop postgres` khi muốn dừng DB.
+
+`npm run dev` dùng cấu hình backend đã thiết lập thủ công, phù hợp khi nhóm làm với Supabase. Lệnh này khởi động AI theo kiểu tùy chọn nếu có venv. CI kiểm tra AI với Python 3.12.
+
+```bash
+npm run e2e       # auth, CRUD và admin trên PostgreSQL nhúng
+npm run e2e:ai    # bóc tách, lộ trình và admin với AI đã chạy ở AI_SERVICE_URL (mặc định :8000)
+```
+
+Cả hai bộ smoke dùng DB nhúng riêng cho mỗi lần chạy và kiểm các endpoint chính qua OpenAPI. Đổi cổng backend kiểm thử bằng `E2E_PORT` (mặc định 8082). CI chạy bộ smoke cơ bản.
 
 ### Kiểm tra trước khi push (CI chạy lại đúng các lệnh này)
 
@@ -153,7 +157,7 @@ Nếu chạy offline cục bộ (không dùng cloud):
 docker compose up -d postgres
 ```
 
-Lệnh trên khởi tạo **PostgreSQL** ở cổng `5432`. (B5.7 đã bỏ Redis vì không code nào dùng; phần Neo4j cũ cũng đã gỡ bỏ).
+Lệnh trên khởi tạo **PostgreSQL** ở cổng `5432`.
 
 Trỏ backend vào Postgres cục bộ bằng file `backend-core/src/main/resources/application-local.properties`
 (nằm trong `.gitignore`, không commit):
@@ -344,9 +348,7 @@ Khai báo SMTP bằng biến môi trường (máy chủ) hoặc các khoá `spri
   nhập được — trước đó đăng nhập trả 403 `EMAIL_NOT_VERIFIED`, trang đăng nhập cho gửi lại link (tối đa 5 lần / 15 phút);
   quản trị có thể xác thực hộ ở trang chi tiết người dùng. Tắt: đăng ký xong đăng nhập được ngay. Tài khoản quản trị không bị chặn.
 - Máy dev chưa có SMTP mà vẫn bật xác thực: lấy link trong log backend, hoặc tắt khoá trên ở Admin Panel.
-- Property `app.auth.email-verification-forced-off=true` (mặc định `false`) ép coi như khoá đang tắt; **chỉ** profile e2e
-  (`application-e2e.properties`, dùng bởi `npm run e2e`) bật nó vì smoke test đăng ký rồi đăng nhập ngay, không có hộp thư.
-  Môi trường thật không đặt property này.
+- Runner `dev:local`, `dev:full` và profile `e2e` đặt `app.auth.email-verification-forced-off=true` để thử đăng ký trên DB cục bộ khi chưa có SMTP. Môi trường triển khai dùng mặc định `false`.
 
 ---
 

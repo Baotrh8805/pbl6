@@ -801,4 +801,17 @@ public final class LearningPathScheduler {
         }
         return count;
     }
+    /** Giữ kết quả tự động cho thẻ chưa đặt ngày và áp dụng ngày do người học chọn. */
+    static PlanResult planWithManualDays(List<CardIn> ins, int days, int cap) {
+        PlanResult automatic = plan(ins, days, cap);
+        if (ins.stream().noneMatch(c -> c.scheduledDay() != null)) return automatic;
+        Map<String, Integer> dayOf = new LinkedHashMap<>(automatic.dayOf());
+        Map<Integer, List<CardIn>> byDay = new HashMap<>();
+        for (CardIn c : ins) {
+            if (c.scheduledDay() != null) dayOf.put(c.cardId(), Math.min(days, Math.max(1, c.scheduledDay())));
+            byDay.computeIfAbsent(dayOf.get(c.cardId()), k -> new ArrayList<>()).add(c);
+        }
+        boolean overflow = forecast(byDay, days, cap, null).stream().anyMatch(ForecastDay::overCap);
+        return new PlanResult(dayOf, automatic.daysUsed(), overflow, automatic.quota());
+    }
 }

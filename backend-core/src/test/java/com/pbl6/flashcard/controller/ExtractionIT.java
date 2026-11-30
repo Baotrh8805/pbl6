@@ -40,7 +40,7 @@ class ExtractionIT extends IntegrationTest {
     @BeforeEach
     void stubAi() {
         Mockito.reset(ai);
-        Mockito.when(ai.extractText(any(), any(), any(), any(), any())).thenAnswer(inv -> {
+        Mockito.when(ai.extractText(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
             byte[] data = inv.getArgument(0);
             String text = data != null ? new String(data, StandardCharsets.UTF_8) : inv.getArgument(2);
             // lines như OCR Tesseract trả: một dòng conf thấp để kiểm tra textMeta.lowLines
@@ -105,7 +105,7 @@ class ExtractionIT extends IntegrationTest {
         JsonNode done = awaitTerminal(token, id);
         // Mặc định seed: 0.85 gửi đi và ghi lại trong textMeta; lowLines theo 0.75 như hằng số cũ
         Mockito.verify(ai, Mockito.atLeastOnce()).extractText(isNull(), isNull(), org.mockito.ArgumentMatchers.eq(TEXT),
-                org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.85));
+                org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.85), isNull(), isNull());
         assertEquals(0.85, done.get("textMeta").get("ocrFallbackConfidence").asDouble(), 1e-9);
         assertEquals(1, done.get("textMeta").get("lowLines").size());
 
@@ -121,7 +121,7 @@ class ExtractionIT extends IntegrationTest {
             String id2 = read(postText(token, TEXT, null).andExpect(status().isAccepted())).get("id").asText();
             JsonNode done2 = awaitTerminal(token, id2);
             Mockito.verify(ai, Mockito.atLeastOnce()).extractText(isNull(), isNull(), org.mockito.ArgumentMatchers.eq(TEXT),
-                    org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.6));
+                    org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.6), isNull(), isNull());
             assertEquals(0.6, done2.get("textMeta").get("ocrFallbackConfidence").asDouble(), 1e-9);
 
             // Cấu hình hỏng (sửa tay DB) không làm hỏng lượt bóc tách: về mặc định
@@ -258,7 +258,7 @@ class ExtractionIT extends IntegrationTest {
         assertEquals("DONE", done.get("status").asText());
         assertTrue(done.get("errorMessage") == null || done.get("errorMessage").isNull());
         // stubAi() đã reset mock trước khi chạy lại: chạy lại chỉ gọi ANALYZE, không gọi lại bước TEXT
-        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any());
+        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -290,7 +290,7 @@ class ExtractionIT extends IntegrationTest {
     void upload_accepts_exactly_twenty_mebibytes_and_rejects_one_byte_more() throws Exception {
         String token = newUser();
         Mockito.doReturn(new AiDtos.TextResult(TEXT,
-                Map.of("engine", "text", "sourceType", "text", "pages", 1), List.of())).when(ai).extractText(any(), any(), any(), any(), any());
+                Map.of("engine", "text", "sourceType", "text", "pages", 1), List.of())).when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
         byte[] exact = new byte[20 * 1024 * 1024];
         java.util.Arrays.fill(exact, (byte)' ');
         byte[] prefix = TEXT.getBytes(StandardCharsets.UTF_8);
@@ -422,7 +422,7 @@ class ExtractionIT extends IntegrationTest {
     void overloaded_failure_is_marked_and_not_counted_in_daily_limit() throws Exception {
         String token = newUser();
         Mockito.doThrow(new AiServiceClient.AiServiceException("Dịch vụ AI đang quá tải, hãy thử lại sau vài phút.", 503, null, true))
-                .when(ai).extractText(any(), any(), any(), any(), any());
+                .when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
         setFreeLimit("2");
         try {
             for (int i = 0; i < 2; i++) {
@@ -447,7 +447,7 @@ class ExtractionIT extends IntegrationTest {
     void plain_503_counts_toward_daily_limit() throws Exception {
         String token = newUser();
         Mockito.doThrow(new AiServiceClient.AiServiceException("OCR engine unavailable: chưa cài Tesseract", 503, null))
-                .when(ai).extractText(any(), any(), any(), any(), any());
+                .when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
         setFreeLimit("2");
         try {
             for (int i = 0; i < 2; i++) {

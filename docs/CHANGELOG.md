@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 15/11/2026: Gỡ Neo4j và GraphRAG
+
+Commit `068b278` gỡ dịch vụ Neo4j khỏi Docker Compose, driver Python, các API đồ thị và job đồng bộ dữ liệu học. Trang `/graph` tiếp tục dùng pipeline Sơ đồ chữ Hán dựa trên dữ liệu từ điển. Xem [kiến trúc hiện tại](ARCHITECTURE.md).
+
 ## 05/11/2026 (đêm): Phân hệ Lớp học (Classrooms), Bài kiểm tra độc lập (Classroom Quizzes) & Chỉnh sửa lớp học toàn diện
 Hoàn thiện toàn diện phân hệ Lớp học (Classroom) với hệ thống bài kiểm tra trắc nghiệm chuyên biệt, bảng xếp hạng và giao diện chỉnh sửa lớp học 2 bước cao cấp:
 - **Tách biệt hoàn toàn Bài kiểm tra Lớp học (`ClassroomQuiz`)**:

@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
-import { enrollDeck, fetchDeck, updateCard } from "@/services/deckService";
+import { fetchDeck, updateCard } from "@/services/deckService";
 import { CardModal } from "@/features/decks/components/DeckModals";
 import { NextDeckSuggestion } from "@/features/study/components/NextDeckSuggestion";
 import { canEditDeck } from "@/lib/deckUtils";
-import { fetchReviews } from "@/services/studyService";
 import { completeClassroomLesson } from "@/services/classroomService";
 import { useReviewQueue } from "@/features/study/reviewQueue";
-import { fetchLearningPath, fetchPathPlacements, fetchSession } from "@/services/learningPathService";
 import { Ruby } from "@/lib/ja";
 import { type FuriganaStyle, splitTermPos } from "@/lib/jaUtils";
 import { canSpeak, speakSequence, stopSpeaking, type SpeechItem } from "@/lib/speech";
@@ -18,19 +16,17 @@ import { loadLearningSettings } from "@/features/dashboard/lib/dashboardUtils";
 import { useAsync } from "@/lib/useAsync";
 import { isDue, estimateNextInterval, clampEase, DEFAULT_EASE, type Grade, type Review } from "@/lib/srs";
 import { extractKanji, hasCjkIdeograph } from "@/lib/textUtils";
-import type { Card, CardDto, Deck, SessionCardMode, SessionResponse } from "@/types/api.types";
+import type { Card, CardDto, SessionCardMode } from "@/types/api.types";
 import { PronunciationPanel } from "@/features/practice/components/PronunciationPanel";
 import { KanjiWritePanel } from "@/features/practice/components/KanjiWritePanel";
 import {
     SESSION_KIND_LABELS,
     SESSION_MODE_LABELS,
     clampReactionMs,
-    computeSpacedRepetitionReviews,
     deckCardMode,
     parseRange,
     parseSessionKind,
     rangeCram,
-    sessionCardToCard,
     sessionCountsLabel,
     sessionDoneHeading,
     sessionEmptyMessage,
@@ -51,6 +47,8 @@ import {
     swipeThreshold,
     type StudyStats,
 } from "@/features/study/studyUtils";
+import { useStudySource, type StudyData } from "@/features/study/useStudySource";
+import { useStudyPreferences, type StudyFrontSide, type StudyFlipMode } from "@/features/study/useStudyPreferences";
 import { useSwipe } from "@/features/study/useSwipe";
 import { StudyProgress } from "@/features/study/components/StudyProgress";
 import { StudySummary } from "@/features/study/components/StudySummary";
@@ -66,15 +64,11 @@ const MODE_CLASS: Record<SessionCardMode, string> = {
     cram: "bg-purple-50 text-purple-700 border border-purple-200/70",
 };
 
-type StudyFrontSide = "term" | "meaning" | "reading";
-
 const FRONT_SIDE_LABELS: Record<StudyFrontSide, string> = {
     term: "Kanji",
     reading: "Cách đọc (Hira)",
     meaning: "Định nghĩa",
 };
-
-export type StudyFlipMode = "expand" | "flip";
 
 const FLIP_MODE_LABELS: Record<StudyFlipMode, string> = {
     expand: "Hiện cả hai mặt",
@@ -92,16 +86,6 @@ function shuffleIds(array: readonly string[]): string[] {
 
 const iconButton =
     "p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-40 disabled:hover:bg-transparent transition-colors";
-
-interface StudyData {
-    /** Thẻ dùng được trong phiên: cả bộ thẻ, hoặc thẻ server trả cho phiên lộ trình (nhiều bộ, đã đủ nội dung). */
-    cards: Card[];
-    /** null ở chế độ phiên lộ trình. */
-    deck: Deck | null;
-    /** Rỗng ở chế độ phiên lộ trình: server đã gán mode từng thẻ. */
-    reviews: Record<string, Review>;
-    session: SessionResponse | null;
-}
 
 /** Một bước hoàn tác: hàng đợi + kết quả ngay TRƯỚC lượt chấm (spec 25/10 §3.8). */
 interface UndoEntry {
@@ -193,68 +177,7 @@ export const StudyPage: React.FC = () => {
     const queueKey = activeRetry ? `${baseKey}|retry${activeRetry.n}` : baseKey;
     // Bộ thẻ chỉ tải lại khi đổi bộ (đổi dải dùng lại dữ liệu); phiên lộ trình tải lại theo đúng khoá phiên.
     const fetchKey = sessionReq ? baseKey : deckId;
-    const { data: sourceData, error, loading } = useAsync<StudyData>(async () => {
-        if (sessionReq) {
-            if (sessionReq.kind === "review") {
-                let sessionCards: SessionResponse["cards"] = [];
-                const savedKey = `path_review_${sessionReq.pathId}_day_${sessionReq.day ?? 1}`;
-                try {
-                    const raw = sessionStorage.getItem(savedKey);
-                    if (raw) {
-                        sessionCards = JSON.parse(raw);
-                    }
-                } catch {}
-
-                if (sessionCards.length === 0) {
-                    try {
-                        const [placements, p] = await Promise.all([
-                            fetchPathPlacements(sessionReq.pathId),
-                            fetchLearningPath(sessionReq.pathId),
-                        ]);
-                        const reviewsByDay = computeSpacedRepetitionReviews(
-                            placements,
-                            p.totalDays || 1,
-                            p.chapters ?? []
-                        );
-                        const dayCards = reviewsByDay.get(sessionReq.day ?? 1) ?? [];
-                        sessionCards = dayCards.map((c) => ({
-                            cardId: c.cardId || "",
-                            deckId: sessionReq.pathId,
-                            chapterTitle: c.sourceChapterTitle,
-                            term: c.term,
-                            reading: c.reading || null,
-                            readingSegments: null,
-                            meaning: c.meaning,
-                            hanViet: null,
-                            level: null,
-                            kind: "vocab",
-                            mode: "due",
-                        }));
-                    } catch {}
-                }
-
-                const session: SessionResponse = {
-                    kind: "review",
-                    date: new Date().toISOString().split("T")[0],
-                    dayIndex: sessionReq.day ?? 1,
-                    state: "during",
-                    counts: { new: 0, due: sessionCards.length, catchup: 0, total: sessionCards.length },
-                    cards: sessionCards,
-                };
-                return { cards: session.cards.map(sessionCardToCard), deck: null, reviews: {}, session };
-            }
-
-            const session = await fetchSession(sessionReq.pathId, sessionReq.kind, sessionReq.chapterId);
-            return { cards: session.cards.map(sessionCardToCard), deck: null, reviews: {}, session };
-        }
-        if (!deckId) throw new Error("Thiếu bộ thẻ hoặc phiên học.");
-        const deck = await fetchDeck(deckId);
-        // Tự động thêm lối tắt tham chiếu vào danh sách học (mục Cộng đồng) nếu là bộ thẻ công khai của người khác
-        if (deck.access !== "owner") {
-            enrollDeck(deckId).catch(() => {});
-        }
-        return { cards: deck.cards, deck, reviews: await fetchReviews(), session: null };
-    }, [fetchKey]);
+    const { data: sourceData, error, loading } = useStudySource(deckId, sessionReq, fetchKey);
     // Cập nhật nội dung tại chỗ, không tải lại phiên (server có thể trả hàng đợi khác sau khi chấm).
     const [updatedCards, setUpdatedCards] = useState<Record<string, Card>>({});
     const data = useMemo(() => sourceData && ({
@@ -276,119 +199,15 @@ export const StudyPage: React.FC = () => {
     // Đo thời gian phản xạ: mốc lúc thẻ hiện ra (đặt trong effect bên dưới, lại mỗi thẻ, kể cả thẻ "Lại" quay vòng về).
     const shownAt = useRef(0);
 
-    // Chế độ mặt trước thẻ: Kanji (mặc định) / Định nghĩa / Cách đọc
-    const [frontSide, setFrontSide] = useState<StudyFrontSide>(() => {
-        const queryFront = params.get("front");
-        if (queryFront === "meaning" || queryFront === "reading" || queryFront === "term") {
-            return queryFront;
-        }
-        try {
-            const saved = localStorage.getItem("nihongen_study_front_side");
-            if (saved === "meaning" || saved === "reading" || saved === "term") {
-                return saved;
-            }
-        } catch {
-            // Không đọc được storage
-        }
-        return "term";
-    });
-
-    const handleFrontSideChange = (side: StudyFrontSide) => {
-        setFrontSide(side);
-        try {
-            localStorage.setItem("nihongen_study_front_side", side);
-        } catch {
-            // bỏ qua
-        }
-    };
-
-    // Tùy chọn căn lề nội dung thẻ: "center" (căn giữa - mặc định) hoặc "left" (căn trái)
-    const [textAlign, setTextAlign] = useState<"center" | "left">(() => {
-        try {
-            const saved = localStorage.getItem("nihongen_study_text_align");
-            if (saved === "left" || saved === "center") return saved;
-        } catch {
-            // Không đọc được storage
-        }
-        return "center"; // Mặc định căn giữa theo sở thích của người dùng
-    });
-
-    const handleTextAlignChange = (align: "center" | "left") => {
-        setTextAlign(align);
-        try {
-            localStorage.setItem("nihongen_study_text_align", align);
-        } catch {
-            // bỏ qua
-        }
-    };
-
-    // Chế độ hiển thị khi lật: "expand" (mở rộng hiện cả 2 mặt) hoặc "flip" (lật mặt thẻ kiểu Quizlet)
-    const [flipMode, setFlipMode] = useState<StudyFlipMode>(() => {
-        try {
-            const saved = localStorage.getItem("nihongen_study_flip_mode");
-            if (saved === "expand" || saved === "flip") return saved;
-        } catch {
-            // Không đọc được storage
-        }
-        return "expand";
-    });
-
-    const handleFlipModeChange = (mode: StudyFlipMode) => {
-        setFlipMode(mode);
-        try {
-            localStorage.setItem("nihongen_study_flip_mode", mode);
-        } catch {
-            // bỏ qua
-        }
-    };
-
-    // Kiểu hiển thị cách đọc khi lật thẻ: "ruby" (trên đầu chữ) hoặc "stacked" (2 tầng như Mazii)
-    const [furiganaStyle, setFuriganaStyle] = useState<FuriganaStyle>(() => {
-        try {
-            const saved = localStorage.getItem("nihongen_study_furigana_style");
-            if (saved === "stacked" || saved === "ruby") return saved;
-        } catch {
-            // Không đọc được storage
-        }
-        return "ruby";
-    });
-
-    const handleFuriganaStyleChange = (style: FuriganaStyle) => {
-        setFuriganaStyle(style);
-        try {
-            localStorage.setItem("nihongen_study_furigana_style", style);
-        } catch {
-            // bỏ qua
-        }
-    };
-
-    // Tùy chọn giọng đọc: có đọc Furigana khi chưa lật thẻ không? (mặc định: bật)
-    const [speakReading, setSpeakReading] = useState<boolean>(() => {
-        try {
-            const saved = localStorage.getItem("nihongen_study_speak_reading");
-            if (saved !== null) return saved === "true";
-        } catch {}
-        return true;
-    });
-
-    // Tùy chọn giọng đọc: có đọc định nghĩa & ví dụ sau khi lật thẻ không? (mặc định: bật)
-    const [speakMeaning, setSpeakMeaning] = useState<boolean>(() => {
-        try {
-            const saved = localStorage.getItem("nihongen_study_speak_meaning");
-            if (saved !== null) return saved === "true";
-        } catch {}
-        return true;
-    });
-
-    // Trạng thái xáo thẻ: tick là trộn, bỏ tick là về ban đầu; nhấn S hoặc bấm nút đều đồng bộ
-    const [isShuffled, setIsShuffled] = useState<boolean>(() => {
-        try {
-            const saved = localStorage.getItem("nihongen_study_shuffled") ?? localStorage.getItem("nihongen_study_auto_shuffle");
-            return saved === "true";
-        } catch {
-            return false;
-        }
-    });
+    const {
+        frontSide, setFrontSide: handleFrontSideChange,
+        textAlign, setTextAlign: handleTextAlignChange,
+        flipMode, setFlipMode: handleFlipModeChange,
+        furiganaStyle, setFuriganaStyle: handleFuriganaStyleChange,
+        speakReading, setSpeakReading: handleToggleSpeakReading,
+        speakMeaning, setSpeakMeaning: handleToggleSpeakMeaning,
+        isShuffled, setIsShuffled,
+    } = useStudyPreferences(params.get("front"));
     const isShuffledRef = useRef(isShuffled);
     useEffect(() => {
         isShuffledRef.current = isShuffled;
@@ -419,20 +238,6 @@ export const StudyPage: React.FC = () => {
             document.removeEventListener("keydown", onEsc);
         };
     }, [optionsMenuOpen]);
-
-    const handleToggleSpeakReading = (val: boolean) => {
-        setSpeakReading(val);
-        try {
-            localStorage.setItem("nihongen_study_speak_reading", String(val));
-        } catch {}
-    };
-
-    const handleToggleSpeakMeaning = (val: boolean) => {
-        setSpeakMeaning(val);
-        try {
-            localStorage.setItem("nihongen_study_speak_meaning", String(val));
-        } catch {}
-    };
 
     // Chế độ học cấp cao: Học sâu (SRS) | Lướt thẻ (in-memory) | Dạng bảng (in-memory)
     const [studyModeState, setStudyModeState] = useState<{ ownerKey: string; mode: StudyMode }>({
@@ -548,10 +353,6 @@ export const StudyPage: React.FC = () => {
         setTableShuffledIds(null);
         setTableShuffleVersion((v) => v + 1);
         setIsShuffled(false);
-        try {
-            localStorage.setItem("nihongen_study_shuffled", "false");
-            localStorage.setItem("nihongen_study_auto_shuffle", "false");
-        } catch {}
         setNotice("Đã đặt lại bảng về mặc định.");
     };
 
@@ -800,10 +601,6 @@ export const StudyPage: React.FC = () => {
     const handleToggleShuffle = (nextState?: boolean) => {
         const willShuffle = typeof nextState === "boolean" ? nextState : !isShuffledRef.current;
         setIsShuffled(willShuffle);
-        try {
-            localStorage.setItem("nihongen_study_shuffled", String(willShuffle));
-            localStorage.setItem("nihongen_study_auto_shuffle", String(willShuffle));
-        } catch {}
 
         if (isTableMode) {
             setTableShuffledIds(willShuffle && swipeAllIds.length > 1 ? shuffleIds(swipeAllIds) : null);
@@ -1820,10 +1617,6 @@ export const StudyPage: React.FC = () => {
                             onClearShuffleForSort={() => {
                                 setIsShuffled(false);
                                 setTableShuffledIds(null);
-                                try {
-                                    localStorage.setItem("nihongen_study_shuffled", "false");
-                                    localStorage.setItem("nihongen_study_auto_shuffle", "false");
-                                } catch {}
                             }}
                         />
                     </>

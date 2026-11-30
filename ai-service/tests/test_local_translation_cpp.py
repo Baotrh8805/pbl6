@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.extract import local_translation as mt, local_translation_cpp as cpp
+from app.translation import local_translation as mt, local_translation_cpp as cpp
 
 
 @pytest.fixture

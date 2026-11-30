@@ -1,5 +1,5 @@
 // Bóc tách tài liệu end-to-end: cần backend + ai-service THẬT (SudachiPy, JLPT, JMdict) đang chạy ở AI_SERVICE_URL.
-// Chạy trên DB cô lập: npm run e2e   |   Thủ công: node smoke-extraction.mjs (backend 8080 qua frontend 5173 + ai-service 8000)
+// Chạy trên DB cô lập: npm run e2e:ai   |   Thủ công: node smoke-extraction.mjs (backend 8080 qua frontend 5173 + ai-service 8000)
 // Không có ai-service: job FAILED -> script báo lỗi rõ thay vì treo.
 import assert from "node:assert/strict";
 
@@ -59,7 +59,7 @@ token = await signUp();
 let jobId = null;
 let deckId = null;
 
-await section("dán văn bản -> job DONE với từ vựng + ngữ pháp", async () => {
+await section("dán văn bản -> job DONE với từ vựng", async () => {
     const form = new FormData();
     form.append("text", TEXT);
     form.append("options", JSON.stringify({ userLevel: "N5", levelFilter: "all", meaningLang: "en" }));
@@ -69,7 +69,7 @@ await section("dán văn bản -> job DONE với từ vựng + ngữ pháp", asy
     const job = await waitDone(jobId);
     assert.equal(job.stage, "DONE");
     assert.ok(job.stats.vocab >= 5, `ít từ vựng: ${JSON.stringify(job.stats)}`);
-    assert.ok(job.stats.grammar >= 1, `không thấy mẫu ngữ pháp: ${JSON.stringify(job.stats)}`);
+    assert.equal(job.stats.grammar, 0, "luồng trích hiện tại chỉ giữ từ vựng");
     assert.ok(job.extractedText.includes("勉強"));
 });
 
@@ -83,19 +83,18 @@ await section("items có cách đọc, furigana từng chữ, Hán-Việt, cấp
     assert.ok(benkyo.hanViet, "thiếu Hán-Việt");
     assert.ok(/^N[1-5]$/.test(benkyo.level), `cấp: ${benkyo.level}`);
     const g = await api("GET", `/extractions/${jobId}/items?kind=grammar`);
-    assert.ok(g.data.some((i) => i.term.includes("なければならない")), g.data.map((i) => i.term).join(", "));
+    assert.equal(g.status, 200, g.text);
+    assert.deepEqual(g.data, []);
 });
 
-await section("tạo bộ thẻ từ vựng + ngữ pháp, thẻ giữ metadata", async () => {
+await section("tạo bộ thẻ từ vựng, thẻ giữ metadata", async () => {
     const r = await api("POST", `/extractions/${jobId}/decks`, {
         vocab: { title: "Smoke từ vựng" },
-        grammar: { title: "Smoke ngữ pháp" },
     });
     assert.equal(r.status, 201, r.text);
-    assert.equal(r.data.length, 2);
+    assert.equal(r.data.length, 1);
     deckId = r.data[0].id;
     assert.equal(r.data[0].category, "goi");
-    assert.equal(r.data[1].category, "bunpou");
     const card = r.data[0].cards.find((c) => c.term === "勉強");
     assert.ok(card && card.readingSegments && card.hanViet && card.level, JSON.stringify(card));
     const deck = await api("GET", `/decks/${deckId}`);
@@ -109,7 +108,7 @@ await section("sửa văn bản -> phân tích lại", async () => {
     const job = await waitDone(jobId);
     const items = await api("GET", `/extractions/${jobId}/items`);
     assert.ok(items.data.some((i) => i.term === "猫"), items.data.map((i) => i.term).join(", "));
-    assert.equal(job.deckIds.length, 2); // bộ thẻ đã tạo vẫn ghi nhận
+    assert.equal(job.deckIds.length, 1); // bộ thẻ đã tạo vẫn ghi nhận
 });
 
 await section("dọn: xoá job, bộ thẻ còn nguyên", async () => {

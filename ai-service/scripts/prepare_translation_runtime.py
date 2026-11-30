@@ -22,6 +22,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "b11960"
 GITHUB = "https://github.com/ggml-org/llama.cpp"
+SOURCE_SHA256 = "27f982d6d170875e675b5fc4766977446c4356d13adf05ad3cdc7f6e67180482"
+WINDOWS_CPU_SHA256 = "73f962f82850d244db47eaacb9d913637027b82399124324298576d58c5f4287"
 
 
 def extract(archive: Path, target: Path) -> None:
@@ -33,15 +35,19 @@ def extract(archive: Path, target: Path) -> None:
         bundle.extractall(target)
 
 
-def fetch(url: str, destination: Path) -> None:
-    if destination.is_file():
+def fetch(url: str, destination: Path, checksum: str) -> None:
+    if destination.is_file() and sha256(destination) == checksum:
         return
     part = destination.with_suffix(destination.suffix + ".part")
-    print("Downloading", url, flush=True)
-    with urllib.request.urlopen(url, timeout=120) as response, part.open("wb") as output:
-        shutil.copyfileobj(response, output)
-    part.replace(destination)
-
+    try:
+        print("Downloading", url, flush=True)
+        with urllib.request.urlopen(url, timeout=120) as response, part.open("wb") as output:
+            shutil.copyfileobj(response, output)
+        if sha256(part) != checksum:
+            raise ValueError(f"SHA-256 mismatch for {destination.name}")
+        part.replace(destination)
+    finally:
+        part.unlink(missing_ok=True)
 
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -70,12 +76,12 @@ def main() -> None:
     binary_zip = runtime / f"llama-{VERSION}-win-cpu-x64.zip"
     binary_dir = runtime / f"llama-{VERSION}"
     if not (binary_dir / "llama-server.exe").is_file():
-        fetch(f"{GITHUB}/releases/download/{VERSION}/llama-{VERSION}-bin-win-cpu-x64.zip", binary_zip)
+        fetch(f"{GITHUB}/releases/download/{VERSION}/llama-{VERSION}-bin-win-cpu-x64.zip", binary_zip, WINDOWS_CPU_SHA256)
         extract(binary_zip, binary_dir)
     converter = runtime / "source" / f"llama.cpp-{VERSION}" / "convert_hf_to_gguf.py"
     if not converter.is_file():
         archive = runtime / f"llama-{VERSION}-source.zip"
-        fetch(f"{GITHUB}/archive/refs/tags/{VERSION}.zip", archive)
+        fetch(f"{GITHUB}/archive/refs/tags/{VERSION}.zip", archive, SOURCE_SHA256)
         extract(archive, runtime / "source")
     output = directory / "translation-f16.gguf"
     if not output.is_file() or args.force:

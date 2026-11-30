@@ -4,11 +4,13 @@
     "type": "module",
     "scripts": {
         "dev": "node dev.mjs",
+        "dev:local": "node dev.mjs --local",
+        "dev:full": "node dev.mjs --full",
         "smoke": "node smoke-auth.mjs",
         "smoke:crud": "node smoke-crud.mjs",
         "smoke:extraction": "node smoke-extraction.mjs",
         "smoke:learning-path": "node smoke-learning-path.mjs",
         "e2e": "node e2e.mjs",
-        "k6": "k6 run scripts/perf-k6.js"
+        "e2e:ai": "node e2e.mjs --ai"
     }
 }

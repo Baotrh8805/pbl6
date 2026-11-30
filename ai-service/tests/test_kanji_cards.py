@@ -2,7 +2,7 @@
 sang fixture). Một test cuối skipif chạy trên dữ liệu đã commit: 学 → on がく có 学校, kun まなぶ có 学ぶ."""
 import pytest
 
-from app.extract import han_viet, han_viet_graph, jmdict, kanji_cards, kanji_meanings, kanji_readings, kanjidata
+from app.extract import dictionary, han_viet, han_viet_graph, jmdict, kanji_cards, kanji_meanings, kanji_readings, kanjidata
 from app.extract.jlpt import classifier
 
 VIET_CSV = "char,reading\n日,nhật\n学,học\n生,sinh\n校,hiệu\n曜,diệu\n毎,mỗi\n本,bản\n五,ngũ\n大,đại\n"
@@ -32,6 +32,7 @@ FREQ = {"学校": 5.3, "大学": 5.2, "学生": 5.0, "科学": 5.0, "学ぶ": 4.
 
 @pytest.fixture
 def data(tmp_path, monkeypatch):
+    monkeypatch.setattr(dictionary, "key_for", lambda *_: None)
     (tmp_path / "viet.csv").write_text(VIET_CSV, encoding="utf-8")
     (tmp_path / "ja.csv").write_text(JA_CSV, encoding="utf-8")
     (tmp_path / "rs.csv").write_text(RS_CSV, encoding="utf-8")

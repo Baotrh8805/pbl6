@@ -12,16 +12,15 @@ Từ thư mục gốc dự án:
 ai-service/venv/Scripts/python.exe ai-service/scripts/prepare_translation_runtime.py
 ```
 
-Script tải **llama.cpp b11960 chính thức** vào `ai-service/models/runtime`, chuyển
+Script kiểm SHA-256 của hai gói **llama.cpp b11960** trong `ai-service/models/runtime`, tải lại gói thiếu rồi giải nén tại chỗ. Sau đó script chuyển
 **chính model.safetensors local** thành `translation-f16.gguf`, và lưu SHA-256 của
 nguồn/đích vào `translation-runtime.json`. Không tải model gốc Tencent để thay thế
 model đã train. Không lượng tử hóa INT8/INT4; bản F16 giữ độ chính xác lưu trữ của
 trọng số gốc. Cần thêm khoảng 4 GiB trống khi chuyển; môi trường chuyển cần các
 thư viện ML đã dùng để chạy model (torch, transformers, numpy, sentencepiece...).
 
-Sau đó khởi động lại AI service và backend, reload frontend. Trên máy đang phát
-triển, runtime và file GGUF đã được chuẩn bị. Máy khác cần chạy script trên;
-trọng số, file GGUF và công cụ nhị phân nằm trong `.gitignore`.
+Sau đó khởi động lại AI service và backend, rồi tải lại frontend. Cây mã nguồn và binary đã giải nén, trọng số và GGUF là tệp cục bộ.
+Hai gói nén được lưu cùng repo để Windows có thể chuẩn bị runtime khi thiếu mạng.
 
 Script chuẩn bị tự tải công cụ cho Windows x64. Linux có thể dùng converter và
 llama-server của [llama.cpp](https://github.com/ggml-org/llama.cpp), rồi đặt hai biến

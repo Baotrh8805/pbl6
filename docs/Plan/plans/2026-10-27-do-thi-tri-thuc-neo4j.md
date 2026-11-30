@@ -1,5 +1,7 @@
 # Kế hoạch: Đồ thị tri thức Neo4j + GraphRAG (UC-34, UC-35)
 
+> Mốc cập nhật: commit `068b278` đã gỡ Neo4j, API GraphRAG và job đồng bộ. Xem [kiến trúc hiện tại](../../ARCHITECTURE.md).
+
 Ngày 27/10/2026 · nhánh `a` · spec: [specs/2026-10-27-do-thi-tri-thuc-neo4j-design.md](../specs/2026-10-27-do-thi-tri-thuc-neo4j-design.md)
 (D30). Chỉ liệt kê việc, thứ tự, phụ thuộc (D28). Mỗi task: mục tiêu · tệp · xong khi. Commit theo tầng, không push.
 

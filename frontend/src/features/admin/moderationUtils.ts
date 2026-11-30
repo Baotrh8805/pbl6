@@ -77,6 +77,7 @@ const ENGINE_HEALTH_LABELS: Record<string, string> = {
   radicalCards: "Thẻ bộ thủ",
   kanjiCards: "Thẻ chữ Hán",
   hanVietGraph: "Bản đồ Hán–Việt",
+  translationModelFiles: "Tệp model dịch câu",
 };
 
 export const engineHealthLabel = (key: string): string => ENGINE_HEALTH_LABELS[key] ?? key;

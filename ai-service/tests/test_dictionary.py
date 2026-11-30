@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.extract import dictionary, example_vi, gemini, han_viet, jmdict, kanji_meanings, local_translation, offline_mt, overrides, pipeline
+from app.extract import dictionary, example_vi, gemini, han_viet, jmdict, kanji_meanings, overrides, pipeline
+from app.translation import local_translation, offline_mt
 
 FIXTURE = Path(__file__).parent / "fixtures" / "jmdict_mini.json"
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build_dicts.py"
@@ -455,7 +456,7 @@ def test_router_translate_text_unexpected_failure(client, monkeypatch):
 
 
 def test_translation_remains_usable_when_sentence_analysis_fails(client, monkeypatch):
-    from app.extract import translate_text
+    from app.translation import translate_text
     def broken(*a, **k):
         raise RuntimeError("Sudachi unavailable")
     monkeypatch.setattr(translate_text, "analyse", broken)

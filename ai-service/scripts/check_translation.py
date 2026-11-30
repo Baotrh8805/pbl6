@@ -34,14 +34,14 @@ def main() -> int:
         parser.error("--repeat must be positive")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    from app.extract import local_translation as mt
+    from app.translation import local_translation as mt
 
     timing_lines = []
     class Timings(logging.Handler):
         def emit(self, record):
             timing_lines.append(record.getMessage())
     handler = Timings()
-    for logger_name in ("app.extract.local_translation", "app.extract.local_translation_cpp", "app.api.dict_router"):
+    for logger_name in ("app.translation.local_translation", "app.translation.local_translation_cpp", "app.api.dict_router"):
         logger = logging.getLogger(logger_name)
         logger.setLevel(logging.INFO)
         logger.addHandler(handler)

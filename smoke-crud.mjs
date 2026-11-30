@@ -139,6 +139,36 @@ try {
         assert.ok(r.data.some((v) => v.cardId === s.deck.cards[0].id), "lịch sử SRS không được mất sau khi sửa deck");
     });
 
+    await section("Quiz: lưu câu trả lời, nộp và nộp lại", async () => {
+        const cards = [
+            { term: "山", meaning: "núi" }, { term: "川", meaning: "sông" },
+            { term: "空", meaning: "bầu trời" }, { term: "海", meaning: "biển" },
+            { term: "花", meaning: "hoa" },
+        ];
+        const deck = await api("POST", "/decks", { title: "Bộ thẻ quiz smoke", level: "N5", cards });
+        assert.equal(deck.status, 201, deck.text);
+        track("deck", deck.data.id, alice);
+
+        const attempt = await api("POST", "/quiz-attempts", {
+            deckId: deck.data.id, size: cards.length, mode: "exam", questionTypes: ["meaning"],
+        });
+        assert.equal(attempt.status, 200, attempt.text);
+        assert.equal(attempt.data.questions.length, cards.length);
+        const { attemptId, questions: [question] } = attempt.data;
+        const correct = deck.data.cards.find((card) => card.id === question.cardId).meaning;
+        const answers = `/quiz-attempts/${attemptId}/answers/${question.cardId}`;
+        const saved = await api("PUT", answers, { option: correct });
+        assert.equal(saved.status, 200, saved.text);
+        assert.equal(saved.data.feedback, null);
+
+        const submit = `/quiz-attempts/${attemptId}/submit`;
+        const result = await api("POST", submit, {});
+        assert.equal(result.status, 200, result.text);
+        assert.equal(result.data.score, 1);
+        assert.equal(result.data.total, cards.length);
+        assert.deepEqual((await api("POST", submit, {})).data, result.data);
+    });
+
     await section("Thêm bộ thẻ vào thư mục (dashboard)", async () => {
         let r = await api("POST", "/decks", { title: "Bộ thẻ tạo mới trong thư mục", level: "N3", folderId: s.folder.id });
         assert.equal(r.status, 201, `tạo deck rỗng trong folder: ${r.status} ${r.text}`);

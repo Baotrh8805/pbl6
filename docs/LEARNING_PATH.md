@@ -5,8 +5,7 @@ cho xem bản nháp để chỉnh, rồi tạo **một thư mục, mỗi chươn
 `/roadmap` là danh sách lộ trình + "hôm nay học gì"; `/roadmap/:id` là chi tiết (đang xử lý / bản nháp / đang học).
 Bản 2.0 (19/10, mục 9–11): lịch theo **từng thẻ** (`learning_path_cards`), phiên học gộp, trần thẻ / ngày và ngày học trong tuần, cân lại
 lịch, kiểm tra chương, hoàn thành, thẻ yếu + lộ trình bổ khuyết, nhắc học (trong app + email). Mục 1–8 là luồng tạo → nháp → kích hoạt
-(vẫn đúng), mục 9–11 là phần vận hành 2.0; chỗ nào hai bên khác nhau thì mục 9–11 thắng. GraphRAG gợi ý theo đồ thị tri thức: xem
-[Plan/specs/2026-10-27-do-thi-tri-thuc-neo4j-design.md](Plan/specs/2026-10-27-do-thi-tri-thuc-neo4j-design.md) (API `/api/graph/recommend`; tab Gợi ý trên `/graph` đã gỡ 30/10 khi trang thành Sơ đồ chữ Hán).
+(vẫn đúng), mục 9–11 là phần vận hành 2.0; chỗ nào hai bên khác nhau thì mục 9–11 thắng. Gợi ý “Học gì tiếp” dựa trên các quy tắc ưu tiên ở mục 11.
 
 Spec: [Plan/specs/2026-10-14-lo-trinh-hoc-tap-design.md](Plan/specs/2026-10-14-lo-trinh-hoc-tap-design.md) ·
 Kế hoạch: [Plan/plans/2026-10-14-lo-trinh-hoc-tap.md](Plan/plans/2026-10-14-lo-trinh-hoc-tap.md).
@@ -183,8 +182,7 @@ chương CASCADE, job bóc tách ẩn bị xoá, bộ thẻ / thư mục giữ n
   LP-15 nhắc, kể cả khi bộ đã rời thư mục lộ trình — B5.8), thẻ xoá thì rời lịch (chương có thể thành "Trống").
 - Tiêu đề chương nhận sót / nhầm (xem mục 3); gộp trùng toàn tài liệu làm chương sau có thể ít thẻ.
 - Chưa lưu file gốc (chỉ giữ văn bản đã trích, sửa được bằng `PUT /{id}/text`); lộ trình FAILED chạy lại từ văn bản đó.
-- Cá nhân hoá: thẻ yếu + lộ trình bổ khuyết theo luật (mục 11) và gợi ý theo đồ thị tri thức (27/10, API `/api/graph/recommend`; giao diện đã gỡ 30/10); chưa có mô hình học máy
-  dự đoán.
+- Cá nhân hoá dựa trên tín hiệu thẻ yếu và quy tắc gợi ý, bổ khuyết ở mục 11.
 
 ## 8. Test
 
@@ -192,7 +190,7 @@ chương CASCADE, job bóc tách ẩn bị xoá, bộ thẻ / thư mục giữ n
   `cd backend-core && mvn test -Dtest=LearningPathSchedulerTest,LearningPathIT`.
 - ai-service: `cd ai-service && python -m pytest -q tests/test_chapters.py` (cùng `test_pipeline.py` cho `splitChapters`).
 - Frontend: `cd frontend && npm run lint && npm run build && npm run selfcheck` (`roadmapUtils`).
-- Smoke end-to-end: `npm run smoke:learning-path` (cần backend + ai-service thật); `npm run e2e` chạy nó trên DB cô lập
+- Smoke end-to-end: `npm run smoke:learning-path` (cần backend + ai-service thật); `npm run e2e:ai` chạy nó trên DB cô lập
   (khởi động ai-service trước: `cd ai-service && venv/Scripts/uvicorn.exe app.main:app --port 8000`).
 
 ## 9. Bản 2.0 — phần vận hành (19/10, backend; spec [2026-10-19-lo-trinh-hoc-tap-2-design.md](Plan/specs/2026-10-19-lo-trinh-hoc-tap-2-design.md))
