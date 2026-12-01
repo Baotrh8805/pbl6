@@ -11,7 +11,8 @@ interface SwipeSummaryProps {
     cardsById: ReadonlyMap<string, Card>;
     onRetryUnknown: () => void;
     onRestartAll: () => void;
-    onSwitchToDeep: () => void;
+    onSwitchToDeep?: () => void;
+    onSwitchToTable?: () => void;
     exitAction: React.ReactNode;
 }
 
@@ -28,12 +29,14 @@ export const SwipeSummary: React.FC<SwipeSummaryProps> = ({
     onRetryUnknown,
     onRestartAll,
     onSwitchToDeep,
+    onSwitchToTable,
     exitAction,
 }) => {
     const knownCount = knownIds.length;
     const unknownCount = unknownIds.length;
     const total = knownCount + unknownCount;
     const knownPct = total > 0 ? Math.round((knownCount / total) * 100) : 0;
+    const switchMode = onSwitchToDeep ?? onSwitchToTable;
 
     const unknownCards = unknownIds
         .map((id) => cardsById.get(id))
@@ -105,7 +108,7 @@ export const SwipeSummary: React.FC<SwipeSummaryProps> = ({
                 </button>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className={`grid grid-cols-1 gap-2 ${switchMode ? "sm:grid-cols-2" : ""}`}>
                 <button
                     type="button"
                     onClick={onRestartAll}
@@ -114,18 +117,20 @@ export const SwipeSummary: React.FC<SwipeSummaryProps> = ({
                     <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
                         restart_alt
                     </span>
-                    <span>Lướt lại toàn bộ</span>
+                    <span>{switchMode ? "Lướt lại toàn bộ" : "Lướt lại các thẻ này"}</span>
                 </button>
-                <button
-                    type="button"
-                    onClick={onSwitchToDeep}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-label-md font-semibold transition-colors cursor-pointer"
-                >
-                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-                        psychology
-                    </span>
-                    <span>Chuyển sang Học sâu</span>
-                </button>
+                {switchMode && (
+                    <button
+                        type="button"
+                        onClick={switchMode}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-label-md font-semibold transition-colors cursor-pointer"
+                    >
+                        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                            {onSwitchToDeep ? "psychology" : "table_chart"}
+                        </span>
+                        <span>{onSwitchToDeep ? "Chuyển sang Học sâu" : "Chuyển sang Dạng bảng"}</span>
+                    </button>
+                )}
             </div>
 
             {exitAction}

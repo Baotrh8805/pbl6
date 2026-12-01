@@ -7,7 +7,7 @@ import { formatDuration, type StudySummaryData } from "@/features/study/studyUti
 interface StudySummaryProps {
     summary: StudySummaryData;
     cardsById: ReadonlyMap<string, Card>;
-    /** Luyện lại các thẻ bấm "Lại" (chế độ Luyện, không đổi lịch ôn); không truyền thì ẩn nút. */
+    /** Lướt lại các thẻ đã bấm "Lại"; không truyền thì ẩn nút. */
     onRetry?: (cardIds: string[]) => void;
     /** Phần điều hướng, gợi ý tiếp theo hiển thị cùng cột bên trái */
     children?: React.ReactNode;
@@ -149,7 +149,7 @@ export const StudySummary: React.FC<StudySummaryProps> = ({ summary, cardsById, 
                                 Luyện lại {hardest.length} thẻ này
                             </button>
                             <span className="text-center text-slate-500 text-label-md font-normal leading-normal">
-                                (Chế độ luyện tập, không đổi lịch ôn)
+                                (Lướt thẻ, không lưu tiến độ)
                             </span>
                         </div>
                     )}

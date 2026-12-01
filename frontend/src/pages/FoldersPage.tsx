@@ -20,7 +20,8 @@ import { AddExistingDeckModal } from "@/features/decks/components/AddExistingDec
 import { ShareFolderModal } from "@/features/folders/components/ShareFolderModal";
 import { FoldersRootHeader } from "@/features/folders/components/FoldersRootHeader";
 import { FolderDetailHeader } from "@/features/folders/components/FolderDetailHeader";
-import { FolderFilterBar } from "@/features/folders/components/FolderFilterBar";
+import { DeckFilterBar } from "@/features/decks/components/DeckFilterBar";
+import { filterStudyItems, isDeckPeriod, isDeckSort, sortStudyItems } from "@/features/decks/deckListUtils";
 import { FolderGrid, FoldersEmptyState } from "@/features/folders/components/FolderGrid";
 import { FolderCardSkeleton } from "@/features/folders/components/FolderCard";
 import { FolderDeckList } from "@/features/folders/components/FolderDeckList";
@@ -28,10 +29,8 @@ import {
   computeFolderMetrics,
   findFolder,
   getBreadcrumbs,
-  matchesFilter,
 } from "@/features/folders/components/folderTree";
 import { DeleteDeckMessage } from "@/features/decks/components/DeleteDeckMessage";
-import { dueByDeck } from "@/features/decks/deckListUtils";
 import { useShell } from "@/components/layout/shellContext";
 
 type FolderRef = { id: string; title: string; accessType?: string | null };
@@ -44,9 +43,14 @@ export const FoldersPage: React.FC = () => {
   const folderId = params.get("folderId") ?? "";
   const levelParam = params.get("level") ?? "";
   const qParam = params.get("q") ?? "";
+  const periodParam = params.get("period");
+  const period = isDeckPeriod(periodParam) ? periodParam : "";
+  const sortParam = params.get("sort");
+  const sort = isDeckSort(sortParam) && (folderId || sortParam !== "cards") ? sortParam : "updated";
+  const isFiltered = Boolean(qParam.trim() || levelParam || period);
 
   // Tăng để tải lại dữ liệu
-  const { reviews } = useShell();
+  const { reviews, statsLoading, statsError } = useShell();
   const [refreshIndex, setRefreshIndex] = useState(0);
   const refresh = () => setRefreshIndex((n) => n + 1);
 
@@ -101,25 +105,30 @@ export const FoldersPage: React.FC = () => {
   };
 
   const folderMetrics = useMemo(() => computeFolderMetrics(allDecksData), [allDecksData]);
-  const dueMap = useMemo(() => dueByDeck(allDecksData ?? [], reviews), [allDecksData, reviews]);
 
-  const filteredSubfolders = useMemo(
-    () => subfolders.filter((f) => matchesFilter(f, qParam, levelParam)),
-    [subfolders, qParam, levelParam]
-  );
-  const currentFolderDecks = useMemo(() => {
-    if (!currentFolder || !allDecksData) return [];
-    return prioritizeCreatedDecks(allDecksData.filter(
-      (d) => d.folderId === currentFolder.id && matchesFilter(d, qParam, levelParam)
-    ), createdIds);
-  }, [currentFolder, allDecksData, qParam, levelParam, createdIds]);
-
-  // Tổng số liệu cho header trang gốc
-  const totalOrganizedDecks = Object.values(folderMetrics).reduce((acc, cur) => acc + cur.decks, 0);
-  const totalOrganizedCards = Object.values(folderMetrics).reduce((acc, cur) => acc + cur.cards, 0);
+  const [filteredSubfolders, filteredSharedFolders, filteredDecks] = useMemo(() => {
+    const filters = { q: qParam, level: levelParam, period };
+    const now = new Date();
+    const directDecks = currentFolder ? (allDecksData ?? []).filter((deck) => deck.folderId === currentFolder.id) : [];
+    return [
+      sortStudyItems(filterStudyItems(subfolders, filters, now), sort, (folder) => folderMetrics[folder.id]?.cards ?? 0),
+      sortStudyItems(filterStudyItems(sharedFolders ?? [], filters, now), sort),
+      prioritizeCreatedDecks(sortStudyItems(filterStudyItems(directDecks, filters, now), sort), createdIds),
+    ] as const;
+  }, [subfolders, sharedFolders, currentFolder, allDecksData, qParam, levelParam, period, sort, folderMetrics, createdIds]);
 
   // Thao tác thư mục
-  const openFolder = (id: string) => setParam("folderId", id);
+  const openFolder = (id: string) => {
+    if (id === folderId) return;
+    const next = new URLSearchParams(params);
+    for (const key of ["q", "level", "period"]) next.delete(key);
+    if (id) next.set("folderId", id);
+    else {
+      next.delete("folderId");
+      if (sort === "cards") next.delete("sort");
+    }
+    setParams(next, { replace: true });
+  };
   const openShare = (f: FolderRef) => setShareModalFolder({ id: f.id, title: f.title, accessType: f.accessType });
   const openAddExisting = (f: FolderRef) => setAddExistingFolder({ id: f.id, title: f.title });
 
@@ -183,17 +192,12 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
     <div className="flex flex-col w-full gap-6 pb-12">
       <CreatedDeckNotice count={createdIds.size} />
       {!currentFolder ? (
-        <FoldersRootHeader
-          foldersCount={tree.length}
-          decksCount={totalOrganizedDecks}
-          cardsCount={totalOrganizedCards}
-          onCreateFolder={() => handleOpenCreateFolder(null)}
-        />
+        <FoldersRootHeader onCreateFolder={() => handleOpenCreateFolder(null)} />
       ) : (
         <FolderDetailHeader
           folder={currentFolder}
           breadcrumbs={breadcrumbs}
-          decksCount={currentFolderDecks.length}
+          decksCount={folderMetrics[currentFolder.id]?.decks ?? 0}
           subfoldersCount={subfolders.length}
           onNavigate={openFolder}
           onAddExistingDeck={openAddExisting}
@@ -203,16 +207,21 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
         />
       )}
 
-      <FolderFilterBar
+      <DeckFilterBar
         query={qParam}
         level={levelParam}
+        period={period}
+        sort={sort}
+        foldersOnly={!folderId}
         placeholder={
           currentFolder
-            ? `Tìm bộ thẻ trong "${currentFolder.title}"...`
-            : "Tìm kiếm thư mục, giáo trình, bộ thẻ từ vựng..."
+            ? `Tìm bộ thẻ, từ vựng hoặc thư mục con trong "${currentFolder.title}"...`
+            : "Tìm theo tên hoặc mô tả thư mục..."
         }
         onQueryChange={(q) => setParam("q", q)}
         onLevelChange={(lvl) => setParam("level", lvl)}
+        onPeriodChange={(value) => setParam("period", value)}
+        onSortChange={(value) => setParam("sort", value === "updated" ? "" : value)}
       />
 
       {/* Tabs phân biệt Thư mục của tôi / Được chia sẻ khi ở màn hình gốc */}
@@ -306,8 +315,9 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
       {currentFolder && (
         <FolderDeckList
           folder={currentFolder}
-          decks={currentFolderDecks}
-          dueMap={dueMap}
+          decks={filteredDecks}
+          isFiltered={isFiltered && (folderMetrics[currentFolder.id]?.decks ?? 0) > 0}
+          reviews={statsLoading || statsError ? undefined : reviews}
           newDeckIds={createdIds}
           loading={decksLoading}
           onAddExistingDeck={openAddExisting}
@@ -316,22 +326,28 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
         />
       )}
 
-      {!currentFolder && !foldersLoading && filteredSubfolders.length === 0 && (
+      {!folderId && tab !== "shared" && !foldersLoading && filteredSubfolders.length === 0 &&
+        (tab === "mine" || filteredSharedFolders.length === 0) && (
         <FoldersEmptyState
-          isFiltered={!!(qParam || levelParam)}
+          isFiltered={isFiltered}
           onCreate={() => handleOpenCreateFolder(null)}
         />
       )}
 
       {/* Thư mục người khác chia sẻ cho mình: chỉ xem & học */}
-      {!folderId && (tab === "all" || tab === "shared") && sharedFolders && sharedFolders.length > 0 && (
+      {!folderId && tab !== "mine" && filteredSharedFolders.length > 0 && (
         <FolderGrid
           title={tab === "shared" ? undefined : "Được chia sẻ với tôi"}
-          folders={sharedFolders.filter((f) => matchesFilter(f, qParam, levelParam))}
+          folders={filteredSharedFolders}
           metrics={{}}
           isNested={false}
           onOpen={(f) => openFolder(f.id)}
         />
+      )}
+      {!folderId && tab === "shared" && sharedFolders && filteredSharedFolders.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+          {isFiltered ? "Không tìm thấy thư mục được chia sẻ phù hợp." : "Chưa có thư mục nào được chia sẻ với bạn."}
+        </p>
       )}
 
       <FolderModal

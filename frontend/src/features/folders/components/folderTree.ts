@@ -28,20 +28,6 @@ export function getBreadcrumbs(tree: FolderNode[], targetId: string): FolderNode
   return search(tree, []) || [];
 }
 
-// Lọc theo từ khoá (tiêu đề/mô tả) và trình độ.
-export function matchesFilter(
-  item: { title: string; description?: string | null; level?: string | null },
-  q: string,
-  level: string
-): boolean {
-  const matchSearch =
-    !q ||
-    item.title.toLowerCase().includes(q.toLowerCase()) ||
-    (item.description ?? "").toLowerCase().includes(q.toLowerCase());
-  const matchLevel = !level || item.level === level;
-  return matchSearch && matchLevel;
-}
-
 export type FolderMetrics = Record<string, { decks: number; cards: number }>;
 
 // Đếm số bộ thẻ / số thẻ theo từng thư mục.

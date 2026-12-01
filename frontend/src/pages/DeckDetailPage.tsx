@@ -31,6 +31,16 @@ import { useDeckLearningPath } from "@/features/roadmap/useDeckLearningPath";
 import { DeckPathNotice } from "@/features/roadmap/components/DeckPathNotice";
 import { fetchFolders } from "@/services/folderService";
 import { deleteCardMessage } from "@/features/roadmap/roadmapUtils";
+import { FilterDropdown, type FilterOption } from "@/components/ui/FilterDropdown";
+
+const cardSortOptions = CARD_SORTS.map((option) => ({ ...option, icon: "sort" }));
+const cardPeriodOptions = [
+    { value: "0", label: "Mọi thời gian", icon: "calendar_today" },
+    { value: "1", label: "Thêm hôm nay", icon: "event" },
+    { value: "7", label: "Thêm 7 ngày qua", icon: "event" },
+    { value: "30", label: "Thêm 30 ngày qua", icon: "event" },
+] as const satisfies readonly FilterOption[];
+type CardPeriod = (typeof cardPeriodOptions)[number]["value"];
 
 const LEVEL_BADGES: Record<string, string> = {
   N5: "bg-blue-100 text-blue-900 border-blue-300",
@@ -66,7 +76,7 @@ export const DeckDetailPage: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const [isShareOpen, setIsShareOpen] = useState(searchParams.get("share") === "1");
     const [cardSort, setCardSort] = useState<CardSort>("position");
-    const [cardPeriod, setCardPeriod] = useState<0 | 1 | 7 | 30>(0);
+    const [cardPeriod, setCardPeriod] = useState<CardPeriod>("0");
     const [isSaveCopyOpen, setIsSaveCopyOpen] = useState(false);
     const [isMergeOpen, setIsMergeOpen] = useState(false);
     const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
@@ -180,7 +190,7 @@ export const DeckDetailPage: React.FC = () => {
     const mastered = deck.cards.filter((c) => (reviews[c.id]?.intervalDays ?? 0) >= 21).length;
     const masteryPct = deck.cards.length ? Math.round((mastered / deck.cards.length) * 100) : 0;
     const visibleCards = sortCards(
-        cardPeriod ? deck.cards.filter((c) => withinDays(c.createdAt ?? null, cardPeriod, now)) : deck.cards,
+        cardPeriod !== "0" ? deck.cards.filter((c) => withinDays(c.createdAt, Number(cardPeriod), now)) : deck.cards,
         cardSort
     );
     const levelClass = LEVEL_BADGES[deck.level] ?? "bg-slate-100 text-slate-800 border-slate-200";
@@ -394,8 +404,8 @@ export const DeckDetailPage: React.FC = () => {
                             ) : (
                                 <>
                                     <Link
-                                        to={`/decks/${deck.id}/study?cram=1`}
-                                        title="Ôn lại toàn bộ thẻ, không đổi lịch ôn dài hạn"
+                                        to={`/decks/${deck.id}/study`}
+                                        title="Ôn bằng Lướt thẻ hoặc Dạng bảng"
                                         className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
                                     >
                                         <span>Ôn lại cả bộ</span>
@@ -606,29 +616,18 @@ export const DeckDetailPage: React.FC = () => {
                         </h2>
                         {deck.cards.length > 1 && (
                             <>
-                                <label className="sr-only" htmlFor="card-sort">Sắp xếp thẻ</label>
-                                <select
-                                    id="card-sort"
+                                <FilterDropdown
                                     value={cardSort}
-                                    onChange={(e) => setCardSort(e.target.value as CardSort)}
-                                    className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    {CARD_SORTS.map((o) => (
-                                        <option key={o.value} value={o.value}>{o.label}</option>
-                                    ))}
-                                </select>
-                                <label className="sr-only" htmlFor="card-period">Lọc thẻ theo thời gian thêm</label>
-                                <select
-                                    id="card-period"
+                                    options={cardSortOptions}
+                                    onChange={setCardSort}
+                                    ariaLabel="Sắp xếp thẻ"
+                                />
+                                <FilterDropdown
                                     value={cardPeriod}
-                                    onChange={(e) => setCardPeriod(Number(e.target.value) as 0 | 1 | 7 | 30)}
-                                    className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value={0}>Mọi thời gian</option>
-                                    <option value={1}>Thêm hôm nay</option>
-                                    <option value={7}>Thêm 7 ngày qua</option>
-                                    <option value={30}>Thêm 30 ngày qua</option>
-                                </select>
+                                    options={cardPeriodOptions}
+                                    onChange={setCardPeriod}
+                                    ariaLabel="Lọc thẻ theo thời gian thêm"
+                                />
                             </>
                         )}
                     </div>
@@ -664,6 +663,10 @@ export const DeckDetailPage: React.FC = () => {
                             </button>
                         )}
                     </div>
+                ) : visibleCards.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+                        Không có thẻ nào được thêm trong khoảng thời gian này.
+                    </p>
                 ) : (
                     <ul className="flex flex-col gap-2.5">
                         {visibleCards.map((card) => (

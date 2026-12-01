@@ -1,23 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { BookOpen, CalendarClock, CircleCheck, Clock3, Layers } from "lucide-react";
 import type { Deck } from "@/types/api.types";
-import { canEditDeck, deckSourceLabel } from "@/lib/deckUtils";
+import { canEditDeck, deckSourceLabel, type DeckProgress } from "@/lib/deckUtils";
 import { relativeDayLabel } from "@/lib/timeLabel";
 import { deckUpdatedAt } from "../deckListUtils";
 
 export interface DeckCardProps {
   deck: Deck;
   isNew?: boolean;
-  /** Thẻ đã học đến hạn trong bộ (0 = không có nợ ôn). */
-  dueCount?: number;
-  /** Đang xem trong một thư mục: menu có "Đưa ra khỏi thư mục". */
-  inFolder?: boolean;
+  progress?: Pick<DeckProgress, "due" | "newCards">;
   /** ID thư mục cha hiện tại để gắn vào URL và chuyển hướng quay lại */
   folderId?: string;
-  /** URL quay lại khi học hoặc làm quiz xong */
-  returnTo?: string;
-  /** Có hiển thị nút Quiz cạnh nút Ôn tập hay không (mặc định true khi inFolder=true) */
-  showQuiz?: boolean;
   onDelete?: (deck: Deck) => void;
   onRemoveFromFolder?: (deck: Deck) => void;
 }
@@ -33,20 +27,34 @@ const LEVEL_BADGES: Record<string, string> = {
   N1: "bg-purple-100 text-purple-900 border-purple-300",
 };
 
-/**
- * Thẻ bộ thẻ hiện đại (chuẩn COLOR_GUIDELINES.md):
- * - Badge cấp độ JLPT chuẩn màu (N5 xanh, N4 ngọc, N3 cam, N2 đỏ, N1 tím)
- * - Nút 1-click CTA trực tiếp ("Ôn ngay" cam AAA hoặc "Học tiếp" xanh dịu)
- * - Menu thao tác phụ ⋯ gọn gàng
- */
+const amberStatus = {
+  borderAccent: "[--deck-border-accent:theme(colors.amber.400)]",
+  iconColor: "bg-amber-100 text-amber-800",
+  actionColor: "bg-amber-100 hover:bg-amber-200 text-amber-900",
+};
+
+const DECK_STATUS = {
+  mixed: { ...amberStatus, icon: CalendarClock, label: "Đến hạn và có thẻ mới" },
+  due: { ...amberStatus, icon: Clock3, label: "Có thẻ đến hạn" },
+  new: {
+    icon: BookOpen, label: "Có thẻ mới", borderAccent: "[--deck-border-accent:theme(colors.blue.400)]",
+    iconColor: "bg-blue-100 text-blue-700", actionColor: "bg-blue-50 hover:bg-blue-100 text-blue-700",
+  },
+  done: {
+    icon: CircleCheck, label: "Xong hôm nay", borderAccent: "[--deck-border-accent:theme(colors.emerald.400)]",
+    iconColor: "bg-emerald-100 text-emerald-700", actionColor: "bg-emerald-50 hover:bg-emerald-100 text-emerald-800",
+  },
+  empty: {
+    icon: Layers, label: "Chưa có thẻ", borderAccent: "[--deck-border-accent:theme(colors.slate.400)]",
+    iconColor: "bg-slate-100 text-slate-600", actionColor: "bg-slate-100 hover:bg-slate-200 text-slate-700",
+  },
+};
+
 export const DeckCard: React.FC<DeckCardProps> = ({
   deck,
   isNew = false,
-  dueCount = 0,
-  inFolder = false,
+  progress,
   folderId,
-  returnTo,
-  showQuiz = inFolder,
   onDelete,
   onRemoveFromFolder,
 }) => {
@@ -83,38 +91,39 @@ export const DeckCard: React.FC<DeckCardProps> = ({
   const updated = relativeDayLabel(deckUpdatedAt(deck));
   const owner = deck.access === "owner";
   const hasCards = deck.cards.length > 0;
+  const editable = canEditDeck(deck);
+  const dueCount = progress?.due ?? 0;
+  const newCount = progress?.newCards ?? 0;
+  const statusKey = !hasCards ? "empty" : !progress ? null
+    : dueCount > 0 ? (newCount > 0 ? "mixed" : "due")
+    : newCount > 0 ? "new" : "done";
+  const status = statusKey ? DECK_STATUS[statusKey] : null;
+  const StatusIcon = status?.icon;
+  const borderClass = status
+    ? `border-[1.5px] border-transparent [background:linear-gradient(white,white)_padding-box,linear-gradient(to_right,var(--deck-border-accent),theme(colors.slate.200)_30%)_border-box] ${status.borderAccent}`
+    : "border border-slate-200/90 bg-white";
+  const actionLabel = !hasCards ? "Thêm thẻ" : dueCount > 0 ? `Ôn tập (${dueCount})` : newCount > 0 ? `Học (${newCount})` : "Ôn tập";
   const levelClass = LEVEL_BADGES[deck.level] ?? "bg-slate-100 text-slate-800 border-slate-200";
 
-  const effectiveFolderId = folderId || (inFolder ? deck.folderId ?? undefined : undefined);
-  const folderReturnParam = returnTo || (effectiveFolderId ? encodeURIComponent(`/folders?folderId=${encodeURIComponent(effectiveFolderId)}`) : "");
-  const deckPath = effectiveFolderId ? `/decks/${id}?folderId=${encodeURIComponent(effectiveFolderId)}` : `/decks/${id}`;
+  const folderReturnParam = folderId ? encodeURIComponent(`/folders?folderId=${encodeURIComponent(folderId)}`) : "";
+  const deckPath = folderId ? `/decks/${id}?folderId=${encodeURIComponent(folderId)}` : `/decks/${id}`;
 
-  const studyUrl = (cram = false) => {
-    const queryParts: string[] = [];
-    if (cram) queryParts.push("cram=1");
-    if (folderReturnParam) queryParts.push(`returnTo=${folderReturnParam}`);
-    return `/decks/${id}/study${queryParts.length ? `?${queryParts.join("&")}` : ""}`;
-  };
+  const studyUrl = `/decks/${id}/study${folderReturnParam ? `?returnTo=${folderReturnParam}` : ""}`;
   const quizUrl = `/decks/${id}/quiz${folderReturnParam ? `?returnTo=${folderReturnParam}` : ""}`;
+  const actionUrl = hasCards ? studyUrl : `/decks/${id}/add-cards`;
 
   return (
-    <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all shadow-xs group ${isNew ? "ring-2 ring-emerald-400" : ""} ${open ? "z-30" : ""}`}>
+    <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl hover:shadow-md transition-all shadow-xs group ${borderClass} ${isNew ? "ring-2 ring-emerald-400" : ""} ${open ? "z-30" : ""}`}>
       <div>
-        {/* Header row: JLPT Level, Card count, Due indicator, Source badge, Actions */}
+        {/* Header row: JLPT level, card count, source, study status, and actions */}
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            {isNew && <span className="text-xs font-bold text-emerald-700">Mới tạo</span>}
             <span className={`${chip} ${levelClass}`}>
               {deck.level}
             </span>
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
               {deck.cards.length} thẻ
             </span>
-            {dueCount > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                {dueCount} đến hạn
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -134,6 +143,17 @@ export const DeckCard: React.FC<DeckCardProps> = ({
               <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/60">
                 <span className="material-symbols-outlined text-[11px]">group</span>
                 {deckSourceLabel(deck) === "Cá nhân" ? "Cộng đồng" : deckSourceLabel(deck)}
+              </span>
+            )}
+
+            {status && StatusIcon && (
+              <span
+                role="img"
+                aria-label={status.label}
+                title={status.label}
+                className={`relative z-10 inline-flex shrink-0 items-center justify-center rounded-md p-1 ${status.iconColor}`}
+              >
+                <StatusIcon size={16} aria-hidden="true" />
               </span>
             )}
 
@@ -163,11 +183,11 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => go(studyUrl(dueCount === 0))}
+                        onClick={() => go(studyUrl)}
                         className={`${menuItem} text-slate-800 hover:bg-slate-50`}
                       >
                         <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-blue-600">play_arrow</span>
-                        {dueCount > 0 ? `Ôn ${dueCount} thẻ đến hạn` : "Ôn lại cả bộ"}
+                        {actionLabel}
                       </button>
                       <button
                         type="button"
@@ -180,7 +200,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       </button>
                     </>
                   )}
-                  {canEditDeck(deck) && (
+                  {editable && (
                     <button
                       type="button"
                       role="menuitem"
@@ -202,7 +222,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       Chia sẻ
                     </button>
                   )}
-                  {inFolder && owner && onRemoveFromFolder && (
+                  {folderId && owner && onRemoveFromFolder && (
                     <button
                       type="button"
                       role="menuitem"
@@ -270,51 +290,13 @@ export const DeckCard: React.FC<DeckCardProps> = ({
           {updated ? `Cập nhật ${updated}` : `${deck.cards.length} thẻ`}
         </span>
 
-        {hasCards && (
-          <div className="flex items-center gap-1.5">
-            {dueCount > 0 ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(studyUrl(false));
-                }}
-                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
-                title="Ôn các thẻ đến hạn hôm nay"
-              >
-                <span>Ôn ngay ({dueCount})</span>
-                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(studyUrl(true));
-                }}
-                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer"
-                title="Ôn lại toàn bộ thẻ trong bộ"
-              >
-                <span>Ôn tập</span>
-                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
-              </button>
-            )}
-
-            {showQuiz && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(quizUrl);
-                }}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors flex items-center gap-1 cursor-pointer"
-                title="Kiểm tra Quiz"
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">quiz</span>
-                <span>Quiz</span>
-              </button>
-            )}
-          </div>
+        {(hasCards || editable) && (
+          <Link
+            to={actionUrl}
+            className={`px-3 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-colors ${status?.actionColor ?? DECK_STATUS.empty.actionColor}`}
+          >
+            {actionLabel}
+          </Link>
         )}
       </div>
     </li>

@@ -3,13 +3,17 @@ import { Link, useNavigate } from "react-router-dom";
 import type { Deck, FolderNode } from "@/types/api.types";
 import { Button } from "@/components/ui/Button";
 import { DeckCard } from "@/features/decks/components/DeckCard";
+import { DeckGrid, DeckGridSkeleton } from "@/features/decks/components/DeckGrid";
+import { calcDeckProgress } from "@/lib/deckUtils";
+import type { Review } from "@/lib/srs";
 
 export interface FolderDeckListProps {
   folder: FolderNode;
   decks: Deck[];
-  dueMap?: Record<string, number>;
+  reviews?: Record<string, Review>;
   newDeckIds?: ReadonlySet<string>;
   loading: boolean;
+  isFiltered?: boolean;
   onAddExistingDeck: (folder: FolderNode) => void;
   onRemoveFromFolder: (deck: Deck) => void;
   onDeleteDeck: (deck: Deck) => void;
@@ -19,9 +23,10 @@ export interface FolderDeckListProps {
 export const FolderDeckList: React.FC<FolderDeckListProps> = ({
   folder,
   decks,
-  dueMap = {},
+  reviews,
   newDeckIds,
   loading,
+  isFiltered,
   onAddExistingDeck,
   onRemoveFromFolder,
   onDeleteDeck,
@@ -29,7 +34,6 @@ export const FolderDeckList: React.FC<FolderDeckListProps> = ({
   const navigate = useNavigate();
   // Thư mục người khác chia sẻ: chỉ xem & học, không thêm bộ thẻ
   const readOnly = folder.access === "viewer";
-  const folderReturnParam = encodeURIComponent(`/folders?folderId=${encodeURIComponent(folder.id)}`);
 
   return (
     <div className="space-y-3 pt-2">
@@ -57,22 +61,11 @@ export const FolderDeckList: React.FC<FolderDeckListProps> = ({
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Đang tải danh sách bộ thẻ">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs space-y-3 animate-pulse" aria-hidden="true">
-              <div className="flex items-center justify-between">
-                <div className="h-4 w-10 rounded-full bg-slate-200" />
-                <div className="h-4 w-12 rounded-full bg-slate-100" />
-              </div>
-              <div className="h-5 w-3/4 rounded bg-slate-200" />
-              <div className="h-3 w-1/2 rounded bg-slate-100" />
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                <div className="h-3 w-16 rounded bg-slate-100" />
-                <div className="h-6 w-16 rounded-lg bg-slate-200" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <DeckGridSkeleton count={3} />
+      ) : decks.length === 0 && isFiltered ? (
+        <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+          Không tìm thấy bộ thẻ phù hợp với bộ lọc.
+        </p>
       ) : decks.length === 0 ? (
         <div className="p-8 text-center rounded-2xl bg-surface-container-lowest border border-dashed border-surface-container-high flex flex-col items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-outline">
@@ -127,22 +120,19 @@ export const FolderDeckList: React.FC<FolderDeckListProps> = ({
           )}
         </div>
       ) : (
-        <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <DeckGrid>
           {decks.map((deck) => (
             <DeckCard
               key={deck.id}
               deck={deck}
               isNew={newDeckIds?.has(deck.id)}
-              dueCount={dueMap[deck.id] ?? 0}
-              inFolder={true}
+              progress={reviews ? calcDeckProgress(deck.cards, reviews) : undefined}
               folderId={folder.id}
-              returnTo={folderReturnParam}
-              showQuiz={true}
               onRemoveFromFolder={onRemoveFromFolder}
               onDelete={onDeleteDeck}
             />
           ))}
-        </ul>
+        </DeckGrid>
       )}
     </div>
   );

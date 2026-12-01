@@ -106,7 +106,6 @@ interface QueueState {
     /** Khôi phục từ sessionStorage sau F5 (§3.7). */
     resumed: boolean;
     /** Phiên "Luyện lại" không lưu để học tiếp: chỉ là vòng phụ sau màn tổng kết. */
-    persist: boolean;
 }
 
 type Practice = "speak" | "write" | null;
@@ -121,6 +120,7 @@ interface SwipeUndoEntry {
 /** Trạng thái phiên "Lướt thẻ" — chỉ lưu tạm trong state bộ nhớ (in-memory), tuyệt đối không ghi DB/Storage. */
 interface SwipeSession {
     ownerKey: string;
+    retry?: { sessionKey: string; initialIds: string[] };
     round: number;
     ids: string[];
     size: number;
@@ -131,8 +131,9 @@ interface SwipeSession {
     lastAt: number;
 }
 
-const buildSwipeSession = (ownerKey: string, ids: string[], round = 1): SwipeSession => ({
+const buildSwipeSession = (ownerKey: string, ids: string[], round = 1, retry?: SwipeSession["retry"]): SwipeSession => ({
     ownerKey,
+    retry,
     round,
     ids,
     size: ids.length,
@@ -169,16 +170,11 @@ export const StudyPage: React.FC = () => {
     const dayParam = params.get("day");
     const dayNum = dayParam ? parseInt(dayParam, 10) : undefined;
     const sessionReq = sessionKind !== null && pathId ? { pathId, kind: sessionKind, chapterId: chapterId ?? undefined, day: dayNum } : null;
-    const baseKey = sessionReq
+    const queueKey = sessionReq
         ? `session|${sessionReq.pathId}|${sessionReq.kind}|${sessionReq.chapterId ?? ""}|${sessionReq.day ?? ""}`
         : `${deckId}|${cram ? "cram" : ""}|${range ? `${range.from}-${range.to}` : ""}`;
-    // "Luyện lại n thẻ này" ở màn tổng kết (§3.5): hàng đợi mới ngay trên trang, ép chế độ Luyện; đổi bộ/dải/phiên thì bỏ.
-    const [retry, setRetry] = useState<{ base: string; n: number; ids: string[] } | null>(null);
-    const activeRetry = retry?.base === baseKey ? retry : null;
-    const forceCram = activeRetry !== null;
-    const queueKey = activeRetry ? `${baseKey}|retry${activeRetry.n}` : baseKey;
     // Bộ thẻ chỉ tải lại khi đổi bộ (đổi dải dùng lại dữ liệu); phiên lộ trình tải lại theo đúng khoá phiên.
-    const fetchKey = sessionReq ? baseKey : deckId;
+    const fetchKey = sessionReq ? queueKey : deckId;
     const { data: sourceData, error, loading } = useStudySource(deckId, sessionReq, fetchKey);
     // Cập nhật nội dung tại chỗ, không tải lại phiên (server có thể trả hàng đợi khác sau khi chấm).
     const [updatedCards, setUpdatedCards] = useState<Record<string, Card>>({});
@@ -192,6 +188,7 @@ export const StudyPage: React.FC = () => {
     // openedAt: mốc kiểm hạn 12 giờ của phiên dở trong sessionStorage (lazy init, không gọi Date.now() mỗi lần render).
     const [openedAt] = useState(() => Date.now());
     const [queueState, setQueueState] = useState<QueueState | null>(null);
+    const live = queueState?.key === queueKey ? queueState : null;
     const [revealed, setRevealed] = useState(false);
     const [notice, setNotice] = useState("");
     const { enqueue, pendingCount, lastError, clearError } = useReviewQueue();
@@ -246,12 +243,26 @@ export const StudyPage: React.FC = () => {
         ownerKey: fetchKey,
         mode: "deep",
     });
-    const studyMode = studyModeState.ownerKey === fetchKey ? studyModeState.mode : "deep";
+    const [swipeSessionState, setSwipeSessionState] = useState<SwipeSession | null>(null);
+    const swipeSession = swipeSessionState?.ownerKey === fetchKey &&
+        (!swipeSessionState.retry || swipeSessionState.retry.sessionKey === queueKey)
+        ? swipeSessionState
+        : null;
+    const retrySwipe = swipeSession?.retry;
+    const standaloneDeck = Boolean(data?.deck && !range && !pathId && !classroomId);
+    const finishedToday = standaloneDeck && !cram && Boolean(live && live.size > 0 && live.ids.length === 0);
+    const hasNewOrDue = useMemo(() => {
+        const now = new Date(openedAt);
+        return sourceData?.cards.some((card) => isDue(sourceData.reviews[card.id], now));
+    }, [sourceData, openedAt]);
+    // Khi mở một bộ đã ôn xong, vào thẳng Lướt thẻ. Hàng đợi đang học dở vẫn được tiếp tục.
+    const reviewOnlyOnEntry = standaloneDeck && !live?.resumed && Boolean(sourceData?.cards.length) && !hasNewOrDue;
+    const deepLocked = reviewOnlyOnEntry || finishedToday;
+    const selectedMode = studyModeState.ownerKey === fetchKey ? studyModeState.mode : "deep";
+    const studyMode = retrySwipe || (reviewOnlyOnEntry && selectedMode === "deep") ? "swipe" : selectedMode;
     const isSwipeMode = studyMode === "swipe";
     const isTableMode = studyMode === "table";
     const isNonDeepMode = studyMode !== "deep";
-    const [swipeSessionState, setSwipeSessionState] = useState<SwipeSession | null>(null);
-    const swipeSession = swipeSessionState?.ownerKey === fetchKey ? swipeSessionState : null;
     const [tableShuffledIds, setTableShuffledIds] = useState<string[] | null>(null);
     const [tableShuffleVersion, setTableShuffleVersion] = useState(0);
     const [tableResetKey, setTableResetKey] = useState(0);
@@ -300,23 +311,22 @@ export const StudyPage: React.FC = () => {
         if (isShuffled && ids.length > 1) {
             ids = shuffleIds(ids);
         }
-        return { key: queueKey, ids, size: ids.length, stats: emptyStats(), undo: [], resumed: false, persist: true };
+        if (standaloneDeck && !cram) {
+            // Ôn thẻ đã đến hạn trước, sau đó học thẻ mới trong cùng phiên.
+            ids.sort((a, b) => Number(!d.reviews[a]) - Number(!d.reviews[b]));
+        }
+        return { key: queueKey, ids, size: ids.length, stats: emptyStats(), undo: [], resumed: false };
     };
 
     // Hàng đợi chốt 1 lần lúc dữ liệu về: chấm điểm không làm danh sách nhảy loạn. F5 giữa phiên: lấy lại hàng đợi dở
     // trong sessionStorage (thẻ "Lại" chưa xong vẫn còn, dù server đã dời lịch sang mai).
     if (data && queueState?.key !== queueKey) {
-        if (activeRetry) {
-            const ids = activeRetry.ids;
-            setQueueState({ key: queueKey, ids, size: ids.length, stats: emptyStats(), undo: [], resumed: false, persist: false });
-        } else {
-            const saved = parseSavedSession(readSaved(savedSessionKey(queueKey)), new Set(data.cards.map((c) => c.id)), openedAt);
-            setQueueState(
-                saved
-                    ? { key: queueKey, ids: saved.ids, size: saved.size, stats: saved.stats, undo: [], resumed: true, persist: true }
-                    : freshQueue(data)
-            );
-        }
+        const saved = parseSavedSession(readSaved(savedSessionKey(queueKey)), new Set(data.cards.map((c) => c.id)), openedAt);
+        setQueueState(
+            saved
+                ? { key: queueKey, ids: saved.ids, size: saved.size, stats: saved.stats, undo: [], resumed: true }
+                : freshQueue(data)
+        );
     }
 
     const swipeAllIds = useMemo(() => {
@@ -328,8 +338,13 @@ export const StudyPage: React.FC = () => {
               : data.cards.map((c) => c.id);
     }, [data, range]);
 
+    if (isSwipeMode && !swipeSession && swipeAllIds.length > 0) {
+        const ids = isShuffled ? shuffleIds(swipeAllIds) : swipeAllIds;
+        setSwipeSessionState(buildSwipeSession(fetchKey, ids));
+    }
+
     const handleSwitchStudyMode = (nextMode: StudyMode) => {
-        if (nextMode === studyMode) return;
+        if (retrySwipe || nextMode === studyMode || (nextMode === "deep" && deepLocked)) return;
         setRevealed(false);
         setNotice("");
         if (nextMode === "swipe") {
@@ -371,7 +386,6 @@ export const StudyPage: React.FC = () => {
         [speakItems]
     );
 
-    const live = queueState?.key === queueKey ? queueState : null;
     const queue = isSwipeMode ? (swipeSession?.ids ?? null) : (live?.ids ?? null);
     const current = isTableMode ? undefined : data?.cards.find((c) => c.id === queue?.[0]);
     const sessionCard = current && data?.session ? data.session.cards.find((c) => c.cardId === current.id) : undefined;
@@ -411,9 +425,9 @@ export const StudyPage: React.FC = () => {
         return map;
     }, [data?.cards]);
 
-    // Nhãn chế độ thẻ: ?cram=1 / Luyện lại ép Luyện; phiên lộ trình theo server; còn lại suy từ lịch SRS của máy khách.
+    // Nhãn chế độ thẻ: ?cram=1 ép Luyện; phiên lộ trình theo server; còn lại suy từ lịch SRS của máy khách.
     const modeOf = (id: string): SessionCardMode => {
-        if (cram || forceCram) return "cram";
+        if (cram) return "cram";
         const sc = data?.session?.cards.find((c) => c.cardId === id);
         return sc?.mode ?? deckCardMode(data?.reviews[id], new Date());
     };
@@ -449,7 +463,7 @@ export const StudyPage: React.FC = () => {
 
     // Lưu hàng đợi dở sau mỗi lần chấm / hoàn tác để F5 học tiếp; xong phiên hoặc chưa chấm gì thì xoá bản lưu.
     useEffect(() => {
-        if (!queueState?.persist) return;
+        if (!queueState) return;
         const key = savedSessionKey(queueState.key);
         const graded = Object.values(queueState.stats.grades).some((n) => n > 0);
         try {
@@ -475,11 +489,10 @@ export const StudyPage: React.FC = () => {
         const reactionMs = clampReactionMs(elapsed);
         const gradedAt = Date.now();
 
-        // Chế độ chấm từng thẻ: ?cram=1 / Luyện lại ép cram; phiên lộ trình theo server (mode=cram = đã ôn nhưng chưa đến hạn);
+        // Chế độ chấm từng thẻ: ?cram=1 ép cram; phiên lộ trình theo server (mode=cram = đã ôn nhưng chưa đến hạn);
         // học dải 1.0: thẻ đã ôn chưa đến hạn chỉ ghi log, không đẩy lịch SRS (mở lại dải hôm nay không thổi phồng "đã thuộc").
         const cramThis =
             cram ||
-            forceCram ||
             sessionCard?.mode === "cram" ||
             (range !== null && rangeCram(data?.reviews[current.id], new Date()));
 
@@ -587,16 +600,27 @@ export const StudyPage: React.FC = () => {
         const ids = isShuffled && swipeSession.unknownIds.length > 1
             ? shuffleIds(swipeSession.unknownIds)
             : [...swipeSession.unknownIds];
-        setSwipeSessionState(buildSwipeSession(fetchKey, ids, swipeSession.round + 1));
+        setSwipeSessionState(buildSwipeSession(fetchKey, ids, swipeSession.round + 1, retrySwipe));
         setRevealed(false);
         setNotice("");
     };
 
     const restartAllSwipe = () => {
-        const ids = isShuffled && swipeAllIds.length > 1 ? shuffleIds(swipeAllIds) : [...swipeAllIds];
-        setSwipeSessionState(buildSwipeSession(fetchKey, ids, 1));
+        const initialIds = retrySwipe?.initialIds ?? swipeAllIds;
+        const ids = isShuffled && initialIds.length > 1 ? shuffleIds(initialIds) : initialIds;
+        setSwipeSessionState(buildSwipeSession(fetchKey, ids, 1, retrySwipe));
         setRevealed(false);
         setNotice("");
+    };
+
+    const startRetrySwipe = (initialIds: string[]) => {
+        if (initialIds.length === 0) return;
+        const ids = isShuffled && initialIds.length > 1 ? shuffleIds(initialIds) : initialIds;
+        setSwipeSessionState(buildSwipeSession(fetchKey, ids, 1, { sessionKey: queueKey, initialIds }));
+        setRevealed(false);
+        setNotice("");
+        stopAudio();
+        window.scrollTo(0, 0);
     };
 
     // Bật / tắt xáo trộn thứ tự thẻ: tick là trộn, bỏ tick là về lại thứ tự ban đầu; nhấn S hoặc bấm nút đều đồng bộ
@@ -626,6 +650,10 @@ export const StudyPage: React.FC = () => {
         } else {
             // Khôi phục về đúng thứ tự ban đầu của bộ thẻ
             newIds = [...queue].sort((a, b) => {
+                if (standaloneDeck && !cram && !isSwipeMode) {
+                    const modeOrder = Number(!data?.reviews[a]) - Number(!data?.reviews[b]);
+                    if (modeOrder !== 0) return modeOrder;
+                }
                 const orderA = cardOrderMap.get(a) ?? 999999;
                 const orderB = cardOrderMap.get(b) ?? 999999;
                 return orderA - orderB;
@@ -938,7 +966,7 @@ export const StudyPage: React.FC = () => {
                 <section className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
                     {swipeSession.size > 0 ? (
                         <HiyokoCelebration kind={selectStudyCelebration(
-                            fullDeck && swipeSession.size === deck?.cards.length,
+                            fullDeck && !retrySwipe && swipeSession.size === deck?.cards.length,
                             swipeSession.unknownIds.length,
                         )} />
                     ) : (
@@ -957,7 +985,7 @@ export const StudyPage: React.FC = () => {
                         {swipeSession.size === 0
                             ? "Bộ thẻ hiện chưa có từ vựng nào."
                             : swipeDoneAll
-                              ? `Bạn đã đánh dấu thuộc tất cả ${swipeSession.knownIds.length} thẻ trong bộ «${studyTitle || "hiện tại"}».`
+                              ? `Bạn đã đánh dấu thuộc tất cả ${swipeSession.knownIds.length} thẻ trong vòng này.`
                               : `Đã lướt xong ${swipeSession.size} thẻ · Còn ${swipeSession.unknownIds.length} từ chưa thuộc cần ôn lại.`}
                     </p>
                     {swipeSession.size > 0 ? (
@@ -969,7 +997,8 @@ export const StudyPage: React.FC = () => {
                             cardsById={cardsById}
                             onRetryUnknown={retryUnknownSwipe}
                             onRestartAll={restartAllSwipe}
-                            onSwitchToDeep={() => handleSwitchStudyMode("deep")}
+                            onSwitchToDeep={retrySwipe || deepLocked ? undefined : () => handleSwitchStudyMode("deep")}
+                            onSwitchToTable={deepLocked && !retrySwipe ? () => handleSwitchStudyMode("table") : undefined}
                             exitAction={
                                 <Link
                                     to={exitTo}
@@ -996,47 +1025,40 @@ export const StudyPage: React.FC = () => {
         // Phiên lộ trình rỗng ngay từ đầu: nói rõ vì sao (ngày nghỉ / chưa bắt đầu / không còn gì) thay vì "Xong 🎉".
         const emptySession = session && sessionReq && size === 0;
         const summary = live ? summarize(live.stats) : null;
+        const summaryMessage = emptySession
+            ? sessionEmptyMessage(sessionReq.kind, session.state)
+            : session
+              ? `Bạn đã học xong ${size} thẻ (${sessionCountsLabel(session.counts, cramCount)}).`
+              : range && size > 0
+                ? `Bạn đã học xong phần hôm nay (${size} thẻ).`
+                : null;
         return (
             <section className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
                 {live && summary && summary.total > 0 ? (
                     <HiyokoCelebration kind={selectStudyCelebration(
-                        fullDeck && !activeRetry && size === deck?.cards.length,
+                        fullDeck && size === deck?.cards.length,
                         Object.keys(live.stats.again).length,
                     )} />
                 ) : (
                     <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shadow-xs mb-1">
                         <span className="material-symbols-outlined text-[36px]" aria-hidden="true">
-                            {emptySession ? "event_busy" : "task_alt"}
+                            {size === 0 ? "event_busy" : "task_alt"}
                         </span>
                     </div>
                 )}
                 <h1 className="font-headline-sm text-headline-sm font-bold text-slate-900">
                     {emptySession
                         ? "Không có thẻ nào trong phiên này"
-                        : activeRetry
-                          ? "Luyện lại xong"
+                        : size === 0
+                          ? "Chưa có thẻ để học"
                           : sessionDoneHeading(sessionReq?.kind ?? null)}
                 </h1>
-                <p className="text-slate-600 max-w-md">
-                    {emptySession
-                        ? sessionEmptyMessage(sessionReq.kind, session.state)
-                        : activeRetry
-                          ? `Bạn đã luyện lại ${size} thẻ (không đổi lịch ôn).`
-                          : session
-                            ? `Bạn đã học xong ${size} thẻ (${sessionCountsLabel(session.counts, cramCount)}).`
-                            : range
-                              ? `Bạn đã học xong phần hôm nay (${size} thẻ).`
-                              : `Không còn thẻ nào đến hạn trong bộ «${deck?.title ?? ""}».`}
-                </p>
+                {summaryMessage && <p className="text-slate-600 max-w-md">{summaryMessage}</p>}
                 {summary && summary.total > 0 ? (
                     <StudySummary
                         summary={summary}
                         cardsById={cardsById}
-                        onRetry={(ids) => {
-                            setRetry({ base: baseKey, n: (activeRetry?.n ?? 0) + 1, ids });
-                            setRevealed(false);
-                            setNotice("");
-                        }}
+                        onRetry={startRetrySwipe}
                         leftAction={
                             <div className="flex flex-col gap-3">
                                 <Link to={exitTo} className="w-full text-center px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-label-md font-semibold shadow-xs hover:shadow transition-all">
@@ -1060,11 +1082,6 @@ export const StudyPage: React.FC = () => {
                                             Học dạng bảng
                                         </button>
                                     </div>
-                                )}
-                                {!pathId && !range && deck && !cram && (
-                                    <Link to={`/decks/${deck.id}/study?cram=1`} className="text-center text-blue-600 hover:text-blue-800 hover:underline text-label-md font-medium">
-                                        Ôn lại cả bộ ngay (không đổi lịch ôn)
-                                    </Link>
                                 )}
                                 {pathId && deck && (
                                     <Link to={`/decks/${deck.id}`} className="text-center text-blue-600 hover:text-blue-800 hover:underline text-label-md font-medium">
@@ -1165,7 +1182,7 @@ export const StudyPage: React.FC = () => {
                                         <span className="font-bold text-slate-800 text-xs sm:text-sm truncate max-w-[130px] sm:max-w-[260px] md:max-w-[360px]">
                                             {studyTitle}
                                         </span>
-                                        {cram && (
+                                        {cram && !isNonDeepMode && (
                                             <span className="hidden sm:inline-block shrink-0 px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 text-[10px] font-bold border border-purple-200/80">
                                                 Ôn nhanh
                                             </span>
@@ -1260,7 +1277,7 @@ export const StudyPage: React.FC = () => {
                                 {optionsMenuOpen && (
                                     <div className="absolute right-0 top-full mt-1.5 w-80 max-w-[90vw] p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xl z-30 text-slate-800 space-y-3.5 animate-reveal">
                                         {/* CẤP CAO: Chế độ học (Học sâu | Lướt thẻ | Dạng bảng) */}
-                                        <div>
+                                        <div hidden={Boolean(retrySwipe) || deepLocked}>
                                             <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                                                 Chế độ học:
                                             </span>
@@ -1586,7 +1603,27 @@ export const StudyPage: React.FC = () => {
                             <StudyProgress done={(live?.size ?? 0) - (queue?.length ?? 0)} size={live?.size ?? 0} counts={counts} />
                         )
                     )}
-                    {!isNonDeepMode && (session || activeRetry || live?.resumed) && (
+                    {deepLocked && !retrySwipe && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                            <div role="group" aria-label="Chế độ ôn tập" className="inline-flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
+                                {(["swipe", "table"] as const).map((mode) => (
+                                    <button
+                                        key={mode}
+                                        type="button"
+                                        aria-pressed={studyMode === mode}
+                                        onClick={() => handleSwitchStudyMode(mode)}
+                                        className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                                            studyMode === mode ? "bg-white text-blue-700 shadow-xs" : "text-slate-600 hover:bg-slate-200"
+                                        }`}
+                                    >
+                                        {mode === "swipe" ? "Lướt thẻ" : "Dạng bảng"}
+                                    </button>
+                                ))}
+                            </div>
+                            <span className="text-xs text-slate-500">Học sâu mở lại khi có thẻ mới hoặc đến hạn.</span>
+                        </div>
+                    )}
+                    {!isNonDeepMode && (session || live?.resumed) && (
                         <p className="flex flex-wrap gap-x-2 text-label-sm text-slate-500">
                             {/* Phiên lộ trình: "Ôn 5 · Nợ 3 · Mới 10 (· Luyện n)" của cả phiên */}
                             {session && sessionReq && (
@@ -1596,8 +1633,7 @@ export const StudyPage: React.FC = () => {
                                     {sessionCountsLabel(session.counts, cramCount)}
                                 </span>
                             )}
-                            {activeRetry && <span>Luyện lại · không đổi lịch ôn</span>}
-                            {live?.resumed && !activeRetry && (
+                            {live?.resumed && (
                                 <span>
                                     Đang tiếp tục phiên dở ·{" "}
                                     <button type="button" onClick={restart} className="text-blue-600 hover:underline font-medium">

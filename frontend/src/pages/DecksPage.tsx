@@ -4,14 +4,17 @@ import { parseCreatedDeckIds, prioritizeCreatedDecks } from "@/features/decks/de
 import { CreatedDeckNotice } from "@/features/decks/components/CreatedDeckNotice";
 import { fetchDecks, deleteDeck, unenrollDeck, moveDeckToFolder } from "@/services/deckService";
 import { fetchFolders, createFolder, updateFolder } from "@/services/folderService";
-import { moveTargets, JLPT_LEVELS as LEVELS, calcDeckProgress } from "@/lib/deckUtils";
+import { moveTargets, calcDeckProgress } from "@/lib/deckUtils";
 import type { Deck, FolderNode, FolderDto } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { FolderModal } from "@/features/decks/components/DeckModals";
 import { AddExistingDeckModal } from "@/features/decks/components/AddExistingDeckModal";
 import { MergeDecksModal } from "@/features/decks/components/MergeDecksModal";
-import { DeckCard, DeckCardSkeleton } from "@/features/decks/components/DeckCard";
-import { DECK_PERIODS, DECK_SORTS, dueByDeck, filterDecks, isDeckPeriod, isDeckSort, sortDecks } from "@/features/decks/deckListUtils";
+import { FilterDropdown } from "@/components/ui/FilterDropdown";
+import { DeckFilterBar } from "@/features/decks/components/DeckFilterBar";
+import { DeckCard } from "@/features/decks/components/DeckCard";
+import { DeckGrid, DeckGridSkeleton } from "@/features/decks/components/DeckGrid";
+import { filterDecks, isDeckPeriod, isDeckSort, sortDecks } from "@/features/decks/deckListUtils";
 import { useShell } from "@/components/layout/shellContext";
 import { useDialog } from "@/components/ui/dialogContext";
 import { findFolder, flattenFolders, getBreadcrumbs } from "@/features/folders/components/folderTree";
@@ -33,7 +36,7 @@ export const DecksPage: React.FC = () => {
   const periodParam = params.get("period") ?? "";
   const period = isDeckPeriod(periodParam) ? periodParam : "";
   const dueOnly = params.get("filter") === "due";
-  const { reviews } = useShell();
+  const { reviews, statsLoading, statsError } = useShell();
 
   const [refreshIndex, setRefreshIndex] = useState(0);
   const { data: decksData, error: decksError, loading: decksLoading } = useAsync(
@@ -54,23 +57,26 @@ export const DecksPage: React.FC = () => {
   const currentFolder = folderId ? findFolder(tree, folderId) : null;
   const breadcrumbs = folderId ? getBreadcrumbs(tree, folderId) : [];
 
-  const dueMap = useMemo(() => dueByDeck(decksData ?? [], reviews), [decksData, reviews]);
-  const dueDeckCount = Object.values(dueMap).filter((n) => n > 0).length;
   const mineCount = useMemo(() => (decksData ?? []).filter((d) => d.access === "owner").length, [decksData]);
   const communityCount = useMemo(() => (decksData ?? []).filter((d) => d.access !== "owner").length, [decksData]);
 
   // Tiến độ từng bộ thẻ
   const progressMap = useMemo(() => {
-    const map = new Map<string, { inProgress: boolean; completed: boolean }>();
+    const map = new Map<string, ReturnType<typeof calcDeckProgress> & { inProgress: boolean; completed: boolean }>();
     const now = new Date();
     for (const d of decksData ?? []) {
       const p = calcDeckProgress(d.cards, reviews, now);
       const completed = p.total > 0 && p.mastered === p.total;
       const inProgress = p.total > 0 && !completed && (p.newCards < p.total || p.due > 0 || p.mastered > 0);
-      map.set(d.id, { inProgress, completed });
+      map.set(d.id, { ...p, inProgress, completed });
     }
     return map;
   }, [decksData, reviews]);
+  const dueMap = useMemo(
+    () => Object.fromEntries(Array.from(progressMap, ([id, progress]) => [id, progress.due])),
+    [progressMap]
+  );
+  const dueDeckCount = Object.values(dueMap).filter((n) => n > 0).length;
 
   // Bộ lọc Preset Filter
   const [preset, setPreset] = useState<PresetFilter>(dueOnly ? "due" : "all");
@@ -280,234 +286,152 @@ export const DecksPage: React.FC = () => {
         </div>
       )}
 
-      {/* 3. Thanh Toolbar: Preset Chips & Bộ lọc kết hợp */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs flex flex-col gap-3.5">
-        {/* Hàng 1: Preset Chips lọc nhanh */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div role="group" aria-label="Bộ lọc nhanh" className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={preset === "all"}
-              onClick={() => {
-                setPreset("all");
-                setParam("filter", "");
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                preset === "all"
-                  ? "bg-slate-900 text-white shadow-xs font-bold"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-              }`}
-            >
-              Tất cả ({decksData?.length ?? 0})
-            </button>
+      <DeckFilterBar
+        query={q}
+        level={level}
+        period={period}
+        sort={sort}
+        placeholder="Tìm theo tên bộ thẻ, mô tả, từ vựng..."
+        onQueryChange={(value) => setParam("q", value)}
+        onLevelChange={(value) => setParam("level", value)}
+        onPeriodChange={(value) => setParam("period", value)}
+        onSortChange={(value) => setParam("sort", value === "updated" ? "" : value)}
+      >
+        <div role="group" aria-label="Bộ lọc nhanh" className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={preset === "all"}
+            onClick={() => {
+              setPreset("all");
+              setParam("filter", "");
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              preset === "all"
+                ? "bg-slate-900 text-white shadow-xs font-bold"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+            }`}
+          >
+            Tất cả ({decksData?.length ?? 0})
+          </button>
 
-            <button
-              type="button"
-              aria-pressed={preset === "mine"}
-              onClick={() => {
-                setPreset("mine");
-                setParam("filter", "");
-              }}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                preset === "mine"
-                  ? "bg-blue-600 text-white shadow-xs font-bold"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                person
-              </span>
-              <span>Của tôi ({mineCount})</span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={preset === "community"}
-              onClick={() => {
-                setPreset("community");
-                setParam("filter", "");
-              }}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                preset === "community"
-                  ? "bg-purple-600 text-white shadow-xs font-bold"
-                  : "bg-purple-50 text-purple-700 border border-purple-200/60 hover:bg-purple-100"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                group
-              </span>
-              <span>Cộng đồng ({communityCount})</span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={preset === "due"}
-              onClick={() => {
-                setPreset("due");
-                setParam("filter", "due");
-              }}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                preset === "due"
-                  ? "bg-amber-400 text-slate-950 shadow-xs font-bold"
-                  : "bg-amber-50 text-amber-800 border border-amber-200/70 hover:bg-amber-100"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                event_repeat
-              </span>
-              <span>Cần ôn ngay ({dueDeckCount})</span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={preset === "in_progress"}
-              onClick={() => {
-                setPreset("in_progress");
-                setParam("filter", "");
-              }}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                preset === "in_progress"
-                  ? "bg-blue-600 text-white shadow-xs font-bold"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                play_circle
-              </span>
-              <span>Đang học</span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={preset === "completed"}
-              onClick={() => {
-                setPreset("completed");
-                setParam("filter", "");
-              }}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                preset === "completed"
-                  ? "bg-emerald-600 text-white shadow-xs font-bold"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                verified
-              </span>
-              <span>Đã thuộc hết</span>
-            </button>
-          </div>
-
-          {/* Chọn nhanh Thư mục qua Dropdown thay vì chiếm diện tích */}
-          {flatFolders.length > 0 && (
-            <div className="flex items-center gap-1.5 text-xs text-slate-600">
-              <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">
-                folder_open
-              </span>
-              <label htmlFor="folder-select" className="sr-only">
-                Lọc theo thư mục
-              </label>
-              <select
-                id="folder-select"
-                value={folderId}
-                onChange={(e) => setParam("folderId", e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-[200px] truncate"
-              >
-                <option value="">Thư mục: Tất cả</option>
-                {flatFolders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {"\u00A0".repeat(f.depth * 2)}📁 {f.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {/* Hàng 2: Tìm kiếm & Các dropdown tiêu chí */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[220px]">
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined text-[18px] text-slate-400 absolute left-3 top-2.5"
-            >
-              search
+          <button
+            type="button"
+            aria-pressed={preset === "mine"}
+            onClick={() => {
+              setPreset("mine");
+              setParam("filter", "");
+            }}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              preset === "mine"
+                ? "bg-blue-600 text-white shadow-xs font-bold"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+            }`}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+              person
             </span>
-            <label className="sr-only" htmlFor="deck-search">
-              Tìm kiếm bộ thẻ
-            </label>
-            <input
-              id="deck-search"
-              type="text"
-              enterKeyHint="search"
-              value={q}
-              onChange={(e) => setParam("q", e.target.value)}
-              placeholder="Tìm theo tên bộ thẻ, mô tả, từ vựng..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-            />
-          </div>
+            <span>Của tôi ({mineCount})</span>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="sr-only" htmlFor="deck-level">
-              Lọc theo trình độ JLPT
-            </label>
-            <select
-              id="deck-level"
-              value={level}
-              onChange={(e) => setParam("level", e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Mọi trình độ (N5 - N1)</option>
-              {LEVELS.map((l) => (
-                <option key={l} value={l}>
-                  JLPT {l}
-                </option>
-              ))}
-            </select>
+          <button
+            type="button"
+            aria-pressed={preset === "community"}
+            onClick={() => {
+              setPreset("community");
+              setParam("filter", "");
+            }}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              preset === "community"
+                ? "bg-purple-600 text-white shadow-xs font-bold"
+                : "bg-purple-50 text-purple-700 border border-purple-200/60 hover:bg-purple-100"
+            }`}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+              group
+            </span>
+            <span>Cộng đồng ({communityCount})</span>
+          </button>
 
-            <label className="sr-only" htmlFor="deck-period">
-              Lọc theo thời gian
-            </label>
-            <select
-              id="deck-period"
-              value={period}
-              onChange={(e) => setParam("period", e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {DECK_PERIODS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+          <button
+            type="button"
+            aria-pressed={preset === "due"}
+            onClick={() => {
+              setPreset("due");
+              setParam("filter", "due");
+            }}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              preset === "due"
+                ? "bg-amber-400 text-slate-950 shadow-xs font-bold"
+                : "bg-amber-50 text-amber-800 border border-amber-200/70 hover:bg-amber-100"
+            }`}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+              event_repeat
+            </span>
+            <span>Cần ôn ngay ({dueDeckCount})</span>
+          </button>
 
-            <label className="sr-only" htmlFor="deck-sort">
-              Sắp xếp
-            </label>
-            <select
-              id="deck-sort"
-              value={sort}
-              onChange={(e) => setParam("sort", e.target.value === "updated" ? "" : e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {DECK_SORTS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  Xếp: {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <button
+            type="button"
+            aria-pressed={preset === "in_progress"}
+            onClick={() => {
+              setPreset("in_progress");
+              setParam("filter", "");
+            }}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              preset === "in_progress"
+                ? "bg-blue-600 text-white shadow-xs font-bold"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+            }`}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+              play_circle
+            </span>
+            <span>Đang học</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={preset === "completed"}
+            onClick={() => {
+              setPreset("completed");
+              setParam("filter", "");
+            }}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              preset === "completed"
+                ? "bg-emerald-600 text-white shadow-xs font-bold"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+            }`}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+              verified
+            </span>
+            <span>Đã thuộc hết</span>
+          </button>
         </div>
-      </div>
+
+        {flatFolders.length > 0 && (
+          <FilterDropdown
+            value={folderId}
+            options={[
+              { value: "", label: "Tất cả", icon: "folder_open" },
+              ...flatFolders.map((folder) => ({
+                value: folder.id,
+                label: folder.path,
+                icon: "folder",
+              })),
+            ]}
+            onChange={(value) => setParam("folderId", value)}
+            prefix="Thư mục: "
+            ariaLabel="Lọc theo thư mục"
+            className="max-w-full sm:max-w-[220px]"
+          />
+        )}
+      </DeckFilterBar>
 
       {/* 4. Trạng thái tải & Thông báo lỗi */}
       <div aria-live="polite">
-        {decksLoading && (
-          <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Đang tải danh sách bộ thẻ">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <DeckCardSkeleton key={i} />
-            ))}
-          </ul>
-        )}
+        {decksLoading && <DeckGridSkeleton count={6} />}
 
         {decksError && (
           <div
@@ -572,19 +496,19 @@ export const DecksPage: React.FC = () => {
 
       {/* 5. Lưới danh sách bộ thẻ (3 cột chuẩn) */}
       {!decksLoading && filteredDecks.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <DeckGrid>
           {filteredDecks.map((deck) => (
             <DeckCard
               key={deck.id}
               deck={deck}
-                isNew={createdIds.has(deck.id)}
-              dueCount={dueMap[deck.id] ?? 0}
-              inFolder={!!currentFolder}
+              isNew={createdIds.has(deck.id)}
+              progress={statsLoading || statsError ? undefined : progressMap.get(deck.id)}
+              folderId={currentFolder?.id}
               onDelete={(d) => void handleDeleteDeck(d)}
               onRemoveFromFolder={currentFolder ? (d) => void handleRemoveFromFolder(d, currentFolder) : undefined}
             />
           ))}
-        </ul>
+        </DeckGrid>
       )}
 
       {/* Folder Modal */}

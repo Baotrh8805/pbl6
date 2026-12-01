@@ -47,10 +47,23 @@ export function dueByDeck(decks: Deck[], reviews: Record<string, Review>, now: D
     return out;
 }
 
-export function sortDecks(decks: Deck[], sort: DeckSort): Deck[] {
-    const level = (d: Deck) => Number.parseInt(d.level.replace(/\D/g, ""), 10) || 0;
-    const byUpdated = (a: Deck, b: Deck) => ts(deckUpdatedAt(b)) - ts(deckUpdatedAt(a));
-    const out = [...decks];
+interface StudyListItem {
+    title: string;
+    description?: string | null;
+    level?: string | null;
+    updatedAt?: string | null;
+    createdAt?: string | null;
+    cards?: readonly Pick<Card, "term" | "reading" | "meaning">[];
+}
+
+export function sortStudyItems<T extends StudyListItem>(
+    items: readonly T[],
+    sort: DeckSort,
+    cardCount: (item: T) => number = (item) => item.cards?.length ?? 0
+): T[] {
+    const level = (item: T) => Number.parseInt(item.level?.replace(/\D/g, "") ?? "", 10) || 0;
+    const byUpdated = (a: T, b: T) => ts(deckUpdatedAt(b)) - ts(deckUpdatedAt(a));
+    const out = [...items];
     switch (sort) {
         case "created":
             out.sort((a, b) => ts(b.createdAt) - ts(a.createdAt) || byUpdated(a, b));
@@ -62,13 +75,15 @@ export function sortDecks(decks: Deck[], sort: DeckSort): Deck[] {
             out.sort((a, b) => level(b) - level(a) || byUpdated(a, b)); // N5 (5) trước N1 (1)
             break;
         case "cards":
-            out.sort((a, b) => b.cards.length - a.cards.length || byUpdated(a, b));
+            out.sort((a, b) => cardCount(b) - cardCount(a) || byUpdated(a, b));
             break;
         default:
             out.sort(byUpdated);
     }
     return out;
 }
+
+export const sortDecks = (decks: Deck[], sort: DeckSort): Deck[] => sortStudyItems(decks, sort);
 
 export interface DeckFilter {
     q?: string;
@@ -78,15 +93,24 @@ export interface DeckFilter {
     dueOnly?: boolean;
 }
 
-export function filterDecks(decks: Deck[], f: DeckFilter, due: Record<string, number> = {}, now: Date = new Date()): Deck[] {
+export function filterStudyItems<T extends StudyListItem>(
+    items: readonly T[],
+    f: Pick<DeckFilter, "q" | "level" | "period">,
+    now: Date = new Date()
+): T[] {
     const q = (f.q ?? "").trim().toLowerCase();
-    return decks.filter(
-        (d) =>
-            (!f.level || d.level === f.level) &&
-            (!q || (d.title + " " + (d.description ?? "")).toLowerCase().includes(q)) &&
-            (!f.period || withinDays(deckUpdatedAt(d), PERIOD_DAYS[f.period], now)) &&
-            (!f.dueOnly || (due[d.id] ?? 0) > 0)
+    return items.filter(
+        (item) =>
+            (!f.level || item.level === f.level) &&
+            (!f.period || withinDays(deckUpdatedAt(item), PERIOD_DAYS[f.period], now)) &&
+            (!q || `${item.title} ${item.description ?? ""}`.toLowerCase().includes(q) ||
+                item.cards?.some((card) => [card.term, card.reading, card.meaning].some((text) => text?.toLowerCase().includes(q))))
     );
+}
+
+export function filterDecks(decks: Deck[], f: DeckFilter, due: Record<string, number> = {}, now: Date = new Date()): Deck[] {
+    const matching = filterStudyItems(decks, f, now);
+    return f.dueOnly ? matching.filter((deck) => (due[deck.id] ?? 0) > 0) : matching;
 }
 
 export type CardSort = "position" | "newest" | "oldest";
