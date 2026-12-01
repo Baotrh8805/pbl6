@@ -104,7 +104,7 @@ export const NotebookTab: React.FC<{ onOpen: (key: DictKey) => void }> = ({ onOp
       const newDeck = await createDeck({
         title: `Sổ tay từ vựng (${todayStr})`,
         level: "N5",
-        description: `Tập hợp ${cards.length} mục từ đã lưu từ Sổ tay Từ điển NihonGen ngày ${todayStr}.`,
+        description: `Tập hợp ${cards.length} mục từ đã lưu từ Sổ tay Từ điển Hiyoko ngày ${todayStr}.`,
         cards,
       });
 

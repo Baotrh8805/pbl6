@@ -95,7 +95,7 @@ export const LibraryDeckCard: React.FC<LibraryDeckCardProps> = ({ deck, onPrevie
             )}
             {deck.official && (
               <span
-                title="Bộ thẻ chính thức chuẩn NihonGen"
+                title="Bộ thẻ chính thức của Hiyoko"
                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-label-sm text-[10px] font-bold bg-primary/10 text-primary"
               >
                 <span aria-hidden="true" className="material-symbols-outlined text-[11px]">verified</span>
@@ -114,9 +114,9 @@ export const LibraryDeckCard: React.FC<LibraryDeckCardProps> = ({ deck, onPrevie
           {deck.title}
         </h3>
 
-        <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 min-h-[2.5rem]">
-          {deck.description || "Chưa có mô tả chi tiết cho bộ thẻ này."}
-        </p>
+        {deck.description?.trim() && (
+          <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">{deck.description}</p>
+        )}
 
         {/* Số liệu */}
         <div className="grid grid-cols-2 gap-2 py-2 px-3 rounded-xl bg-surface-container-low text-on-surface font-body-sm text-xs">

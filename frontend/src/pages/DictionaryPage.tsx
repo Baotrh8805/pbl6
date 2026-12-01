@@ -102,9 +102,6 @@ export const DictionaryPage: React.FC = () => {
           <span aria-hidden="true" className="material-symbols-outlined text-[28px] text-primary">menu_book</span>
           Từ điển Nhật–Việt
         </h1>
-        <p className="text-body-sm text-on-surface-variant mt-1 max-w-2xl">
-          Tra từ, âm Hán-Việt, câu ví dụ và dịch câu Nhật ↔ Việt.
-        </p>
       </header>
 
       <div

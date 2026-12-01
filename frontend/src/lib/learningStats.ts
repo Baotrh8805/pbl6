@@ -36,6 +36,7 @@ export interface LearningStats {
     lastQuizPct: number | null;
     currentStreak: number;
     maxStreak: number;
+    studiedToday: boolean;
     /** "server" = chuỗi ngày / lượt ôn lấy từ nhật ký ôn (/reviews/activity); "inferred" = suy ngược từ lịch ôn (cận dưới). */
     activitySource: "server" | "inferred";
 }
@@ -226,10 +227,12 @@ export const calcLearningStats = (
 
     let streaks = calcStreaks(activeDays, now);
     let last7Counts = reviewsLast7Days;
+    let studiedToday = activeDays.has(last7[6]);
     if (activity) {
         streaks = streaksFromActivity(activity, now);
         const reviewsByDay = new Map(activity.days.map((d) => [d.day, activityWords(d)]));
         last7Counts = last7.map((k) => reviewsByDay.get(k) ?? 0);
+        studiedToday = activity.days.some((d) => d.day === last7[6] && d.reviews + d.quizzes > 0);
     }
     const dueToday = activity?.dueToday ?? localDue;
     const newCards = activity?.newCards ?? localNew;
@@ -249,6 +252,7 @@ export const calcLearningStats = (
         lastQuizPct: latest && latest.total > 0 ? Math.round((latest.score / latest.total) * 100) : null,
         currentStreak: streaks.current,
         maxStreak: streaks.max,
+        studiedToday,
         activitySource: activity ? "server" : "inferred",
     };
 };
@@ -267,5 +271,6 @@ export const EMPTY_STATS: LearningStats = {
     lastQuizPct: null,
     currentStreak: 0,
     maxStreak: 0,
+    studiedToday: false,
     activitySource: "inferred",
 };

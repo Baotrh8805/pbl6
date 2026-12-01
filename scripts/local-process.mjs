@@ -73,7 +73,7 @@ async function stopProcesses(processes) {
         };
         if (signalGroup("SIGTERM")) {
             if (!result) await Promise.race([done, delay(3000, undefined, { ref: false })]);
-            signalGroup("SIGKILL");
+            if (signalGroup("SIGKILL") && !result) await done;
         }
     }));
 }
@@ -107,10 +107,16 @@ export function cancelled(signal) {
 export async function withProcesses(run) {
     const processes = [];
     const abort = new AbortController();
-    const onInt = () => { process.exitCode = 130; abort.abort(); };
-    const onTerm = () => { process.exitCode = 143; abort.abort(); };
-    process.once("SIGINT", onInt);
-    process.once("SIGTERM", onTerm);
+    const stop = (exitCode) => {
+        if (abort.signal.aborted) return;
+        process.exitCode = exitCode;
+        abort.abort();
+    };
+    const onInt = () => stop(130);
+    const onTerm = () => stop(143);
+    // npm can forward a signal that the terminal already sent.
+    process.on("SIGINT", onInt);
+    process.on("SIGTERM", onTerm);
     try {
         await run((...args) => {
             abort.signal.throwIfAborted();

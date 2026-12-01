@@ -175,9 +175,9 @@ export const FolderCard: React.FC<FolderCardProps> = ({
           <h3 className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2 text-base">
             {folder.title}
           </h3>
-          <p className="text-xs text-slate-500 line-clamp-2 mt-1">
-            {folder.description || "Thư mục tổ chức tài liệu và bộ thẻ học tập."}
-          </p>
+          {folder.description?.trim() && (
+            <p className="text-xs text-slate-500 line-clamp-2 mt-1">{folder.description}</p>
+          )}
           {folder.ownerName && (
             <p className="text-[11px] text-slate-400 mt-1.5 flex items-center gap-1">
               <span aria-hidden="true" className="material-symbols-outlined text-[13px]">person</span>

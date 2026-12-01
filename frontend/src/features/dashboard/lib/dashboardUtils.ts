@@ -77,7 +77,7 @@ export const toFolderItem = (node: FolderNode): FolderItem => {
   return {
     id: node.id,
     title: node.title,
-    description: node.description || "Thư mục tài liệu trên NihonGen AI.",
+    description: node.description || "Thư mục tài liệu trên Hiyoko.",
     accessType,
     level: node.level || "Khác",
     ...ACCESS_STYLE[accessType],

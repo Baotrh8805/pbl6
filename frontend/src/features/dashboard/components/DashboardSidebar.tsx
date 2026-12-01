@@ -10,8 +10,6 @@ interface DashboardSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   metrics?: UserMetrics;
-  currentLevel?: string;
-  displayName?: string;
 }
 
 interface NavItemConfig {
@@ -22,15 +20,12 @@ interface NavItemConfig {
   renderBadge?: (ctx: {
     isActive: boolean;
     metrics?: UserMetrics;
-    currentLevel?: string;
   }) => React.ReactNode;
 }
 
 interface NavSectionConfig {
   id: string;
   title: string;
-  tag?: string;
-  tagColor?: string;
   items: NavItemConfig[];
 }
 
@@ -110,8 +105,6 @@ const SECTIONS: NavSectionConfig[] = [
   {
     id: "personal",
     title: "Bản Thân & Học Tập",
-    tag: "Cá nhân",
-    tagColor: "text-emerald-700 bg-emerald-50 border-emerald-200/60",
     items: [
       { to: "/", icon: "dashboard", label: "Tổng Quan", end: true },
       {
@@ -129,8 +122,6 @@ const SECTIONS: NavSectionConfig[] = [
   {
     id: "practice",
     title: "Luyện Thi & Thử Thách",
-    tag: "Luyện thi",
-    tagColor: "text-amber-700 bg-amber-50 border-amber-200/60",
     items: [
       {
         to: "/roadmap",
@@ -161,8 +152,6 @@ const SECTIONS: NavSectionConfig[] = [
   {
     id: "community",
     title: "Cộng Đồng & Khám Phá",
-    tag: "Cộng đồng",
-    tagColor: "text-blue-700 bg-blue-50 border-blue-200/60",
     items: [
       {
         to: "/library",
@@ -182,11 +171,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   mobileOpen,
   onCloseMobile,
   metrics,
-  currentLevel = "N5",
-  displayName = "Học viên",
 }) => {
-  const initial = displayName.trim().charAt(0).toUpperCase() || "H";
-
   return (
     <>
       {mobileOpen && (
@@ -209,15 +194,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <div key={section.id}>
               {idx > 0 && <div className="border-t border-surface-container-high/40 my-3" />}
 
-              <div className="px-2 pb-1.5 flex items-center justify-between text-[11px] font-bold tracking-wider uppercase text-outline">
-                <span>{section.title}</span>
-                {section.tag && (
-                  <span
-                    className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border normal-case tracking-normal ${section.tagColor}`}
-                  >
-                    {section.tag}
-                  </span>
-                )}
+              <div className="px-2 pb-1.5 text-[11px] font-bold tracking-wider uppercase text-outline">
+                {section.title}
               </div>
 
               <nav className="space-y-0.5" aria-label={section.title}>
@@ -250,7 +228,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         </div>
                         {item.renderBadge && (
                           <div className="shrink-0 ml-1.5">
-                            {item.renderBadge({ isActive, metrics, currentLevel })}
+                            {item.renderBadge({ isActive, metrics })}
                           </div>
                         )}
                       </>
@@ -262,10 +240,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ))}
         </div>
 
-        {/* Chân Sidebar: Mini Streak Widget & Profile link */}
-        <div className="shrink-0 pt-3 border-t border-surface-container-high/50 space-y-2 bg-surface-container-lowest">
-          {/* Mini Streak Widget */}
-          <div className="lg:hidden bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-orange-200/70 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-xs">
+        <div className="shrink-0 pt-3 border-t border-surface-container-high/50 bg-surface-container-lowest lg:hidden">
+          <div className="bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-orange-200/70 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="material-symbols-outlined text-[22px] text-amber-600 select-none shrink-0" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">local_fire_department</span>
               <div className="min-w-0">
@@ -287,55 +263,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               Học tiếp
             </NavLink>
           </div>
-
-          {/* Profile & Setting Link */}
-          <NavLink
-            to="/profile"
-            onClick={onCloseMobile}
-            className={({ isActive }) =>
-              `flex items-center justify-between p-2 rounded-xl transition-all ${
-                isActive
-                  ? "bg-primary-container text-on-primary shadow-sm"
-                  : "hover:bg-surface-container text-on-surface"
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ring-2 ${
-                      isActive
-                        ? "bg-white text-primary ring-white/30"
-                        : "bg-primary text-white ring-blue-100"
-                    }`}
-                  >
-                    {initial}
-                  </div>
-                  <div className="text-left min-w-0">
-                    <div className="text-xs font-bold truncate max-w-[125px]">
-                      {displayName}
-                    </div>
-                    <div
-                      className={`text-[10px] truncate ${
-                        isActive ? "text-on-primary/80" : "text-outline"
-                      }`}
-                    >
-                      Trang cá nhân &bull; {currentLevel}
-                    </div>
-                  </div>
-                </div>
-                <span
-                  className={`material-symbols-outlined text-[18px] shrink-0 ${
-                    isActive ? "text-on-primary/80" : "text-outline"
-                  }`}
-                  aria-hidden="true"
-                >
-                  chevron_right
-                </span>
-              </>
-            )}
-          </NavLink>
         </div>
       </aside>
     </>

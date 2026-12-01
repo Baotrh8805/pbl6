@@ -146,10 +146,9 @@ export const AdminLayout: React.FC = () => {
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[24px]">menu</span>
             </button>
-            <img alt="" className="h-8 w-auto shrink-0" src="/favicon.svg" />
-            {/* < 480 px (vd. 375): nút menu + logo + tên + badge "Super admin" + "Đăng xuất" rộng hơn màn hình -> chỉ giữ logo. */}
-            <span className="hidden min-[480px]:inline font-headline-sm text-headline-sm text-primary font-bold whitespace-nowrap">
-              NihonGen AI
+            <img src="/hiyoko-logo.png" alt="" width="52" height="52" className="size-12 shrink-0 sm:size-[52px]" />
+            <span className="sr-only min-[480px]:not-sr-only font-headline-sm text-headline-sm text-primary font-bold whitespace-nowrap">
+              Hiyoko
             </span>
             <span className="hidden sm:inline text-label-sm px-2 py-0.5 rounded-full bg-primary-container text-on-primary font-semibold">
               Quản trị
@@ -309,8 +308,8 @@ export const AdminLayout: React.FC = () => {
       </aside>
 
       {/* Main content padding đồng bộ với trạng thái thu gọn */}
-      <div className={isCollapsed ? "md:pl-16" : "md:pl-64"}>
-        <main className="w-full pt-16 min-h-screen px-gutter py-margin">
+      <div className={`pt-16 ${isCollapsed ? "md:pl-16" : "md:pl-64"}`}>
+        <main className="w-full px-gutter pt-4 pb-margin md:pt-6">
           {/* key: chuyển trang thì ranh giới lỗi dựng lại, trang lỗi trước không chặn trang sau. */}
           <AdminErrorBoundary key={pathname}>
             <Outlet context={outletContext} />

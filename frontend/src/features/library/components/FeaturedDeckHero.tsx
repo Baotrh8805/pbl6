@@ -46,9 +46,9 @@ export const FeaturedDeckHero: React.FC<FeaturedDeckHeroProps> = ({ deck, sample
         <h2 className="font-headline-md text-headline-md font-bold text-on-primary max-w-2xl leading-snug">
           {deck.title}
         </h2>
-        <p className="font-body-sm text-body-sm text-white/80 max-w-2xl line-clamp-2">
-          {deck.description || "Bộ flashcard tinh tuyển dành cho người học tiếng Nhật với câu ví dụ thực tế và giải thích chi tiết."}
-        </p>
+        {deck.description?.trim() && (
+          <p className="font-body-sm text-body-sm text-white/80 max-w-2xl line-clamp-2">{deck.description}</p>
+        )}
 
         <div className="flex flex-wrap items-center gap-y-1.5 gap-x-5 pt-0.5 text-white/90 font-body-sm text-xs">
           <div className="flex items-center gap-1.5">

@@ -431,7 +431,7 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
           <StatCard
             label="Official"
             value={statsData?.decks.official ?? 0}
-            sub="Bộ thẻ NihonGen tuyển chọn"
+            sub="Bộ thẻ Hiyoko tuyển chọn"
             icon="verified"
             tone="success"
           />

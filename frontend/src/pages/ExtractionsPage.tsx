@@ -73,21 +73,9 @@ export const ExtractionsPage: React.FC = () => {
       {/* 1. Header: Tiêu đề & Nút tải lên */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-purple-600"></span>
-              AI Document Pipeline
-            </span>
-            <span className="text-xs text-slate-500 font-medium">
-              OCR &amp; Trích xuất thông minh
-            </span>
-          </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
             Bóc tách AI
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            Tải tài liệu PDF, ảnh chụp giáo trình hoặc dán văn bản để tự động trích xuất từ vựng, Kanji, ngữ pháp và phân loại theo cấp độ JLPT.
-          </p>
         </div>
 
         <button

@@ -204,7 +204,7 @@ const PreviewBody: React.FC<{ description?: string; cards: CardDto[] }> = ({ des
             )}
 
             <div className="flex items-center justify-center text-[10px] text-outline">
-              NihonGen AI Flashcard
+              Flashcard Hiyoko
             </div>
           </div>
 

@@ -142,9 +142,9 @@ export const FolderDetailHeader: React.FC<FolderDetailHeaderProps> = ({
                 {accessLabel}
               </span>
             </div>
-            <p className="font-body-sm text-sm text-on-surface-variant max-w-2xl">
-              {folder.description || "Chưa có phần mô tả cho thư mục này."}
-            </p>
+            {folder.description?.trim() && (
+              <p className="font-body-sm text-sm text-on-surface-variant max-w-2xl">{folder.description}</p>
+            )}
             <div className="flex items-center gap-4 text-xs text-outline pt-1">
               <span>
                 <strong>{decksCount}</strong> bộ thẻ trực thuộc

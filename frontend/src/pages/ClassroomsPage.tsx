@@ -94,9 +94,6 @@ export const ClassroomsPage: React.FC = () => {
                         <span className="material-symbols-outlined text-[28px] text-blue-600">school</span>
                         <span>Lớp học tiếng Nhật</span>
                     </h1>
-                    <p className="text-sm text-slate-500 mt-1">
-                        Học tập theo nhóm, làm bài tập theo buổi và theo dõi lộ trình của lớp.
-                    </p>
                 </div>
 
                 <div className="flex items-center gap-2.5">

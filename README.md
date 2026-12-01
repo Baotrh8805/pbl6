@@ -126,9 +126,9 @@ npm run dev:local    # PostgreSQL local + Spring Boot + Vite
 npm run dev:full     # thêm FastAPI, cần ai-service/venv theo Bước 2
 ```
 
-Mở `http://localhost:5173`. Các cổng ứng dụng có thể đổi qua `FE_PORT`, `BE_PORT` và `AI_PORT`. Hai chế độ trên tự dựng PostgreSQL bằng Compose, dùng DB local và cho phép thử đăng ký khi chưa có SMTP. Đặt `JWT_SECRET` nếu muốn giữ phiên đăng nhập qua lần khởi động lại.
+Mở `http://localhost:5173`. Các cổng ứng dụng có thể đổi qua `FE_PORT`, `BE_PORT` và `AI_PORT`. Hai chế độ trên cần Docker. Nếu có container `pbl6-postgres-mynihongo`, runner tự bật và dùng bản sao database của mynihongo. Máy chưa có container này sẽ dùng PostgreSQL do Compose quản lý. Cả hai chế độ local cho phép thử đăng ký khi chưa có SMTP. Đặt `JWT_SECRET` nếu muốn giữ phiên đăng nhập qua lần khởi động lại.
 
-Runner báo khi cổng bị chiếm và chờ từng dịch vụ phản hồi HTTP. Ctrl+C dừng các tiến trình ứng dụng của lần chạy. PostgreSQL tiếp tục chạy để tái sử dụng dữ liệu. Dùng `docker compose stop postgres` khi muốn dừng DB.
+Runner báo khi cổng bị chiếm và chờ từng dịch vụ phản hồi HTTP. Ctrl+C dừng các tiến trình ứng dụng của lần chạy. PostgreSQL tiếp tục chạy để tái sử dụng dữ liệu. Dùng `docker stop pbl6-postgres-mynihongo` để dừng bản sao mynihongo hoặc `docker compose stop postgres` để dừng DB do Compose quản lý.
 
 `npm run dev` dùng cấu hình backend đã thiết lập thủ công, phù hợp khi nhóm làm với Supabase. Lệnh này khởi động AI theo kiểu tùy chọn nếu có venv. CI kiểm tra AI với Python 3.12.
 

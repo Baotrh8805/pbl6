@@ -102,6 +102,14 @@ export function runLearnerChecks(assert: (cond: boolean, msg: string) => void): 
         eq(detailed.days[0].newWords, 1, "Lưu số từ học mới trong ngày");
         const stats = calcLearningStats([], {}, [], today, detailed);
         eq(stats.reviewedToday, 2, "Tiến độ đếm 2 từ khác nhau thay vì 3 lần ôn");
+        eq(stats.studiedToday, true, "Ôn thẻ hôm nay: đã giữ chuỗi hôm nay");
+        const yesterdayOnly = calcLearningStats([], {}, [], today, { ...detailed, days: serverDays.slice(0, -1) });
+        eq(yesterdayOnly.studiedToday, false, "Có chuỗi tới hôm qua: chưa hiện chúc mừng hôm nay");
+        const quizToday = calcLearningStats([], {}, [], today, {
+            ...detailed,
+            days: [{ day: k(today), reviews: 0, quizzes: 1 }],
+        });
+        eq(quizToday.studiedToday, true, "Chỉ làm quiz hôm nay vẫn giữ chuỗi");
     }
     const act = parseReviewActivity({
         days: [

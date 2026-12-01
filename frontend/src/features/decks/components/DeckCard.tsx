@@ -259,9 +259,9 @@ export const DeckCard: React.FC<DeckCardProps> = ({
             {deck.title}
           </Link>
         </h2>
-        <p className="text-xs text-slate-500 line-clamp-2 mt-1">
-          {deck.description || "Chưa có mô tả"}
-        </p>
+        {deck.description?.trim() && (
+          <p className="text-xs text-slate-500 line-clamp-2 mt-1">{deck.description}</p>
+        )}
       </div>
 
       {/* 1-Click Action Footer (relative z-10 so clicks don't hit link) */}

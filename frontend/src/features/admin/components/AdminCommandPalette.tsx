@@ -486,7 +486,7 @@ export const AdminCommandPalette: React.FC<AdminCommandPaletteProps> = ({ open, 
               <span>Đóng</span>
             </span>
           </div>
-          <span className="text-[11px] text-outline">NihonGen Command</span>
+          <span className="text-[11px] text-outline">Hiyoko</span>
         </div>
       </div>
     </div>

@@ -135,12 +135,10 @@ export const AppLayout: React.FC = () => {
                 mobileOpen={mobileSidebarOpen}
                 onCloseMobile={() => setMobileSidebarOpen(false)}
                 metrics={metrics}
-                currentLevel={currentLevel}
-                displayName={displayName}
             />
 
-            <div className="md:pl-64">
-                <main className="w-full pt-16 bg-surface min-h-screen px-gutter py-margin">
+            <div className="pt-16 md:pl-64">
+                <main className="w-full px-gutter pt-4 pb-margin md:pt-6">
                     {announcementText && !announcementHidden && (
                         <div
                             role="status"

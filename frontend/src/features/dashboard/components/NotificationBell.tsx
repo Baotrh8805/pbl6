@@ -129,12 +129,12 @@ export const NotificationBell: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative p-2 rounded-lg hover:bg-surface-container-low transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="relative flex size-10 items-center justify-center rounded-lg hover:bg-surface-container-low transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         aria-label={feed.unread > 0 ? `Thông báo, ${feed.unread} chưa đọc` : "Thông báo"}
         aria-expanded={open}
         aria-haspopup="true"
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-[22px] text-on-surface-variant">
+        <span aria-hidden="true" className="material-symbols-outlined size-[22px] overflow-hidden text-[22px] text-on-surface-variant">
           notifications
         </span>
         {feed.unread > 0 && (

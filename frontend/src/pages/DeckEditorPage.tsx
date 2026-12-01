@@ -343,7 +343,7 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
   return (
     <div className="max-w-5xl mx-auto pb-24 space-y-6">
       {/* Thanh trên: quay lại + nút lưu */}
-      <div className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md py-3 border-b border-surface-container-high/60 flex items-center justify-between gap-4">
+      <div className="sticky top-16 z-30 bg-surface/90 backdrop-blur-md py-3 border-b border-surface-container-high/60 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Link
             to={deckId ? `/decks/${deckId}` : "/decks"}

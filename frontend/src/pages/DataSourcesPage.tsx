@@ -15,7 +15,7 @@ const SOURCES: { name: string; url: string; use: string; license: string; licens
   {
     name: "Tatoeba (qua JMdict_e_examp)",
     url: "https://tatoeba.org",
-    use: "Câu ví dụ tiếng Nhật – Anh gắn với nghĩa của từ; bản dịch tiếng Việt của câu do NihonGen dịch (phái sinh, cùng giấy phép)",
+    use: "Câu ví dụ tiếng Nhật – Anh gắn với nghĩa của từ; bản dịch tiếng Việt của câu do Hiyoko dịch (phái sinh, cùng giấy phép)",
     license: "CC BY 2.0 FR",
     licenseUrl: "https://creativecommons.org/licenses/by/2.0/fr/",
   },

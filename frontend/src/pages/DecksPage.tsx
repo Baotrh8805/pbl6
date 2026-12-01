@@ -150,11 +150,9 @@ export const DecksPage: React.FC = () => {
               {filteredDecks.length} bộ thẻ
             </span>
           </div>
-          <p className="text-sm text-slate-600 mt-1">
-            {currentFolder
-              ? currentFolder.description || "Quản lý và ôn tập các bộ thẻ trong thư mục này"
-              : "Kho từ vựng & Kanji cá nhân theo phương pháp lặp lại ngắt quãng (SRS)"}
-          </p>
+          {currentFolder?.description?.trim() && (
+            <p className="text-sm text-slate-600 mt-1">{currentFolder.description}</p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

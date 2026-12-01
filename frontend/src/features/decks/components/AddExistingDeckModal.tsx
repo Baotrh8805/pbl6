@@ -350,9 +350,11 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
                           </span>
                         )}
                       </span>
-                      <span className="block text-xs text-on-surface-variant line-clamp-1 mt-1">
-                        {deck.description || "Chưa có mô tả"}
-                      </span>
+                      {deck.description?.trim() && (
+                        <span className="block text-xs text-on-surface-variant line-clamp-1 mt-1">
+                          {deck.description}
+                        </span>
+                      )}
                       <span className="flex items-center gap-3 mt-1.5 text-[11px] text-outline">
                         <span className="flex items-center gap-1">
                           <span aria-hidden="true" className="material-symbols-outlined text-[13px]">

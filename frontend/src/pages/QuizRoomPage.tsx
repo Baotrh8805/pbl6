@@ -175,12 +175,8 @@ export const QuizRoomPage: React.FC = () => {
                             <span>AI EXAM ENGINE 3.4 • ADAPTIVE SRS ACTIVE</span>
                         </div>
                         <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-                            Trung Tâm Luyện Thi Quiz &amp; Trắc Nghiệm AI
+                            Phòng thi Quiz
                         </h1>
-                        <p className="text-sm md:text-base text-slate-600">
-                            Luyện tập trắc nghiệm thông minh theo chuẩn đề thi JLPT N5–N1, tự động sinh từ giáo trình và
-                            bộ thẻ của bạn với đồng hồ đếm ngược tiêu chuẩn.
-                        </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
@@ -387,9 +383,9 @@ export const QuizRoomPage: React.FC = () => {
                                             <h3 className="text-base font-bold text-slate-900 line-clamp-1">
                                                 {deck.title}
                                             </h3>
-                                            <p className="text-xs text-slate-600 line-clamp-2">
-                                                {deck.description ?? `${deck.cards.length} thẻ từ vựng trong bộ`}
-                                            </p>
+                                            {deck.description?.trim() && (
+                                                <p className="text-xs text-slate-600 line-clamp-2">{deck.description}</p>
+                                            )}
                                         </div>
 
                                         <div className="flex flex-col gap-2 pt-3 border-t border-slate-100">

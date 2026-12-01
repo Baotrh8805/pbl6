@@ -4,6 +4,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { startClassroomQuiz, submitClassroomQuiz } from "../services/classroomService";
 import type { QuizStartResponse, QuizSubmissionResult } from "../types/classroom.types";
+import { HiyokoCelebration } from "@/components/ui/HiyokoCelebration";
+import { selectQuizCelebration } from "@/lib/celebrations";
 
 export const ClassroomQuizPage: React.FC = () => {
     const { classroomId, quizId } = useParams<{ classroomId: string; quizId: string }>();
@@ -201,12 +203,6 @@ export const ClassroomQuizPage: React.FC = () => {
             <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
                 {/* Header kết quả */}
                 <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm text-center space-y-4">
-                    <div className="inline-flex p-3 rounded-2xl bg-gradient-to-tr from-blue-50 to-indigo-50 border border-blue-100">
-                        <span className="material-symbols-outlined text-[40px] text-blue-600">
-                            {isPassed ? "military_tech" : "sentiment_neutral"}
-                        </span>
-                    </div>
-
                     <div>
                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Kết quả bài kiểm tra</span>
                         <h2 className="text-2xl font-black text-slate-900 mt-0.5">{quizData.title}</h2>
@@ -221,12 +217,11 @@ export const ClassroomQuizPage: React.FC = () => {
                     </div>
 
                     <p className={`text-sm font-bold ${isPassed ? "text-emerald-600" : "text-amber-600"}`}>
-                        {result.score >= 90
-                            ? "🎉 Xuất sắc! Bạn nắm rất vững kiến thức."
-                            : isPassed
-                            ? "👏 Đạt yêu cầu! Tiếp tục phát huy nhé."
-                            : "💪 Chưa đạt! Hãy xem lại các từ vựng sai và thử lại nhé."}
+                        {isPassed ? "Đạt yêu cầu" : "Chưa đạt"}
                     </p>
+                    {result.totalQuestions > 0 && (
+                        <HiyokoCelebration kind={selectQuizCelebration(result.correctCount, result.totalQuestions)} />
+                    )}
 
                     {/* Thống kê nhanh */}
                     <div className="grid grid-cols-3 gap-3 max-w-md mx-auto pt-2 text-xs">

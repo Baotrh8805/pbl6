@@ -236,9 +236,6 @@ export const KanjiDiagramPage: React.FC = () => {
           <span aria-hidden="true" className="material-symbols-outlined text-[28px] text-primary">account_tree</span>
           Sơ đồ chữ Hán & Đồ thị tri thức
         </h1>
-        <p className="text-body-sm text-on-surface-variant mt-1">
-          Trực quan hóa cấu tạo chữ Hán, họ chữ cùng chỉ âm và mạng lưới từ ghép liên đới.
-        </p>
       </header>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">

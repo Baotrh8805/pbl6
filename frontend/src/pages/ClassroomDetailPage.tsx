@@ -453,9 +453,9 @@ export const ClassroomDetailPage: React.FC = () => {
                             </span>
                         </div>
                         <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">{classroom.name}</h1>
-                        <p className="text-xs text-blue-100 max-w-2xl leading-relaxed">
-                            {classroom.description || "Lớp học tiếng Nhật theo lộ trình."}
-                        </p>
+                        {classroom.description?.trim() && (
+                            <p className="text-xs text-blue-100 max-w-2xl leading-relaxed">{classroom.description}</p>
+                        )}
                         <div className="text-[11px] text-blue-200 flex items-center gap-2 pt-1">
                             <span>Giáo viên: <strong>{classroom.ownerName}</strong></span>
                             <span>·</span>

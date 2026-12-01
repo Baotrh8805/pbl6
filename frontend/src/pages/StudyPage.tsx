@@ -53,6 +53,8 @@ import { useSwipe } from "@/features/study/useSwipe";
 import { StudyProgress } from "@/features/study/components/StudyProgress";
 import { StudySummary } from "@/features/study/components/StudySummary";
 import { SwipeSummary } from "@/features/study/components/SwipeSummary";
+import { HiyokoCelebration } from "@/components/ui/HiyokoCelebration";
+import { selectStudyCelebration } from "@/lib/celebrations";
 import { StudyTableView } from "@/features/study/components/StudyTableView";
 import { ShortcutHelpModal } from "@/features/study/components/ShortcutHelpModal";
 import { StudyDictButton } from "@/features/dictionary/components/StudyDictButton";
@@ -927,23 +929,23 @@ export const StudyPage: React.FC = () => {
     );
 
     if (!current && !isTableMode) {
+        const fullDeck = Boolean(deck && !session && !range && !pathId && !classroomId);
         // Màn hình Tổng kết riêng của chế độ Lướt thẻ (in-memory, lặp lại các từ chưa thuộc)
         if (isSwipeMode && swipeSession) {
             const swipeDoneAll = swipeSession.unknownIds.length === 0 && swipeSession.knownIds.length > 0;
             const swipeDuration = Math.max(0, swipeSession.lastAt - swipeSession.startedAt);
             return (
                 <section className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
-                    <div
-                        className={`w-16 h-16 rounded-2xl border flex items-center justify-center shadow-xs mb-1 ${
-                            swipeDoneAll
-                                ? "bg-emerald-50 border-emerald-200/80 text-emerald-600"
-                                : "bg-amber-50 border-amber-200/80 text-amber-600"
-                        }`}
-                    >
-                        <span className="material-symbols-outlined text-[36px]" aria-hidden="true">
-                            {swipeDoneAll ? "celebration" : swipeSession.size === 0 ? "event_busy" : "swipe"}
-                        </span>
-                    </div>
+                    {swipeSession.size > 0 ? (
+                        <HiyokoCelebration kind={selectStudyCelebration(
+                            fullDeck && swipeSession.size === deck?.cards.length,
+                            swipeSession.unknownIds.length,
+                        )} />
+                    ) : (
+                        <div className="w-16 h-16 rounded-2xl border border-amber-200/80 bg-amber-50 text-amber-600 flex items-center justify-center shadow-xs mb-1">
+                            <span className="material-symbols-outlined text-[36px]" aria-hidden="true">event_busy</span>
+                        </div>
+                    )}
                     <h1 className="font-headline-sm text-headline-sm font-bold text-slate-900">
                         {swipeSession.size === 0
                             ? "Không có thẻ nào để lướt"
@@ -996,11 +998,18 @@ export const StudyPage: React.FC = () => {
         const summary = live ? summarize(live.stats) : null;
         return (
             <section className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
-                <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shadow-xs mb-1">
-                    <span className="material-symbols-outlined text-[36px]" aria-hidden="true">
-                        {emptySession ? "event_busy" : "task_alt"}
-                    </span>
-                </div>
+                {live && summary && summary.total > 0 ? (
+                    <HiyokoCelebration kind={selectStudyCelebration(
+                        fullDeck && !activeRetry && size === deck?.cards.length,
+                        Object.keys(live.stats.again).length,
+                    )} />
+                ) : (
+                    <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shadow-xs mb-1">
+                        <span className="material-symbols-outlined text-[36px]" aria-hidden="true">
+                            {emptySession ? "event_busy" : "task_alt"}
+                        </span>
+                    </div>
+                )}
                 <h1 className="font-headline-sm text-headline-sm font-bold text-slate-900">
                     {emptySession
                         ? "Không có thẻ nào trong phiên này"

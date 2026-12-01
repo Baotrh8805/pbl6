@@ -17,6 +17,7 @@ import {
   type KeyInput,
   type KeyState,
 } from "../../src/features/study/studyUtils.ts";
+import { selectQuizCelebration, selectStudyCelebration } from "../../src/lib/celebrations.ts";
 
 type Assert = (cond: boolean, msg: string) => void;
 
@@ -32,6 +33,15 @@ const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
 });
 
 export function runStudyChecks(assert: Assert) {
+  assert(selectQuizCelebration(49, 100) === "quiz-try-again", "Quiz dưới 50%: động viên ôn thêm");
+  assert(selectQuizCelebration(1, 2) === "quiz-progress", "Quiz đúng 50%: ghi nhận tiến bộ");
+  assert(selectQuizCelebration(79, 99) === "quiz-progress", "Quiz dưới 80% vẫn dùng mức giữa dù làm tròn thành 80%");
+  assert(selectQuizCelebration(4, 5) === "quiz-excellent", "Quiz đúng 80%: lời khen cao nhất");
+  assert(selectStudyCelebration(false, 0) === "study-complete", "Hoàn thành buổi học một phần: dùng lời khen buổi học");
+  assert(selectStudyCelebration(true, 0) === "deck-perfect", "Học hết bộ không lặp từ: Hiyoko giơ thẻ tích");
+  assert(selectStudyCelebration(true, 3) === "study-complete", "Từ 1 đến 3 từ cần lặp: dùng lời khen buổi học");
+  assert(selectStudyCelebration(true, 4) === "deck-review", "Học hết bộ và hơn 3 từ cần lặp: nhắc ôn lại");
+
   // §3.3 thẻ "Lại" gặp lại sau 3 thẻ; ít hơn thì về cuối
   assert(requeueAgain(["a", "b", "c", "d", "e", "f"]).join("") === "bcdaef", "Lại: chèn sau 3 thẻ");
   assert(requeueAgain(["a", "b", "c", "d"]).join("") === "bcda", "Lại: còn đúng 3 thẻ -> về cuối");

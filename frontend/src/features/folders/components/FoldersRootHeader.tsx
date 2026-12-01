@@ -38,22 +38,9 @@ export const FoldersRootHeader: React.FC<FoldersRootHeaderProps> = ({
   <div className="space-y-4">
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
       <div>
-        <div className="flex items-center gap-2 mb-1">
-          <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-            Không Gian Thư Mục
-          </span>
-          <span className="text-xs text-slate-500 font-medium">
-            Tổ chức tài liệu học tập
-          </span>
-        </div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Thư Mục & Không Gian Học Tập
+          Thư mục học
         </h1>
-        <p className="text-sm text-slate-600 max-w-2xl mt-1 leading-relaxed">
-          Tổ chức bộ thẻ theo giáo trình (Shinkanzen, Soumatome, Mimikara), phân loại theo kỳ
-          thi và chia sẻ tài nguyên nhóm học tập.
-        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">

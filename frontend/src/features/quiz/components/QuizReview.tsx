@@ -1,6 +1,8 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import type { TypedQuizAttempt } from "@/types/quiz.types";
+import { HiyokoCelebration } from "@/components/ui/HiyokoCelebration";
+import { selectQuizCelebration } from "@/lib/celebrations";
 import { Ruby } from "@/lib/ja";
 import { QUESTION_TYPE_LABELS } from "../quizUtils";
 import { modeLabel, quizPrimaryBtn, quizSecondaryBtn, quizShell } from "../quizUi";
@@ -102,6 +104,8 @@ export const QuizReview: React.FC<QuizReviewProps> = ({
                             style={{ width: `${pct}%` }}
                         />
                     </div>
+
+                    {total > 0 && <HiyokoCelebration kind={selectQuizCelebration(score, total)} />}
 
                     {incorrectCardIds.length > 0 && onRetakeIncorrect && (
                         <div className="flex items-center justify-between flex-wrap gap-3 pt-3 border-t border-slate-100">

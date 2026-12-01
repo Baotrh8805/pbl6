@@ -15,6 +15,7 @@ import { CreateFolderModal } from "@/features/dashboard/components/modals/Create
 import { QuickAiUploadModal } from "@/features/dashboard/components/modals/QuickAiUploadModal";
 import { TodayPathWidget } from "@/features/dashboard/components/TodayPathWidget";
 import { NextStepsCard } from "@/features/insights/components/NextStepsCard";
+import { HiyokoCelebration } from "@/components/ui/HiyokoCelebration";
 
 export const DashboardPage: React.FC = () => {
   const {
@@ -75,6 +76,10 @@ export const DashboardPage: React.FC = () => {
         decks={decks}
         reviews={reviews}
       />
+
+      {!statsLoading && !statsError && metrics.studiedToday && metrics.currentStreak > 0 && (
+        <HiyokoCelebration kind="study-streak" days={metrics.currentStreak} />
+      )}
 
       {/* 2. Unified Daily Mission Hero: 1 Điểm chạm duy nhất để bắt đầu phiên học hôm nay */}
       <DailyMissionHero

@@ -99,9 +99,6 @@ export const RoadmapPage: React.FC = () => {
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
             Lộ trình học tập
           </h1>
-          <p className="text-sm md:text-base text-slate-600 mt-1">
-            Biến tài liệu của bạn thành kế hoạch học theo từng chương và từng ngày tối ưu.
-          </p>
         </div>
         <Button variant="primary" size="md" onClick={() => setCreateOpen(true)} className="shadow-xs cursor-pointer">
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>
