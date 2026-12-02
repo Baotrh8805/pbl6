@@ -72,7 +72,7 @@ export const AdminKnowledgeDetailPage: React.FC = () => {
       title: archived ? `Dùng lại nguồn "${src.title}"?` : `Lưu trữ nguồn "${src.title}"?`,
       message: archived
         ? "Nguồn được đưa trở lại danh sách tham chiếu khi kiểm tra mâu thuẫn."
-        : "Nguồn lưu trữ không còn được dùng để đối chiếu khi bóc tách; dữ liệu được giữ nguyên và có thể dùng lại.",
+        : "Nguồn lưu trữ không còn được dùng để đối chiếu khi Quét tài liệu; dữ liệu được giữ nguyên và có thể dùng lại.",
       confirmLabel: archived ? "Dùng lại" : "Lưu trữ",
       tone: archived ? "info" : "warning",
       action: () => (archived ? activateKnowledgeSource(src.id) : archiveKnowledgeSource(src.id)),
@@ -163,9 +163,8 @@ export const AdminKnowledgeDetailPage: React.FC = () => {
           title="Các mục đã trích"
           icon="list_alt"
           className="xl:col-span-7 min-w-0"
-          description={`${(src.entryCount ?? entries.length).toLocaleString("vi-VN")} mục${
-            src.entryCount !== undefined && src.entryCount > entries.length ? ` · hiện ${entries.length} mục đầu` : ""
-          }`}
+          description={`${(src.entryCount ?? entries.length).toLocaleString("vi-VN")} mục${src.entryCount !== undefined && src.entryCount > entries.length ? ` · hiện ${entries.length} mục đầu` : ""
+            }`}
         >
           {entries.length === 0 ? (
             <p className="text-on-surface-variant italic py-2 text-center">Chưa trích được mục nào từ nguồn này.</p>

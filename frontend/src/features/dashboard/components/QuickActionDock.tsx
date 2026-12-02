@@ -44,7 +44,7 @@ export const QuickActionDock: React.FC<QuickActionDockProps> = ({
             </div>
             <div className="min-w-0">
               <p className="text-xs font-bold text-purple-950 group-hover:text-purple-700 transition-colors">
-                Bóc tách tài liệu AI
+                Quét tài liệu
               </p>
               <p className="text-[11px] text-purple-700/80 truncate">Tải PDF, ảnh, tạo thẻ tự động</p>
             </div>

@@ -37,8 +37,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.text.Normalizer;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -348,12 +350,14 @@ public class DeckService {
             sourceDecks.add(readable(uid, srcId));
         }
 
-        // Thu thập các thuật ngữ đã có sẵn để lọc trùng lặp
-        Set<String> seenTerms = new HashSet<>();
+        // Thu thập các thuật ngữ đã có sẵn để lọc trùng lặp (map normTerm -> cardId được giữ lại)
+        Map<String, String> termToKeptCardId = new HashMap<>();
+        Set<String> existingTargetCardIds = new HashSet<>();
         if (skipDuplicates && targetDeck != null) {
             for (Flashcard existing : targetDeck.getCards()) {
+                existingTargetCardIds.add(existing.getId());
                 String norm = normalizeTerm(existing.getTerm());
-                if (norm != null) seenTerms.add(norm);
+                if (norm != null) termToKeptCardId.putIfAbsent(norm, existing.getId());
             }
         }
 
@@ -379,15 +383,20 @@ public class DeckService {
             nextPos = 1;
         }
 
-        Map<String, String> oldToNewCardId = new LinkedHashMap<>();
+        // Map mọi cardId nguồn (kể cả thẻ bị bỏ qua do trùng) -> cardId được giữ lại ở bộ đích
+        Map<String, String> sourceToTargetCardId = new LinkedHashMap<>();
         for (Deck src : sourceDecks) {
             List<Flashcard> ordered = src.getCards().stream()
                     .sorted(Comparator.comparing(Flashcard::getPosition, Comparator.nullsLast(Comparator.naturalOrder())))
                     .toList();
             for (Flashcard f : ordered) {
                 String normTerm = normalizeTerm(f.getTerm());
-                if (skipDuplicates && normTerm != null && !seenTerms.add(normTerm)) {
-                    continue;
+                if (skipDuplicates && normTerm != null) {
+                    String keptCardId = termToKeptCardId.get(normTerm);
+                    if (keptCardId != null) {
+                        sourceToTargetCardId.put(f.getId(), keptCardId);
+                        continue;
+                    }
                 }
                 Flashcard cloned = newCard(resultDeck, new DeckRequest.Card(
                         null, f.getTerm(), f.getReading(), f.getMeaning(),
@@ -396,7 +405,10 @@ public class DeckService {
                     cloned.setDistractors(new LinkedHashMap<>(f.getDistractors()));
                 }
                 resultDeck.getCards().add(cloned);
-                oldToNewCardId.put(f.getId(), cloned.getId());
+                if (skipDuplicates && normTerm != null) {
+                    termToKeptCardId.put(normTerm, cloned.getId());
+                }
+                sourceToTargetCardId.put(f.getId(), cloned.getId());
             }
         }
 
@@ -407,30 +419,46 @@ public class DeckService {
             entityManager.persist(resultDeck);
         }
 
-        // Sao chép tiến độ SRS (reviews) sang card mới nếu người dùng bật tùy chọn bảo lưu
-        if (keepProgress && !oldToNewCardId.isEmpty()) {
-            List<Review> srcReviews = reviewRepository.findByUserIdAndCardIdIn(uid, oldToNewCardId.keySet());
-            if (!srcReviews.isEmpty()) {
-                List<Review> newReviews = new ArrayList<>(srcReviews.size());
-                for (Review srcRev : srcReviews) {
-                    String newCardId = oldToNewCardId.get(srcRev.getCardId());
-                    if (newCardId == null) continue;
-                    Review copyRev = new Review();
-                    copyRev.setUserId(uid);
-                    copyRev.setCardId(newCardId);
-                    copyRev.setReps(srcRev.getReps());
-                    copyRev.setIntervalDays(srcRev.getIntervalDays());
-                    copyRev.setEase(srcRev.getEase());
-                    copyRev.setDueAt(srcRev.getDueAt());
-                    copyRev.setSeen(srcRev.getSeen());
-                    copyRev.setCorrect(srcRev.getCorrect());
-                    copyRev.setLastReviewedAt(srcRev.getLastReviewedAt());
-                    copyRev.setRecallP(srcRev.getRecallP());
-                    copyRev.setHlrBrake(srcRev.isHlrBrake());
-                    newReviews.add(copyRev);
+        // Sao chép / cập nhật tiến độ SRS (reviews): nếu có thẻ trùng, ưu tiên giữ tiến độ tốt hơn / mới hơn
+        if (keepProgress && !sourceToTargetCardId.isEmpty()) {
+            Set<String> queryCardIds = new LinkedHashSet<>(sourceToTargetCardId.keySet());
+            queryCardIds.addAll(existingTargetCardIds);
+            List<Review> allReviews = reviewRepository.findByUserIdAndCardIdIn(uid, queryCardIds);
+            if (!allReviews.isEmpty()) {
+                Map<String, Review> existingTargetReviews = new HashMap<>();
+                Map<String, Review> bestReviewByTargetCard = new LinkedHashMap<>();
+
+                for (Review rev : allReviews) {
+                    if (existingTargetCardIds.contains(rev.getCardId())) {
+                        existingTargetReviews.put(rev.getCardId(), rev);
+                        bestReviewByTargetCard.merge(rev.getCardId(), rev, DeckService::pickBetterReview);
+                    }
+                    String targetCardId = sourceToTargetCardId.get(rev.getCardId());
+                    if (targetCardId != null) {
+                        bestReviewByTargetCard.merge(targetCardId, rev, DeckService::pickBetterReview);
+                    }
                 }
-                if (!newReviews.isEmpty()) {
-                    reviewRepository.saveAll(newReviews);
+
+                List<Review> reviewsToSave = new ArrayList<>();
+                for (Map.Entry<String, Review> entry : bestReviewByTargetCard.entrySet()) {
+                    String targetCardId = entry.getKey();
+                    Review bestRev = entry.getValue();
+                    Review existingTargetRev = existingTargetReviews.get(targetCardId);
+                    if (existingTargetRev != null) {
+                        if (bestRev != existingTargetRev && pickBetterReview(existingTargetRev, bestRev) == bestRev) {
+                            copyReviewProgress(bestRev, existingTargetRev);
+                            reviewsToSave.add(existingTargetRev);
+                        }
+                    } else {
+                        Review copyRev = new Review();
+                        copyRev.setUserId(uid);
+                        copyRev.setCardId(targetCardId);
+                        copyReviewProgress(bestRev, copyRev);
+                        reviewsToSave.add(copyRev);
+                    }
+                }
+                if (!reviewsToSave.isEmpty()) {
+                    reviewRepository.saveAll(reviewsToSave);
                 }
             }
         }
@@ -445,6 +473,34 @@ public class DeckService {
         }
 
         return DeckResponse.of(resultDeck, targetAccess);
+    }
+
+    /** Chọn bản ghi SRS tốt hơn / mới hơn khi 2 thẻ trùng thuật ngữ được gộp lại. */
+    private static Review pickBetterReview(Review a, Review b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        if (a.getLastReviewedAt() != null && b.getLastReviewedAt() != null) {
+            int cmp = a.getLastReviewedAt().compareTo(b.getLastReviewedAt());
+            if (cmp != 0) return cmp > 0 ? a : b;
+        } else if (a.getLastReviewedAt() != null || b.getLastReviewedAt() != null) {
+            return a.getLastReviewedAt() != null ? a : b;
+        }
+        if (a.getReps() != b.getReps()) return a.getReps() > b.getReps() ? a : b;
+        if (a.getIntervalDays() != b.getIntervalDays()) return a.getIntervalDays() > b.getIntervalDays() ? a : b;
+        if (a.getSeen() != b.getSeen()) return a.getSeen() > b.getSeen() ? a : b;
+        return a;
+    }
+
+    private static void copyReviewProgress(Review src, Review dst) {
+        dst.setReps(src.getReps());
+        dst.setIntervalDays(src.getIntervalDays());
+        dst.setEase(src.getEase());
+        dst.setDueAt(src.getDueAt());
+        dst.setSeen(src.getSeen());
+        dst.setCorrect(src.getCorrect());
+        dst.setLastReviewedAt(src.getLastReviewedAt());
+        dst.setRecallP(src.getRecallP());
+        dst.setHlrBrake(src.isHlrBrake());
     }
 
     /**

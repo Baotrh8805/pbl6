@@ -50,6 +50,7 @@ export const DecksPage: React.FC = () => {
   const [editingFolder, setEditingFolder] = useState<FolderNode | null>(null);
   const [isAddExistingModalOpen, setIsAddExistingModalOpen] = useState(false);
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
   const [folderForAddExisting, setFolderForAddExisting] = useState<{ id: string; title: string } | null>(null);
 
   const tree = useMemo(() => folderTree || [], [folderTree]);
@@ -190,10 +191,17 @@ export const DecksPage: React.FC = () => {
             </button>
           )}
 
-          {(decksData ?? []).length >= 2 && (
+          {(decksData ?? []).length >= (folderId ? 1 : 2) && (
             <button
               type="button"
-              onClick={() => setIsMergeModalOpen(true)}
+              onClick={() => {
+                setIsMergeModalOpen(true);
+                if (folderId) {
+                  fetchDecks()
+                    .then(setAllDecksForMerge)
+                    .catch(() => setAllDecksForMerge(decksData ?? []));
+                }
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
               title="Gộp nhiều bộ thẻ thành một bộ mới hoặc nhập vào bộ có sẵn"
             >
@@ -538,7 +546,7 @@ export const DecksPage: React.FC = () => {
       <MergeDecksModal
         isOpen={isMergeModalOpen}
         onClose={() => setIsMergeModalOpen(false)}
-        decks={decksData ?? []}
+        decks={folderId ? (allDecksForMerge ?? decksData ?? []) : (decksData ?? [])}
         folders={tree}
         defaultFolderId={folderId || null}
         onMerged={(merged) => {

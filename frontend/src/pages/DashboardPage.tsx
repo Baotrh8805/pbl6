@@ -144,7 +144,7 @@ export const DashboardPage: React.FC = () => {
         />
       )}
 
-      {/* Modal bóc tách tài liệu AI */}
+      {/* Modal Quét tài liệu */}
       <QuickAiUploadModal isOpen={uploadModalOpen} onClose={() => setUploadModalOpen(false)} />
     </div>
   );

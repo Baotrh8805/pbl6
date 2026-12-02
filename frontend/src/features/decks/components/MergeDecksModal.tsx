@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { canEditDeck } from "@/lib/deckUtils";
@@ -43,16 +43,24 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
 
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [levelTouched, setLevelTouched] = useState(false);
+    const wasOpenRef = useRef(false);
 
-    // Reset state mỗi khi mở modal
+    // Chỉ reset state khi modal chuyển từ đóng sang mở (tránh reset khi prop mảng tạo mới mỗi lần render)
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen) {
+            wasOpenRef.current = false;
+            return;
+        }
+        if (wasOpenRef.current) return;
+        wasOpenRef.current = true;
         setTargetMode("new");
         setSelectedSourceIds(initialSourceDeckIds);
         setTargetDeckId("");
         setNewTitle("");
         setNewDescription("");
         setNewLevel("N5");
+        setLevelTouched(false);
         setFolderId(defaultFolderId || "");
         setSearchQuery("");
         setSkipDuplicates(true);
@@ -120,10 +128,10 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
     }, [effectiveSourceDecks]);
 
     useEffect(() => {
-        if (effectiveSourceDecks.length > 0 && effectiveSourceDecks[0].level) {
+        if (!levelTouched && effectiveSourceDecks.length > 0 && effectiveSourceDecks[0].level) {
             setNewLevel(effectiveSourceDecks[0].level);
         }
-    }, [effectiveSourceDecks]);
+    }, [effectiveSourceDecks, levelTouched]);
 
     // Tính toán thống kê xem trước (Preview)
     const previewStats = useMemo(() => {
@@ -392,7 +400,10 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
                                         </label>
                                         <select
                                             value={newLevel}
-                                            onChange={(e) => setNewLevel(e.target.value)}
+                                            onChange={(e) => {
+                                                setNewLevel(e.target.value);
+                                                setLevelTouched(true);
+                                            }}
                                             className="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                                         >
                                             {LEVELS.map((lvl) => (
