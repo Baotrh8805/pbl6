@@ -10,6 +10,12 @@ interface DashboardSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   metrics?: UserMetrics;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  width?: number;
+  isResizing?: boolean;
+  onStartResize?: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onResetWidth?: () => void;
 }
 
 interface NavItemConfig {
@@ -116,7 +122,7 @@ const SECTIONS: NavSectionConfig[] = [
         renderBadge: ({ isActive, metrics }) => <DueDecksBadge isActive={isActive} metrics={metrics} />,
       },
       { to: "/folders", icon: "folder", label: "Thư Mục Học" },
-      { to: "/extractions", icon: "document_scanner", label: "Bóc Tách AI" },
+      { to: "/extractions", icon: "document_scanner", label: "Quét Tài Liệu" },
     ],
   },
   {
@@ -171,7 +177,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   mobileOpen,
   onCloseMobile,
   metrics,
+  collapsed = false,
+  onToggleCollapse,
+  width = 256,
+  isResizing = false,
+  onStartResize,
+  onResetWidth,
 }) => {
+  const effectiveWidth = collapsed ? 68 : width;
+
   return (
     <>
       {mobileOpen && (
@@ -184,19 +198,69 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       )}
 
       <aside
-        className={`fixed left-0 top-16 bottom-0 w-64 bg-surface-container-lowest/95 backdrop-blur-md shadow-[1px_0_8px_rgba(4,21,52,0.03)] z-40 flex flex-col justify-between p-3.5 border-r border-surface-container-high/40 transition-transform duration-300 md:translate-x-0 ${
+        style={{ "--sidebar-w": `${effectiveWidth}px` } as React.CSSProperties}
+        className={`fixed left-0 top-16 bottom-0 w-64 md:w-[var(--sidebar-w)] bg-surface-container-lowest/95 backdrop-blur-md shadow-[1px_0_8px_rgba(4,21,52,0.03)] z-40 flex flex-col justify-between ${
+          collapsed ? "md:p-2 p-3.5" : "p-3.5"
+        } border-r border-surface-container-high/40 ${
+          isResizing ? "transition-none select-none" : "transition-[transform,width] duration-200"
+        } md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
+        {/* Thanh kéo chỉnh độ rộng sidebar khi đang mở */}
+        {!collapsed && onStartResize && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Kéo để chỉnh độ rộng thanh bên"
+            title="Kéo để chỉnh độ rộng (nhấp đúp để đặt lại)"
+            onPointerDown={onStartResize}
+            onDoubleClick={onResetWidth}
+            className="hidden md:flex items-center justify-center group/resize absolute top-0 right-0 bottom-0 w-2 cursor-col-resize hover:bg-primary/10 active:bg-primary/20 transition-colors z-40"
+          >
+            <span
+              aria-hidden="true"
+              className="w-1 h-8 rounded-full bg-outline-variant/70 opacity-0 group-hover/resize:opacity-100 group-active/resize:bg-primary transition-opacity"
+            />
+          </div>
+        )}
+
+        {/* Nút đóng/mở kiểu Gemini ở đầu sidebar trên desktop */}
+        {onToggleCollapse && (
+          <div
+            className={`hidden md:flex items-center shrink-0 mb-2 ${
+              collapsed ? "justify-center" : "justify-between px-1"
+            }`}
+          >
+            {!collapsed && (
+              <span className="text-[11px] font-bold tracking-wider uppercase text-outline/80 px-1">
+                Menu
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+              title={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <SidebarPanelIcon collapsed={collapsed} />
+            </button>
+          </div>
+        )}
+
         {/* Navigation list */}
         <div className="overflow-y-auto space-y-4 pr-0.5 flex-1 select-none">
           {SECTIONS.map((section, idx) => (
             <div key={section.id}>
               {idx > 0 && <div className="border-t border-surface-container-high/40 my-3" />}
 
-              <div className="px-2 pb-1.5 text-[11px] font-bold tracking-wider uppercase text-outline">
-                {section.title}
-              </div>
+              {!collapsed && (
+                <div className="px-2 pb-1.5 text-[11px] font-bold tracking-wider uppercase text-outline truncate">
+                  {section.title}
+                </div>
+              )}
 
               <nav className="space-y-0.5" aria-label={section.title}>
                 {section.items.map((item) => (
@@ -204,9 +268,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     key={item.to}
                     to={item.to}
                     end={item.end}
+                    title={collapsed ? item.label : undefined}
                     onClick={onCloseMobile}
                     className={({ isActive }) =>
-                      `flex items-center justify-between px-3 py-2 rounded-lg transition-all text-[13px] font-medium ${
+                      `flex items-center ${collapsed ? "md:justify-center md:px-2 justify-between px-3" : "justify-between px-3"} py-2 rounded-lg transition-all text-[13px] font-medium ${
                         isActive
                           ? "bg-primary-container text-on-primary shadow-sm font-semibold"
                           : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -224,10 +289,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           >
                             {item.icon}
                           </span>
-                          <span className="truncate">{item.label}</span>
+                          <span className={`truncate ${collapsed ? "md:hidden" : ""}`}>{item.label}</span>
                         </div>
                         {item.renderBadge && (
-                          <div className="shrink-0 ml-1.5">
+                          <div className={`shrink-0 ml-1.5 ${collapsed ? "md:hidden" : ""}`}>
                             {item.renderBadge({ isActive, metrics })}
                           </div>
                         )}
@@ -240,7 +305,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ))}
         </div>
 
-        <div className="shrink-0 pt-3 border-t border-surface-container-high/50 bg-surface-container-lowest lg:hidden">
+        <div className={`shrink-0 pt-3 border-t border-surface-container-high/50 bg-surface-container-lowest lg:hidden ${collapsed ? "md:hidden" : ""}`}>
           <div className="bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-orange-200/70 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="material-symbols-outlined text-[22px] text-amber-600 select-none shrink-0" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">local_fire_department</span>
@@ -268,3 +333,25 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     </>
   );
 };
+
+const SidebarPanelIcon: React.FC<{ collapsed: boolean }> = ({ collapsed }) => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <line x1="9" y1="4" x2="9" y2="20" />
+    {collapsed ? (
+      <path d="M13.5 9.5L16 12l-2.5 2.5" />
+    ) : (
+      <path d="M16 9.5L13.5 12l2.5 2.5" />
+    )}
+  </svg>
+);

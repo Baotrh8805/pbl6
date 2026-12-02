@@ -43,7 +43,7 @@ const POLL_MS = 2000;
 type ResultView = "items" | "iplus1";
 
 const VIEWS: { key: ResultView; label: string; icon: string }[] = [
-  { key: "items", label: "Kết quả bóc tách", icon: "list_alt" },
+  { key: "items", label: "Kết quả quét", icon: "list_alt" },
   { key: "iplus1", label: "Câu ví dụ i+1", icon: "auto_stories" },
 ];
 const viewTabId = (v: ResultView) => `extraction-view-${v}`;
@@ -226,8 +226,8 @@ export const ExtractionPage: React.FC = () => {
 
   const handleDelete = async () => {
     const ok = await dialog.confirm({
-      title: "Xoá kết quả bóc tách?",
-      message: "Văn bản và danh sách từ đã bóc tách sẽ bị xoá. Bộ thẻ đã tạo từ job này vẫn giữ nguyên.",
+      title: "Xoá kết quả quét tài liệu?",
+      message: "Văn bản và danh sách từ đã trích xuất sẽ bị xoá. Bộ thẻ đã tạo từ lượt này vẫn giữ nguyên.",
       confirmLabel: "Xoá",
       tone: "danger",
       action: () => deleteExtraction(id),
@@ -249,14 +249,14 @@ export const ExtractionPage: React.FC = () => {
         </div>
         <Link to="/extractions" className="text-blue-600 hover:underline font-semibold text-sm inline-flex items-center gap-1">
           <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
-          Danh sách bóc tách
+          Danh sách quét tài liệu
         </Link>
       </div>
     );
 
   if (!job) {
     return (
-      <div className="flex flex-col gap-6 pb-12" aria-busy="true" aria-label="Đang tải kết quả bóc tách">
+      <div className="flex flex-col gap-6 pb-12" aria-busy="true" aria-label="Đang tải kết quả quét tài liệu">
         {/* Back Link Skeleton */}
         <div className="h-4 w-28 rounded bg-slate-200 animate-pulse" />
 
@@ -325,7 +325,7 @@ export const ExtractionPage: React.FC = () => {
       <nav aria-label="Đường dẫn">
         <Link to="/extractions" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition-colors">
           <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span>Bóc tách AI</span>
+          <span>Quét tài liệu</span>
         </Link>
       </nav>
 
@@ -447,7 +447,7 @@ export const ExtractionPage: React.FC = () => {
       {active && (
         <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-sm flex items-center gap-3" aria-live="polite">
           <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin shrink-0"></span>
-          <span>Hệ thống AI đang xử lý tài liệu. Bạn có thể rời trang và quay lại sau từ danh sách Bóc tách AI.</span>
+          <span>Đang xử lý tài liệu. Bạn có thể rời trang và quay lại sau từ danh sách Quét tài liệu.</span>
         </div>
       )}
 

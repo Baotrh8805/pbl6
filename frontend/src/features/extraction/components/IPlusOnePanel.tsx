@@ -168,7 +168,7 @@ export const IPlusOnePanel: React.FC<IPlusOnePanelProps> = ({ jobId, items, user
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {!s.itemId ? (
-                      <span className="text-[11px] text-outline">Từ này không có trong danh sách bóc tách nên không gắn vào thẻ được.</span>
+                      <span className="text-[11px] text-outline">Từ này không có trong danh sách trích xuất nên không gắn vào thẻ được.</span>
                     ) : isCurrent ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/40 text-on-secondary-fixed-variant text-label-sm font-semibold">
                         <span aria-hidden="true" className="material-symbols-outlined text-[14px]">check</span>

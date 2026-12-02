@@ -28,8 +28,8 @@ export const QuickAiUploadModal: React.FC<QuickAiUploadModalProps> = ({ isOpen, 
       onClose={onClose}
       icon="upload_file"
       size="2xl"
-      title="Tải tài liệu & bóc tách AI"
-      subtitle="OCR tiếng Nhật (chữ dọc/ngang), tách từ vựng, Furigana, Hán-Việt, cấp JLPT và tạo Flashcard"
+      title="Quét tài liệu & tạo thẻ"
+      subtitle="Nhận dạng tiếng Nhật (chữ dọc/ngang), trích xuất từ vựng, Furigana, Hán-Việt, cấp JLPT và tạo Flashcard"
       closeOnBackdrop={!saving}
       footer={
         <>
@@ -37,7 +37,7 @@ export const QuickAiUploadModal: React.FC<QuickAiUploadModalProps> = ({ isOpen, 
             Hủy
           </Button>
           <Button type="submit" form={formId} size="sm" isLoading={saving}>
-            {saving ? "Đang gửi..." : "Bắt đầu bóc tách"}
+            {saving ? "Đang gửi..." : "Bắt đầu quét"}
           </Button>
         </>
       }
@@ -66,7 +66,7 @@ const UploadForm: React.FC<{ formId: string; onSavingChange: (saving: boolean) =
     e.preventDefault();
     if (saving) return;
     if (source === "file" && !file) {
-      setError("Hãy chọn tệp cần bóc tách.");
+      setError("Hãy chọn tệp cần quét.");
       return;
     }
     if (source === "text" && !text.trim()) {
@@ -121,7 +121,7 @@ const UploadForm: React.FC<{ formId: string; onSavingChange: (saving: boolean) =
       <ExtractionOptionsFields options={options} onChange={set} file={source === "file" ? file : null} />
       {isPdf && (
         <fieldset className="p-3.5 rounded-xl border border-surface-container-high space-y-3">
-          <legend className={labelClass}>Chọn trang bóc tách</legend>
+          <legend className={labelClass}>Chọn trang cần quét</legend>
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1.5 text-xs font-semibold text-on-surface">
               <span>Từ trang</span>

@@ -266,11 +266,10 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
                     <button
                         type="button"
                         onClick={() => handleSwitchMode("new")}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                            targetMode === "new"
+                        className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${targetMode === "new"
                                 ? "bg-white text-blue-700 shadow-xs"
                                 : "text-slate-600 hover:text-slate-900"
-                        }`}
+                            }`}
                     >
                         <span className="material-symbols-outlined text-[17px]">create_new_folder</span>
                         <span>Tạo bộ thẻ mới</span>
@@ -278,11 +277,10 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
                     <button
                         type="button"
                         onClick={() => handleSwitchMode("existing")}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                            targetMode === "existing"
+                        className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${targetMode === "existing"
                                 ? "bg-white text-blue-700 shadow-xs"
                                 : "text-slate-600 hover:text-slate-900"
-                        }`}
+                            }`}
                     >
                         <span className="material-symbols-outlined text-[17px]">library_add</span>
                         <span>Gộp vào bộ thẻ có sẵn</span>
@@ -326,11 +324,10 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
                                     return (
                                         <label
                                             key={d.id}
-                                            className={`flex items-center gap-2.5 p-2 rounded-xl border text-xs cursor-pointer transition-all select-none ${
-                                                checked
+                                            className={`flex items-center gap-2.5 p-2 rounded-xl border text-xs cursor-pointer transition-all select-none ${checked
                                                     ? "bg-blue-50/90 border-blue-300 text-slate-900 shadow-2xs"
                                                     : "bg-white border-slate-200/80 hover:border-slate-300 text-slate-700"
-                                            }`}
+                                                }`}
                                         >
                                             <input
                                                 type="checkbox"
@@ -520,7 +517,7 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
                                 className="mt-0.5 w-4 h-4 accent-blue-600 rounded cursor-pointer"
                             />
                             <div className="text-xs">
-                                <span className="font-bold text-slate-800 block">Giữ nguyên tiến độ SRS</span>
+                                <span className="font-bold text-slate-800 block">Giữ nguyên tiến độ hiện tại</span>
                                 <span className="text-[11px] text-slate-500">
                                     Bảo lưu lịch sử ôn tập của từng từ, không cần học lại từ đầu.
                                 </span>

@@ -117,7 +117,7 @@ const CreateDecksForm: React.FC<Omit<Props, "isOpen" | "onClose"> & {
           {splitError && <p role="alert" className="text-sm text-error">{splitError}</p>}
         </div>
         {folderState.error && <p className="text-xs text-error">Không tải được thư mục: {folderState.error}</p>}
-        {job.deckIds.length > 0 && <p className="text-xs text-on-surface-variant">Lượt bóc tách này đã tạo {job.deckIds.length} bộ thẻ. Lần tạo này sẽ thêm các bộ mới.</p>}
+        {job.deckIds.length > 0 && <p className="text-xs text-on-surface-variant">Lượt quét này đã tạo {job.deckIds.length} bộ thẻ. Lần tạo này sẽ thêm các bộ mới.</p>}
         <div className="space-y-3">
           <h3 className="font-semibold text-sm">Danh sách bộ thẻ ({decks.length})</h3>
           {decks.map((deck, index) => <div key={deck.key} className="rounded-xl border border-purple-200 bg-purple-50/50 p-3.5 space-y-2">

@@ -487,7 +487,7 @@ export const DecksPage: React.FC = () => {
                 <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
                   document_scanner
                 </span>
-                <span>Bóc tách tài liệu AI</span>
+                <span>Quét tài liệu</span>
               </Link>
             </div>
           </div>

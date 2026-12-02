@@ -6,6 +6,7 @@ import { deckCreationDestination } from "@/features/decks/deckCreationFeedback";
 import type { CardDto, Deck, DeckVisibility } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { ImportCardsModal } from "@/features/decks/components/ImportCardsModal";
 import { CardRowsEditor } from "@/features/decks/editor/CardRowsEditor";
 import { DeckInfoFields } from "@/features/decks/editor/DeckInfoFields";
@@ -45,14 +46,7 @@ export const DeckEditorPage: React.FC<DeckEditorPageProps> = ({ mode }) => {
   );
 
   if (deckId && deckState.loading) {
-    return (
-      <div className="py-16 text-center text-on-surface-variant flex flex-col items-center gap-3">
-        <span aria-hidden="true" className="material-symbols-outlined text-[36px] animate-spin text-primary">
-          progress_activity
-        </span>
-        <p>Đang tải thông tin bộ thẻ...</p>
-      </div>
-    );
+    return <DeckEditorSkeleton />;
   }
 
   // Không mở form khi chưa tải được bộ thẻ: form trống + "Lưu" sẽ gửi danh sách thẻ mới
@@ -520,3 +514,67 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
     </div>
   );
 };
+
+const DeckEditorSkeleton: React.FC = () => (
+  <div role="status" aria-busy="true" aria-label="Đang tải thông tin bộ thẻ" className="max-w-5xl mx-auto pb-24 space-y-6">
+    {/* Thanh trên */}
+    <div className="py-3 border-b border-surface-container-high/60 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-2.5">
+        <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-44" />
+          <Skeleton className="h-3.5 w-56 hidden sm:block bg-slate-100" />
+        </div>
+      </div>
+      <div className="flex items-center gap-2.5">
+        <Skeleton className="h-9 w-28 rounded-xl" />
+        <Skeleton className="h-9 w-32 rounded-xl" />
+      </div>
+    </div>
+
+    {/* Thông tin chung */}
+    <div className="rounded-2xl bg-surface-container-lowest border border-surface-container-high p-5 space-y-4">
+      <Skeleton className="h-5 w-36" />
+      <div className="space-y-2">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-3.5 w-20" />
+        <Skeleton className="h-20 w-full rounded-xl bg-slate-100" />
+      </div>
+    </div>
+
+    {/* Danh sách thẻ */}
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-8 w-28 rounded-xl" />
+      </div>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="rounded-2xl bg-surface-container-lowest border border-surface-container-high p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-4 w-12" />
+            <Skeleton className="h-6 w-6 rounded-lg" />
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+            <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+            <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+          </div>
+        </div>
+      ))}
+    </div>
+    <span className="sr-only">Đang tải thông tin bộ thẻ...</span>
+  </div>
+);

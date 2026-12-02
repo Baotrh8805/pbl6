@@ -199,7 +199,7 @@ export const ExtractionItemsPanel: React.FC<ExtractionItemsPanelProps> = ({ item
     <section className="flex flex-col gap-4 p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div>
-          <h2 className="font-title-md text-title-md font-bold text-on-surface">Kết quả bóc tách</h2>
+          <h2 className="font-title-md text-title-md font-bold text-on-surface">Kết quả trích xuất</h2>
           <p className="text-label-sm text-outline mt-0.5">
             {stats ? `${stats.sentences} ${stats.layout === "list" ? "dòng" : "câu"} · ${stats.tokens} từ · ` : ""}
             đã chọn {counts.selected}/{items.length}
@@ -300,7 +300,7 @@ export const ExtractionItemsPanel: React.FC<ExtractionItemsPanelProps> = ({ item
       {visible.length === 0 ? (
         <p className="py-8 text-center text-body-sm text-outline">
           {items.length === 0
-            ? "Không tìm thấy mục có nghĩa trong kết quả bóc tách."
+            ? "Không tìm thấy mục có nghĩa trong tài liệu."
             : conflictFilterOn && counts.conflictsInKind === 0
               ? `Không có mục ${KIND_LABELS[filter.kind].toLowerCase()} nào mâu thuẫn với nguồn chuẩn.`
               : "Không có mục nào khớp bộ lọc."}

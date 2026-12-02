@@ -30,7 +30,7 @@ export const ExtractionOptionsFields: React.FC<ExtractionOptionsFieldsProps> = (
 
   return (
     <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container-high/40 space-y-3">
-      <div className={labelClass}>Tuỳ chọn bóc tách</div>
+      <div className={labelClass}>Tuỳ chọn quét tài liệu</div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
