@@ -579,7 +579,9 @@ export const StudyTableView: React.FC<StudyTableViewProps> = ({
                                                 return (
                                                     <td
                                                         key={col.id}
-                                                        className={`px-3.5 py-3 border-r border-slate-100 align-top break-words [perspective:1000px] ${
+                                                        className={`px-3.5 py-3 border-r border-slate-100 align-top break-words ${
+                                                            isColHidden ? "[perspective:1000px]" : ""
+                                                        } ${
                                                             hasMeaningOnly && textAlign === "center" ? "text-center" : "text-left"
                                                         }`}
                                                     >
