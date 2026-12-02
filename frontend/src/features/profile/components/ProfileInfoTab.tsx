@@ -93,14 +93,14 @@ export const ProfileInfoTab: React.FC = () => {
                                 aria-pressed={active}
                                 disabled={!!pendingLevel}
                                 onClick={() => void changeLevel(lvl)}
-                                className={`flex flex-col items-center gap-0.5 py-3 px-1 rounded-lg border transition-all cursor-pointer disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                className={`flex flex-col items-center justify-start gap-1 min-w-0 py-3 px-1.5 rounded-lg border transition-all cursor-pointer disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                                     active
                                         ? "bg-primary text-on-primary border-primary shadow-md"
                                         : "bg-surface-container-low text-on-surface-variant border-surface-container-high hover:bg-surface-container"
                                 } ${pendingLevel === lvl ? "animate-pulse" : ""}`}
                             >
-                                <span className="font-headline-sm text-headline-sm font-bold">{lvl}</span>
-                                <span className="text-[11px] leading-tight text-center opacity-80 hidden sm:block">
+                                <span className="font-headline-sm text-headline-sm font-bold leading-none">{lvl}</span>
+                                <span className="w-full text-[11px] leading-snug text-center opacity-80 hidden sm:block whitespace-normal text-balance break-words">
                                     {getLevelDescription(lvl)}
                                 </span>
                             </button>
