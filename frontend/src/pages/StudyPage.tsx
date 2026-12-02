@@ -8,7 +8,7 @@ import { canEditDeck } from "@/lib/deckUtils";
 import { completeClassroomLesson } from "@/services/classroomService";
 import { useReviewQueue } from "@/features/study/reviewQueue";
 import { Ruby } from "@/lib/ja";
-import { type FuriganaStyle, splitTermPos } from "@/lib/jaUtils";
+import { type FuriganaStyle, displayCardReading, splitTermPos } from "@/lib/jaUtils";
 import { canSpeak, speakSequence, stopSpeaking, type SpeechItem } from "@/lib/speech";
 import { AUDIO_MODE_LABELS, cardSpeechItems, meaningSpeechItems, parseAudioMode, shouldHideTerm } from "@/lib/audioOnly";
 import { useAuth } from "@/context/useAuth";
@@ -1875,11 +1875,11 @@ export const StudyPage: React.FC = () => {
                                             </div>
                                         </div>
                                     ) : (
-                                        /* Mặt trước là Kanji -> Mặt sau chỉ hiện Cách đọc + Định nghĩa (không hiện Kanji) */
+                                        /* Mặt trước là Kanji -> Mặt sau chỉ hiện Cách đọc + Định nghĩa (không hiện Kanji); nếu là Katakana thì giữ nguyên Katakana */
                                         <div className="flex flex-col items-center gap-2.5 w-full">
-                                            {current.reading && (
+                                            {displayCardReading(current.term, current.reading) && (
                                                 <div lang="ja" className="text-2xl md:text-3xl font-japanese font-bold text-blue-700 tracking-wide">
-                                                    {current.reading}
+                                                    {displayCardReading(current.term, current.reading)}
                                                 </div>
                                             )}
                                             <div className={`text-body-md md:text-base font-normal text-slate-800 leading-relaxed whitespace-pre-line max-w-xl mx-auto ${textAlign === "left" ? "text-left" : "text-center"}`}>
@@ -2005,10 +2005,10 @@ export const StudyPage: React.FC = () => {
                             <div aria-live="polite" className="flex-1 flex flex-col items-center justify-center py-4 min-h-[160px] md:min-h-[190px] w-full">
                                 {revealed ? (
                                     <div className="w-full text-center animate-fadeIn motion-reduce:animate-none px-4">
-                                        {frontSide === "term" && furiganaStyle === "stacked" && current.reading ? (
+                                        {frontSide === "term" && furiganaStyle === "stacked" && displayCardReading(current.term, current.reading) ? (
                                             <div className="space-y-2">
                                                 <div lang="ja" className="text-xl md:text-2xl font-japanese font-bold text-blue-700 tracking-wide">
-                                                    {current.reading}
+                                                    {displayCardReading(current.term, current.reading)}
                                                 </div>
                                                 <div className={`text-body-md md:text-base font-normal text-slate-800 leading-relaxed whitespace-pre-line max-w-xl mx-auto ${textAlign === "left" ? "text-left" : "text-center"}`}>
                                                     {current.meaning}

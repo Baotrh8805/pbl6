@@ -399,6 +399,12 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
   const [rawExtractionItems, setRawExtractionItems] = useState<Array<ExtractionItem & { chapterNo?: number | null }>>([]);
   const [extractionStats, setExtractionStats] = useState<any>(null);
 
+  // Master-detail & phân trang cho Bước 2 (bỏ thanh cuộn)
+  const [selectedDayNum, setSelectedDayNum] = useState(1);
+  const [dayPage, setDayPage] = useState(1);
+  const [lessonPage, setLessonPage] = useState(1);
+  const [reviewChapPage, setReviewChapPage] = useState(1);
+
   // Errors & Loading
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -689,13 +695,33 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
     [chapters, numDays, calculatedDates]
   );
 
+  const DAYS_PER_PAGE = 10;
+  const totalDayPages = Math.max(1, Math.ceil(dailySummaries.length / DAYS_PER_PAGE));
+  const safeDayPage = Math.min(dayPage, totalDayPages);
+  const pagedDays = useMemo(
+    () => dailySummaries.slice((safeDayPage - 1) * DAYS_PER_PAGE, safeDayPage * DAYS_PER_PAGE),
+    [dailySummaries, safeDayPage]
+  );
+  const activeSummary = useMemo(
+    () => dailySummaries.find((s) => s.dayNum === selectedDayNum) ?? dailySummaries[0] ?? null,
+    [dailySummaries, selectedDayNum]
+  );
+
+  const LESSONS_PER_PAGE = 3;
+  const REVIEW_CHAPS_PER_PAGE = 4;
+
+  const existingDeckCardTotal = useMemo(
+    () => existingDecks.reduce((sum, d) => sum + d.cards.length, 0),
+    [existingDecks]
+  );
+
   return (
     <>
       <Modal
         isOpen={isOpen && editingChapterIdx === null}
         onClose={onClose}
         icon="alt_route"
-        size="2xl"
+        size="5xl"
         title={step === 1 ? "Tạo lộ trình học tập" : "Thiết kế lộ trình học (Bước 2/2)"}
         subtitle={
           step === 1
@@ -766,94 +792,44 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
         )}
 
         {step === 1 ? (
-          <div className="space-y-4">
+          <div>
             {isAnalyzing ? (
               <DocumentExtractionProgress stage={ocrStage} filename={file?.name} startPage={startPage} endPage={file?.name.toLowerCase().endsWith(".pdf") ? endPage : undefined} />
             ) : (
-              <>
-                <div role="tablist" aria-label="Nguồn tạo lộ trình" className="flex flex-wrap gap-1 p-1 rounded-lg bg-surface-container-low w-fit">
-                  {([{ key: "file", label: "Tải file" }, { key: "text", label: "Dán văn bản" }, { key: "folder", label: "Chọn thư mục" }, { key: "decks", label: "Chọn bộ thẻ" }] as const).map(tab => (
-                    <button key={tab.key} type="button" role="tab" aria-selected={(existingSource ?? source) === tab.key}
-                      onClick={() => { if ((existingSource ?? source) === tab.key) return; setError(null); setExistingDecks([]); if (tab.key === "file" || tab.key === "text") { setSource(tab.key); setExistingSource(null); } else setExistingSource(tab.key); }}
-                      className={`px-3 py-1.5 rounded-md text-sm font-semibold ${(existingSource ?? source) === tab.key ? "bg-white text-primary shadow-xs" : "text-on-surface-variant"}`}>
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                {existingSource ? <ExistingDeckSourcePicker key={existingSource} mode={existingSource} onChange={setExistingDecks} /> : <SourceFields
-                  showSourceTabs={false}
-                  source={source}
-                  onSourceChange={setSource}
-                  file={file}
-                  onFileChange={(f) => {
-                    setError(null);
-                    setFile(f);
-                  }}
-                  text={text}
-                  onTextChange={setText}
-                  onError={setError}
-                />}
-
-                {!existingSource && source === "file" && file && file.name.toLowerCase().endsWith(".pdf") && (
-                  <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 font-bold text-blue-950 text-xs">
-                        <span className="material-symbols-outlined text-blue-600 text-[18px]">menu_book</span>
-                        <span>Phạm vi trang cần bóc tách (PDF)</span>
-                      </div>
-                      <span className="text-[10px] text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-full font-medium">
-                        Tối đa 100 trang / lần
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Chỉ định khoảng trang bạn muốn OCR / bóc tách (ví dụ: Trang 1 đến 30). Để trống để quét từ đầu tới 100 trang.
-                    </p>
-                    <div className="flex items-center gap-3 pt-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-slate-700 font-medium">Từ trang:</span>
-                        <input
-                          type="number"
-                          min={1}
-                          placeholder="1"
-                          value={startPage ?? ""}
-                          onChange={(e) => {
-                            const v = parseInt(e.target.value, 10);
-                            setStartPage(!isNaN(v) && v > 0 ? v : undefined);
-                          }}
-                          className="w-20 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:border-blue-500 outline-none"
-                        />
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-slate-700 font-medium">Đến trang:</span>
-                        <input
-                          type="number"
-                          min={1}
-                          placeholder="100"
-                          value={endPage ?? ""}
-                          onChange={(e) => {
-                            const v = parseInt(e.target.value, 10);
-                            setEndPage(!isNaN(v) && v > 0 ? v : undefined);
-                          }}
-                          className="w-20 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:border-blue-500 outline-none"
-                        />
-                      </div>
-                      {(startPage !== undefined || endPage !== undefined) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStartPage(undefined);
-                            setEndPage(undefined);
-                          }}
-                          className="text-[11px] text-slate-500 hover:text-red-600 underline cursor-pointer ml-auto"
-                        >
-                          Đặt lại (Toàn bộ)
-                        </button>
-                      )}
-                    </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* CỘT TRÁI: CHỌN NGUỒN DỮ LIỆU */}
+                <div className="lg:col-span-7 flex flex-col gap-3">
+                  <div role="tablist" aria-label="Nguồn tạo lộ trình" className="flex flex-wrap gap-1 p-1 rounded-lg bg-surface-container-low w-fit">
+                    {([{ key: "file", label: "Tải file" }, { key: "text", label: "Dán văn bản" }, { key: "folder", label: "Chọn thư mục" }, { key: "decks", label: "Chọn bộ thẻ" }] as const).map(tab => (
+                      <button key={tab.key} type="button" role="tab" aria-selected={(existingSource ?? source) === tab.key}
+                        onClick={() => { if ((existingSource ?? source) === tab.key) return; setError(null); setExistingDecks([]); if (tab.key === "file" || tab.key === "text") { setSource(tab.key); setExistingSource(null); } else setExistingSource(tab.key); }}
+                        className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-colors cursor-pointer ${(existingSource ?? source) === tab.key ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface"}`}>
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
-                )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {existingSource ? (
+                    <ExistingDeckSourcePicker key={existingSource} mode={existingSource} onChange={setExistingDecks} />
+                  ) : (
+                    <SourceFields
+                      showSourceTabs={false}
+                      source={source}
+                      onSourceChange={setSource}
+                      file={file}
+                      onFileChange={(f) => {
+                        setError(null);
+                        setFile(f);
+                      }}
+                      text={text}
+                      onTextChange={setText}
+                      onError={setError}
+                    />
+                  )}
+                </div>
+
+                {/* CỘT PHẢI: CẤU HÌNH LỘ TRÌNH & TUỲ CHỌN */}
+                <div className="lg:col-span-5 flex flex-col gap-3 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80">
                   <Input
                     label="Tên lộ trình (tuỳ chọn)"
                     type="text"
@@ -872,241 +848,436 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
                     }}
                     helperText="Mặc định hôm nay; có thể đổi ở bước xem trước."
                   />
-                </div>
 
-                {!existingSource && <details className="group">
-                  <summary className="cursor-pointer select-none text-label-md font-semibold text-primary">
-                    Tuỳ chọn trích xuất & Cấp độ JLPT
-                  </summary>
-                  <div className="mt-3 space-y-3">
+                  {!existingSource && source === "file" && file && file.name.toLowerCase().endsWith(".pdf") && (
+                    <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-bold text-blue-950 text-xs">
+                          <span className="material-symbols-outlined text-blue-600 text-[16px]">menu_book</span>
+                          <span>Phạm vi trang PDF</span>
+                        </div>
+                        <span className="text-[10px] text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-full font-medium">
+                          Tối đa 100 trang
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-slate-700 font-medium">Từ:</span>
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder="1"
+                            value={startPage ?? ""}
+                            onChange={(e) => {
+                              const v = parseInt(e.target.value, 10);
+                              setStartPage(!isNaN(v) && v > 0 ? v : undefined);
+                            }}
+                            className="w-16 px-2 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:border-blue-500 outline-none"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-slate-700 font-medium">Đến:</span>
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder="100"
+                            value={endPage ?? ""}
+                            onChange={(e) => {
+                              const v = parseInt(e.target.value, 10);
+                              setEndPage(!isNaN(v) && v > 0 ? v : undefined);
+                            }}
+                            className="w-16 px-2 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:border-blue-500 outline-none"
+                          />
+                        </div>
+                        {(startPage !== undefined || endPage !== undefined) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStartPage(undefined);
+                              setEndPage(undefined);
+                            }}
+                            className="text-[11px] text-slate-500 hover:text-red-600 underline cursor-pointer ml-auto"
+                          >
+                            Đặt lại
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {!existingSource ? (
                     <ExtractionOptionsFields
                       options={options}
                       onChange={(key, val) => setOptions((o) => ({ ...o, [key]: val }))}
                       file={source === "file" ? file : null}
                     />
-                  </div>
-                </details>}
-              </>
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-white border border-slate-200/90 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                        <span className="material-symbols-outlined text-[16px] text-primary">summarize</span>
+                        <span>Tóm tắt nguồn đã chọn</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
+                          <span className="text-slate-500 block text-[11px]">Số bộ thẻ</span>
+                          <strong className="text-slate-900 text-sm tabular-nums">{existingDecks.length} bộ</strong>
+                        </div>
+                        <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
+                          <span className="text-slate-500 block text-[11px]">Tổng từ vựng</span>
+                          <strong className="text-slate-900 text-sm tabular-nums">{existingDeckCardTotal} thẻ</strong>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        {existingDeckCardTotal > 0
+                          ? `Gợi ý ở bước tiếp theo: khoảng ${Math.max(3, Math.ceil(existingDeckCardTotal / 25))} buổi (~${Math.min(25, existingDeckCardTotal)} từ mới/buổi).`
+                          : "Hãy chọn ít nhất 1 bộ thẻ ở cột bên trái để tiếp tục."}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         ) : (
-          /* STEP 2: THIẾT KẾ LỘ TRÌNH HỌC (CHUẨN GIAO DIỆN LỚP HỌC) */
-          <div className="space-y-4" onClick={(e) => e.stopPropagation()}>
-            {/* Hàng cấu hình: Tổng số buổi, Số bài học muốn chia, Ngày bắt đầu, Ngày kết thúc */}
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Tổng số buổi học
-                </label>
-                <input
-                  type="number"
-                  min={3}
-                  max={365}
-                  value={daysInput}
-                  disabled={saving}
-                  onChange={(e) => handleDaysChange(e.target.value)}
-                  onBlur={handleDaysBlur}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white transition-colors"
-                />
+          /* STEP 2: THIẾT KẾ LỘ TRÌNH HỌC (MASTER-DETAIL 2 CỘT, KHÔNG THANH CUỘN) */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start" onClick={(e) => e.stopPropagation()}>
+            {/* CỘT TRÁI (MASTER): CẤU HÌNH & CHỌN BUỔI HỌC */}
+            <div className="lg:col-span-5 flex flex-col gap-3">
+              {/* Lưới cấu hình 2x2 */}
+              <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Tổng số buổi học
+                  </label>
+                  <input
+                    type="number"
+                    min={3}
+                    max={365}
+                    value={daysInput}
+                    disabled={saving}
+                    onChange={(e) => handleDaysChange(e.target.value)}
+                    onBlur={handleDaysBlur}
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Số bài học muốn chia
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.min(150, allExtractedCards.length || 150)}
+                    value={lessonsInput}
+                    disabled={saving}
+                    onChange={(e) => handleLessonsChange(e.target.value)}
+                    onBlur={handleLessonsBlur}
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 focus:ring-1 focus:ring-purple-500 focus:border-purple-500 outline-none bg-white transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Ngày bắt đầu học
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    disabled={saving}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Ngày kết thúc dự kiến
+                  </label>
+                  <div className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-100/80 text-xs font-semibold text-slate-700 flex items-center">
+                    <span>{endDateStr || "---"}</span>
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Số bài học muốn chia
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={Math.min(150, allExtractedCards.length || 150)}
-                  value={lessonsInput}
-                  disabled={saving}
-                  onChange={(e) => handleLessonsChange(e.target.value)}
-                  onBlur={handleLessonsBlur}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 focus:ring-1 focus:ring-purple-500 focus:border-purple-500 outline-none bg-white transition-colors"
-                />
+              {/* Lịch học trong tuần */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                <div className="text-[11px] font-semibold text-slate-700 flex items-center justify-between">
+                  <span>Lịch học trong tuần</span>
+                  <span className="text-slate-400 font-normal text-[10px]">Bật/tắt thứ để dời ngày</span>
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {WEEKDAYS.map((w) => {
+                    const active = selectedDays.includes(w.id);
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => toggleDay(w.id)}
+                        className={`py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
+                          active
+                            ? "bg-blue-600 text-white shadow-2xs"
+                            : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {w.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Ngày bắt đầu học
-                </label>
-                <input
-                  type="date"
-                  value={startDate}
-                  disabled={saving}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-medium text-slate-800 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white transition-colors"
-                />
-              </div>
+              {/* Lưới chọn buổi học (5 cột x 2 hàng = 10 buổi/trang) */}
+              <div className="p-3 rounded-xl bg-white border border-slate-200/90 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    Chọn buổi ({dailySummaries.length} buổi)
+                  </span>
+                  {totalDayPages > 1 && (
+                    <div className="flex items-center gap-1 text-[11px]">
+                      <button
+                        type="button"
+                        disabled={safeDayPage <= 1}
+                        onClick={() => setDayPage((p) => Math.max(1, p - 1))}
+                        className="px-2 py-0.5 rounded border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                        aria-label="Trang buổi trước"
+                      >
+                        ‹
+                      </button>
+                      <span className="text-slate-500 tabular-nums px-1">
+                        {safeDayPage}/{totalDayPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeDayPage >= totalDayPages}
+                        onClick={() => setDayPage((p) => Math.min(totalDayPages, p + 1))}
+                        className="px-2 py-0.5 rounded border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                        aria-label="Trang buổi sau"
+                      >
+                        ›
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Ngày kết thúc dự kiến
-                </label>
-                <div className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-100/70 text-sm font-semibold text-slate-700 flex items-center">
-                  <span>{endDateStr || "---"}</span>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {pagedDays.map((s) => {
+                    const isSelected = activeSummary?.dayNum === s.dayNum;
+                    return (
+                      <button
+                        key={s.dayNum}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDayNum(s.dayNum);
+                          setLessonPage(1);
+                          setReviewChapPage(1);
+                        }}
+                        className={`p-1.5 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
+                          isSelected
+                            ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                            : "border-slate-200 bg-slate-50/70 text-slate-700 hover:border-blue-300 hover:bg-blue-50/40"
+                        }`}
+                      >
+                        <span className="text-[11px] font-extrabold leading-tight">B{s.dayNum}</span>
+                        <span
+                          className={`text-[10px] tabular-nums leading-tight ${
+                            isSelected ? "text-blue-100" : "text-slate-500"
+                          }`}
+                        >
+                          {s.totalLoad}t
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
 
-            {/* Lịch học trong tuần */}
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <div className="text-[11px] font-semibold text-slate-700 flex items-center justify-between">
-                <span>Lịch học trong tuần (Tự tính ngày cho các buổi)</span>
-                <span className="text-slate-400 font-normal text-[10px]">Bật/tắt thứ để dời ngày</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {WEEKDAYS.map((w) => {
-                  const active = selectedDays.includes(w.id);
-                  return (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => toggleDay(w.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        active
-                          ? "bg-blue-600 text-white shadow-2xs"
-                          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                      }`}
-                    >
-                      {w.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {/* CỘT PHẢI (DETAIL): CHI TIẾT 1 BUỔI ĐANG CHỌN */}
+            <div className="lg:col-span-7">
+              {activeSummary && (() => {
+                const totalLessonPages = Math.max(1, Math.ceil(activeSummary.lessonItems.length / LESSONS_PER_PAGE));
+                const safeLessonPage = Math.min(lessonPage, totalLessonPages);
+                const pagedLessons = activeSummary.lessonItems.slice(
+                  (safeLessonPage - 1) * LESSONS_PER_PAGE,
+                  safeLessonPage * LESSONS_PER_PAGE
+                );
 
-            {/* DANH SÁCH BUỔI HỌC VỚI THÔNG SỐ ÔN TẬP VÀ HỌC TIẾP */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">
-                  Danh sách buổi học ({dailySummaries.length} buổi):
-                </span>
-              </div>
+                const reviewChaps = Array.from(new Set(activeSummary.reviewCards.map((r) => r.sourceChapterTitle)));
+                const totalReviewPages = Math.max(1, Math.ceil(reviewChaps.length / REVIEW_CHAPS_PER_PAGE));
+                const safeReviewPage = Math.min(reviewChapPage, totalReviewPages);
+                const pagedReviewChaps = reviewChaps.slice(
+                  (safeReviewPage - 1) * REVIEW_CHAPS_PER_PAGE,
+                  safeReviewPage * REVIEW_CHAPS_PER_PAGE
+                );
 
-              <div className="max-h-[440px] overflow-y-auto space-y-3 pr-1">
-                {dailySummaries.map((summary) => (
-                  <div
-                    key={summary.dayNum}
-                    className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs hover:border-slate-300 transition-all space-y-3"
-                  >
+                return (
+                  <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-3.5">
                     {/* Header Buổi học */}
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 flex-wrap">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 flex-wrap">
                       <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-md bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                          {summary.dayNum}
+                        <span className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                          {activeSummary.dayNum}
+                        </span>
+                        <span className="text-sm font-bold text-slate-900">
+                          Buổi {activeSummary.dayNum}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-semibold shrink-0">
-                          {summary.dateLabel}
-                        </span>
-                        <span className="text-xs font-bold text-slate-800">
-                          Buổi {summary.dayNum}
+                          {activeSummary.dateLabel}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 font-bold text-xs">
-                          Tổng: {summary.totalLoad} thẻ
+                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 font-bold text-xs tabular-nums">
+                          Tổng: {activeSummary.totalLoad} thẻ
                         </span>
-                        <span className="text-[11px] text-slate-500 font-normal">
-                          ({summary.newCardsCount} học mới/tiếp · {summary.reviewCount} ôn tập)
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          ({activeSummary.newCardsCount} mới · {activeSummary.reviewCount} ôn)
                         </span>
                       </div>
                     </div>
 
-                    {/* KHU VỰC 1: BÀI HỌC TRONG BUỔI (HỌC MỚI / HỌC TIẾP) */}
+                    {/* KHU VỰC 1: BÀI HỌC TRONG BUỔI */}
                     <div className="space-y-2">
-                      <div className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-[15px] text-purple-600">school</span>
-                        <span>Bài học trong buổi ({summary.newCardsCount} từ):</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[16px] text-purple-600">school</span>
+                          <span>Bài học trong buổi ({activeSummary.newCardsCount} từ)</span>
+                        </div>
+                        {totalLessonPages > 1 && (
+                          <div className="flex items-center gap-1 text-[11px]">
+                            <button
+                              type="button"
+                              disabled={safeLessonPage <= 1}
+                              onClick={() => setLessonPage((p) => Math.max(1, p - 1))}
+                              className="px-2 py-0.5 rounded border border-slate-200 font-semibold disabled:opacity-40 cursor-pointer"
+                            >
+                              ‹
+                            </button>
+                            <span className="text-slate-500 tabular-nums">
+                              {safeLessonPage}/{totalLessonPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safeLessonPage >= totalLessonPages}
+                              onClick={() => setLessonPage((p) => Math.min(totalLessonPages, p + 1))}
+                              className="px-2 py-0.5 rounded border border-slate-200 font-semibold disabled:opacity-40 cursor-pointer"
+                            >
+                              ›
+                            </button>
+                          </div>
+                        )}
                       </div>
 
-                      {summary.lessonItems.length > 0 ? (
-                        summary.lessonItems.map((item) => (
-                          <div
-                            key={item.chapterKey}
-                            className="p-2.5 rounded-xl border border-purple-200/80 bg-purple-50/40 hover:bg-purple-50/80 hover:border-purple-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs"
-                          >
-                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                              <span className="px-1.5 py-0.5 rounded bg-purple-200 text-purple-900 font-extrabold text-[10px] shrink-0">
-                                Bài {item.chapterIndex}
-                              </span>
-                              <input
-                                type="text"
-                                value={item.chapterTitle}
-                                disabled={saving}
-                                onChange={(e) => handleChapterTitleChange(item.chapterIndex - 1, e.target.value)}
-                                placeholder={`Tiêu đề bài học ${item.chapterIndex}`}
-                                className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-purple-500 outline-none"
-                              />
-                              {item.isContinuation ? (
-                                <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
-                                  <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-                                  <span>Học tiếp · {item.cardsOnDay.length} thẻ</span>
+                      {pagedLessons.length > 0 ? (
+                        <div className="space-y-2">
+                          {pagedLessons.map((item) => (
+                            <div
+                              key={item.chapterKey}
+                              className="p-2.5 rounded-xl border border-purple-200/80 bg-purple-50/40 hover:bg-purple-50/80 hover:border-purple-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs"
+                            >
+                              <div className="flex items-center gap-2 flex-1 min-w-0">
+                                <span className="px-1.5 py-0.5 rounded bg-purple-200 text-purple-900 font-extrabold text-[10px] shrink-0">
+                                  Bài {item.chapterIndex}
                                 </span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
-                                  <span className="material-symbols-outlined text-[13px]">fiber_new</span>
-                                  <span>Học mới · {item.cardsOnDay.length} thẻ</span>
-                                </span>
-                              )}
-                            </div>
+                                <input
+                                  type="text"
+                                  value={item.chapterTitle}
+                                  disabled={saving}
+                                  onChange={(e) => handleChapterTitleChange(item.chapterIndex - 1, e.target.value)}
+                                  placeholder={`Tiêu đề bài học ${item.chapterIndex}`}
+                                  className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-purple-500 outline-none"
+                                />
+                                {item.isContinuation ? (
+                                  <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
+                                    <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
+                                    <span>Tiếp · {item.cardsOnDay.length}</span>
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
+                                    <span className="material-symbols-outlined text-[13px]">fiber_new</span>
+                                    <span>Mới · {item.cardsOnDay.length}</span>
+                                  </span>
+                                )}
+                              </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0 justify-end">
                               <button
                                 type="button"
                                 disabled={saving}
                                 onClick={() => setEditingChapterIdx(item.chapterIndex - 1)}
-                                className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                                className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs shrink-0 self-end sm:self-auto"
                                 title="Xem và chỉnh sửa danh sách từ vựng của bài học này"
                               >
                                 <span className="material-symbols-outlined text-[14px]">edit_note</span>
                                 <span>Xem & Sửa từ</span>
                               </button>
                             </div>
-                          </div>
-                        ))
+                          ))}
+                        </div>
                       ) : (
                         <div className="p-2.5 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 text-emerald-800 text-xs flex items-center justify-between">
                           <span className="font-medium flex items-center gap-1.5">
                             <span className="material-symbols-outlined text-[15px] text-emerald-600">check_circle</span>
-                            <span>Không có từ mới trong buổi này (Tập trung toàn bộ cho việc ôn luyện củng cố)</span>
+                            <span>Không có từ mới trong buổi này (Tập trung ôn tập củng cố)</span>
                           </span>
-                          <span className="text-[11px] font-bold text-emerald-700">0 thẻ mới</span>
+                          <span className="text-[11px] font-bold text-emerald-700 shrink-0">0 thẻ mới</span>
                         </div>
                       )}
                     </div>
 
-                    {/* KHU VỰC 2: ÔN TẬP XEN KẼ THEO CHU KỲ (MỖI NGÀY 1 BÀI ÔN) */}
-                    {summary.reviewCount > 0 ? (
+                    {/* KHU VỰC 2: ÔN TẬP CỦNG CỐ */}
+                    {activeSummary.reviewCount > 0 ? (
                       <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2.5">
-                        {/* Hàng 1: Tiêu đề Ôn tập & Nút Xem chi tiết */}
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-1.5">
                             <span className="material-symbols-outlined text-[18px] text-amber-700">history_edu</span>
                             <span className="font-bold text-xs text-amber-950">
-                              Ôn tập củng cố: {summary.reviewCount} từ
+                              Ôn tập củng cố: {activeSummary.reviewCount} từ
                             </span>
                           </div>
 
                           <button
                             type="button"
-                            onClick={() => setViewingReviewDay(summary)}
+                            onClick={() => setViewingReviewDay(activeSummary)}
                             className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs ml-auto"
                             title="Mở popup xem danh sách từ vựng ôn tập"
                           >
                             <span className="material-symbols-outlined text-[15px]">visibility</span>
-                            <span>Xem chi tiết {summary.reviewCount} từ ôn tập</span>
+                            <span>Xem chi tiết {activeSummary.reviewCount} từ</span>
                           </button>
                         </div>
 
-                        {/* Hàng 2: Hàng bài để ôn (Tối đa 2 khung / hàng, 3 khung tách thành 2 hàng) */}
-                        <div className="space-y-1.5 pt-0.5">
-                          <span className="text-[11px] font-semibold text-amber-900 block">
-                            Bài cần ôn:
-                          </span>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold text-amber-900">Bài cần ôn:</span>
+                            {totalReviewPages > 1 && (
+                              <div className="flex items-center gap-1 text-[11px]">
+                                <button
+                                  type="button"
+                                  disabled={safeReviewPage <= 1}
+                                  onClick={() => setReviewChapPage((p) => Math.max(1, p - 1))}
+                                  className="px-1.5 py-0.5 rounded border border-amber-300 bg-white text-amber-900 font-semibold disabled:opacity-40 cursor-pointer"
+                                >
+                                  ‹
+                                </button>
+                                <span className="text-amber-800 tabular-nums">
+                                  {safeReviewPage}/{totalReviewPages}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={safeReviewPage >= totalReviewPages}
+                                  onClick={() => setReviewChapPage((p) => Math.min(totalReviewPages, p + 1))}
+                                  className="px-1.5 py-0.5 rounded border border-amber-300 bg-white text-amber-900 font-semibold disabled:opacity-40 cursor-pointer"
+                                >
+                                  ›
+                                </button>
+                              </div>
+                            )}
+                          </div>
                           <div className="grid grid-cols-1 min-[500px]:grid-cols-2 gap-2">
-                            {Array.from(new Set(summary.reviewCards.map((r) => r.sourceChapterTitle))).map((chapTitle) => {
-                              const chapCardsCount = summary.reviewCards.filter((r) => r.sourceChapterTitle === chapTitle).length;
+                            {pagedReviewChaps.map((chapTitle) => {
+                              const chapCardsCount = activeSummary.reviewCards.filter(
+                                (r) => r.sourceChapterTitle === chapTitle
+                              ).length;
                               return (
                                 <div
                                   key={chapTitle}
@@ -1122,15 +1293,12 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
                           </div>
                         </div>
 
-                        {/* Hàng cuối: Hàng mốc chu kỳ ôn tập riêng biệt (Không để lẫn lên hàng bài để ôn) */}
                         <div className="pt-2 border-t border-amber-200/60 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-semibold text-amber-900 shrink-0">
-                            Chu kỳ ôn tập:
-                          </span>
-                          {Array.from(new Set(summary.reviewCards.map((r) => r.cycleDays)))
+                          <span className="text-[11px] font-semibold text-amber-900 shrink-0">Chu kỳ ôn tập:</span>
+                          {Array.from(new Set(activeSummary.reviewCards.map((r) => r.cycleDays)))
                             .sort((a, b) => a - b)
                             .map((cycle) => {
-                              const cycleCount = summary.reviewCards.filter((r) => r.cycleDays === cycle).length;
+                              const cycleCount = activeSummary.reviewCards.filter((r) => r.cycleDays === cycle).length;
                               return (
                                 <span
                                   key={cycle}
@@ -1142,14 +1310,14 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
                             })}
                         </div>
                       </div>
-                    ) : summary.dayNum === 1 ? (
-                      <div className="px-2.5 py-1 text-[11px] text-slate-400 italic">
+                    ) : activeSummary.dayNum === 1 ? (
+                      <div className="px-2.5 py-1.5 text-[11px] text-slate-400 italic">
                         Buổi khởi đầu lộ trình: Chưa có từ cần ôn tập lại.
                       </div>
                     ) : null}
                   </div>
-                ))}
-              </div>
+                );
+              })()}
             </div>
           </div>
         )}

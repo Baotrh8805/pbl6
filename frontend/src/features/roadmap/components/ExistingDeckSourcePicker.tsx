@@ -7,55 +7,191 @@ import { fieldClass } from "@/components/ui/formStyles";
 import type { Deck } from "@/types/api.types";
 import { filterExistingDecks, retainVisibleDeckSelection, toggleVisibleDeckSelection } from "../existingDeckSearch";
 
+const PAGE_SIZE = 6;
+
 export const ExistingDeckSourcePicker = ({ mode, onChange }: { mode: "folder" | "decks"; onChange: (decks: Deck[]) => void }) => {
   const [folderId, setFolderId] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string> | null>(null);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+
   const folders = useAsync(fetchFolders, []);
-  const source = useAsync(() => mode === "folder" && !folderId ? Promise.resolve([]) : fetchDecks(mode === "folder" ? folderId : null), [mode, folderId]);
-  const decks = useMemo(() => (source.data ?? []).filter(deck => mode !== "folder" || deck.folderId === folderId), [source.data, mode, folderId]);
+  const source = useAsync(
+    () => (mode === "folder" && !folderId ? Promise.resolve([]) : fetchDecks(mode === "folder" ? folderId : null)),
+    [mode, folderId]
+  );
+  const decks = useMemo(
+    () => (source.data ?? []).filter((deck) => mode !== "folder" || deck.folderId === folderId),
+    [source.data, mode, folderId]
+  );
   const visible = useMemo(() => filterExistingDecks(decks, query), [decks, query]);
-  const selected = useMemo(() => visible.filter(deck => selectedIds ? selectedIds.has(deck.id) : mode === "folder"), [visible, selectedIds, mode]);
-  useEffect(() => { onChange(selected); }, [selected, onChange]);
-  const selectedSet = new Set(selected.map(deck => deck.id));
+  const selected = useMemo(
+    () => visible.filter((deck) => (selectedIds ? selectedIds.has(deck.id) : mode === "folder")),
+    [visible, selectedIds, mode]
+  );
+
+  useEffect(() => {
+    onChange(selected);
+  }, [selected, onChange]);
+
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedDecks = useMemo(
+    () => visible.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [visible, safePage]
+  );
+
+  const selectedSet = new Set(selected.map((deck) => deck.id));
   const toggle = (id: string) => {
     const next = new Set(selectedSet);
-    if (next.has(id)) next.delete(id); else next.add(id);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
     setSelectedIds(next);
   };
-  const allVisibleSelected = visible.length > 0 && visible.every(deck => selectedSet.has(deck.id));
+  const allVisibleSelected = visible.length > 0 && visible.every((deck) => selectedSet.has(deck.id));
   const search = (nextQuery: string) => {
     const nextVisible = filterExistingDecks(decks, nextQuery);
     const nextSelected = retainVisibleDeckSelection(selectedSet, nextVisible);
     setQuery(nextQuery);
+    setPage(1);
     setSelectedIds(nextSelected);
-    onChange(nextVisible.filter(deck => nextSelected.has(deck.id)));
+    onChange(nextVisible.filter((deck) => nextSelected.has(deck.id)));
   };
-  return <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-    {mode === "folder" && <label className="block space-y-1.5 text-sm font-semibold">Thư mục nguồn
-      <select value={folderId} onChange={e => { setFolderId(e.target.value); setSelectedIds(null); onChange([]); }} className={fieldClass}>
-        <option value="">Chọn thư mục</option>
-        {flattenFolders(folders.data ?? []).map(folder => <option key={folder.id} value={folder.id}>{folder.path}</option>)}
-      </select></label>}
-    {(source.error || folders.error) && <p role="alert" className="text-sm text-error">{source.error || folders.error}</p>}
-    {source.loading ? <p role="status" className="text-sm text-slate-500">Đang tải bộ thẻ…</p> : <>
-      <input type="search" aria-label="Tìm bộ thẻ nguồn" placeholder="Tìm theo tên bộ thẻ…" value={query} onChange={e => search(e.target.value)} className={fieldClass} />
-      <p role="status" aria-live="polite" className="text-xs font-semibold text-primary">
-        {query.trim() ? `Tìm thấy ${visible.length}/${decks.length} bộ cho “${query.trim()}”` : `${decks.length} bộ thẻ`}
-      </p>
-      <div className="flex justify-between gap-3 text-xs">
-        <span>Đã chọn {selected.length} bộ · {selected.reduce((sum, deck) => sum + deck.cards.length, 0)} thẻ</span>
-        <button type="button" disabled={!visible.length} onClick={() => setSelectedIds(toggleVisibleDeckSelection(selectedSet, visible))} className="font-semibold text-primary disabled:opacity-50">
-          {allVisibleSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}{query.trim() ? " (kết quả)" : ""}
-        </button>
-      </div>
-      <div className="max-h-64 overflow-y-auto space-y-2">
-        {visible.map(deck => <label key={deck.id} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm cursor-pointer">
-          <input type="checkbox" checked={selectedSet.has(deck.id)} onChange={() => toggle(deck.id)} />
-          <span className="flex-1 min-w-0 break-words">{deck.title}</span><span className="text-xs text-slate-500 shrink-0">{deck.cards.length} thẻ</span>
-        </label>)}
-        {!visible.length && <p className="text-sm text-slate-500">{mode === "folder" && !folderId ? "Hãy chọn thư mục để xem các bộ thẻ." : "Không có bộ thẻ phù hợp."}</p>}
-      </div>
-    </>}
-  </div>;
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
+      {mode === "folder" && (
+        <label className="block space-y-1 text-xs font-semibold text-slate-700">
+          Thư mục nguồn
+          <select
+            value={folderId}
+            onChange={(e) => {
+              setFolderId(e.target.value);
+              setSelectedIds(null);
+              setPage(1);
+              onChange([]);
+            }}
+            className={fieldClass}
+          >
+            <option value="">Chọn thư mục</option>
+            {flattenFolders(folders.data ?? []).map((folder) => (
+              <option key={folder.id} value={folder.id}>
+                {folder.path}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {(source.error || folders.error) && (
+        <p role="alert" className="text-sm text-error">
+          {source.error || folders.error}
+        </p>
+      )}
+
+      {source.loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 py-2" aria-busy="true" aria-label="Đang tải bộ thẻ">
+          {Array.from({ length: PAGE_SIZE }).map((_, i) => (
+            <div key={i} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <input
+              type="search"
+              aria-label="Tìm bộ thẻ nguồn"
+              placeholder="Tìm theo tên bộ thẻ…"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              className={`${fieldClass} flex-1`}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span role="status" aria-live="polite" className="font-semibold text-primary">
+                {query.trim() ? `Tìm thấy ${visible.length}/${decks.length} bộ` : `${decks.length} bộ thẻ`}
+              </span>
+              <span className="text-slate-400">·</span>
+              <span className="text-slate-600">
+                Đã chọn <strong className="text-slate-900">{selected.length}</strong> bộ (
+                {selected.reduce((sum, deck) => sum + deck.cards.length, 0)} thẻ)
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={!visible.length}
+              onClick={() => setSelectedIds(toggleVisibleDeckSelection(selectedSet, visible))}
+              className="font-semibold text-primary hover:underline disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {allVisibleSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+              {query.trim() ? " (kết quả)" : ""}
+            </button>
+          </div>
+
+          {pagedDecks.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {pagedDecks.map((deck) => {
+                const isChecked = selectedSet.has(deck.id);
+                return (
+                  <label
+                    key={deck.id}
+                    className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-sm cursor-pointer transition-colors ${
+                      isChecked
+                        ? "border-blue-500 bg-blue-50/70 text-slate-900"
+                        : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggle(deck.id)}
+                      className="shrink-0 accent-blue-600"
+                    />
+                    <span className="flex-1 min-w-0 truncate font-medium text-xs sm:text-sm" title={deck.title}>
+                      {deck.title}
+                    </span>
+                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0 tabular-nums">
+                      {deck.cards.length} thẻ
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500 py-6 text-center rounded-xl border border-dashed border-slate-200">
+              {mode === "folder" && !folderId ? "Hãy chọn thư mục để xem các bộ thẻ." : "Không có bộ thẻ phù hợp."}
+            </p>
+          )}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
+              <span className="text-slate-500 tabular-nums">
+                Trang {safePage} / {totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  ‹ Trước
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Sau ›
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
 };

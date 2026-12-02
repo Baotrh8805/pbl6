@@ -100,12 +100,6 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
           }}
           className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-lg hover:border-emerald-300 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between group relative select-none"
         >
-          {/* Subtle View Detail Indicator */}
-          <div className="absolute top-3.5 right-14 opacity-0 group-hover:opacity-100 transition-opacity bg-emerald-50 text-emerald-700 text-[11px] font-bold px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-0.5 shadow-xs">
-            <span>Chi tiết</span>
-            <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-          </div>
-
           <div>
             <div className="flex items-start justify-between">
               <div className="space-y-1">
@@ -177,12 +171,6 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
           }}
           className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-lg hover:border-indigo-300 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between group relative select-none"
         >
-          {/* Subtle View Detail Indicator */}
-          <div className="absolute top-3.5 right-14 opacity-0 group-hover:opacity-100 transition-opacity bg-indigo-50 text-indigo-700 text-[11px] font-bold px-2 py-0.5 rounded-full border border-indigo-200 flex items-center gap-0.5 shadow-xs">
-            <span>Chi tiết</span>
-            <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-          </div>
-
           <div>
             <div className="flex items-start justify-between">
               <div className="space-y-1">
@@ -238,12 +226,6 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
           }}
           className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-lg hover:border-amber-300 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between group relative select-none"
         >
-          {/* Subtle View Detail Indicator */}
-          <div className="absolute top-3.5 right-14 opacity-0 group-hover:opacity-100 transition-opacity bg-amber-50 text-amber-700 text-[11px] font-bold px-2 py-0.5 rounded-full border border-amber-200 flex items-center gap-0.5 shadow-xs">
-            <span>Chi tiết</span>
-            <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-          </div>
-
           <div>
             <div className="flex items-start justify-between">
               <div className="space-y-1">

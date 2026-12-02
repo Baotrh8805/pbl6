@@ -20,6 +20,19 @@ export function splitTermPos(term: string): { cleanTerm: string; tag: string } {
 
 /** Only Han characters receive ruby; kana and punctuation are literal anchors. */
 export const hasRubyKanji = (text: string): boolean => /\p{Script=Han}/u.test(text);
+
+/**
+ * Trả về cách đọc hiển thị ở mặt sau thẻ học:
+ * nếu thuật ngữ không chứa Kanji và có Katakana, giữ nguyên dạng Katakana của thuật ngữ
+ * thay vì hiển thị cách đọc Hiragana; các trường hợp có Kanji hoặc thuần Hiragana giữ nguyên reading.
+ */
+export function displayCardReading(term: string, reading?: string | null): string {
+    const { cleanTerm } = splitTermPos(term);
+    if (!hasRubyKanji(cleanTerm) && /\p{Script=Katakana}/u.test(cleanTerm)) {
+        return cleanTerm;
+    }
+    return reading?.trim() ?? "";
+}
 const kanaKey = (text: string): string => text.normalize("NFKC").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\p{P}\p{S}\s]/gu, "");
 const kanaOnly = (text: string): boolean => /^[\p{Script=Hiragana}\p{Script=Katakana}ー]*$/u.test(text);
 
