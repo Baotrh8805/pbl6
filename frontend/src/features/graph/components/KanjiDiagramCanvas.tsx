@@ -329,7 +329,7 @@ export const KanjiDiagramCanvas: React.FC<KanjiDiagramCanvasProps> = ({
                       {n.label}
                     </text>
                     {n.reading && (
-                      <text y={r + 13} textAnchor="middle" lang="ja" fontSize={10} fill="#45464e" className="font-japanese pointer-events-none">
+                      <text y={r + 17} textAnchor="middle" lang="ja" fontSize={10} fill="#45464e" stroke="#ffffff" strokeWidth={3} paintOrder="stroke" className="font-japanese pointer-events-none">
                         {n.reading}
                       </text>
                     )}
@@ -343,12 +343,12 @@ export const KanjiDiagramCanvas: React.FC<KanjiDiagramCanvasProps> = ({
                       {n.label}
                     </text>
                     {n.hanViet && (
-                      <text y={r + 14} textAnchor="middle" fontSize={10} fontWeight={700} fill="#1e293b" className="pointer-events-none">
+                      <text y={r + 18} textAnchor="middle" fontSize={10} fontWeight={700} fill="#1e293b" stroke="#ffffff" strokeWidth={3} paintOrder="stroke" className="pointer-events-none">
                         {n.hanViet}
                       </text>
                     )}
                     {n.type === "component" && n.phon && n.phon !== n.label && (
-                      <text y={r + 24} textAnchor="middle" lang="ja" fontSize={9} fill="#6b7280" className="font-japanese pointer-events-none">
+                      <text y={r + 28} textAnchor="middle" lang="ja" fontSize={9} fill="#6b7280" stroke="#ffffff" strokeWidth={2.5} paintOrder="stroke" className="font-japanese pointer-events-none">
                         {`≈ ${n.phon}`}
                       </text>
                     )}
