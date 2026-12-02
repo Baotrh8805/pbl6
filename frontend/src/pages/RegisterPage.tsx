@@ -6,7 +6,7 @@ export const RegisterPage: React.FC = () => {
   return (
     <AuthLayout
       title="Tạo tài khoản mới"
-      subtitle="Bắt đầu sinh học liệu tiếng Nhật và ôn tập thông minh ngay hôm nay."
+      subtitle="Tạo tài khoản để lưu tiến độ và bộ thẻ của bạn."
     >
       <RegisterForm />
     </AuthLayout>

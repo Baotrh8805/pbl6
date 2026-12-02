@@ -64,15 +64,9 @@ export const ExtractedTextPanel: React.FC<ExtractedTextPanelProps> = ({ job, onR
           <h2 className="font-title-md text-title-md font-bold text-on-surface">Văn bản đã trích</h2>
           <p className="text-label-sm text-outline mt-0.5">Sửa lỗi nhận dạng rồi phân tích lại, không cần tải lại tệp.</p>
         </div>
-        {meta && (
+        {meta && (meta.pages > 1 || meta.isVertical || meta.truncated) && (
           <div className="flex flex-wrap gap-1.5">
-            <Chip icon="memory" title="Bộ nhận dạng">{meta.engine}</Chip>
             {meta.pages > 1 && <Chip icon="auto_stories">{meta.pages} trang</Chip>}
-            {meta.meanConfidence != null && (
-              <Chip icon="verified" title="Độ tin cậy OCR trung bình">
-                {Math.round(meta.meanConfidence * 100)}%
-              </Chip>
-            )}
             {meta.isVertical && <Chip icon="swap_vert">Chữ dọc</Chip>}
             {meta.truncated && <Chip icon="content_cut" title={`Chỉ xử lý ${TEXT_MAX_CHARS.toLocaleString("vi-VN")} ký tự đầu`}>Đã cắt bớt</Chip>}
           </div>
@@ -96,7 +90,7 @@ export const ExtractedTextPanel: React.FC<ExtractedTextPanelProps> = ({ job, onR
       {meta?.geminiError && (
         <p role="status" className="flex items-start gap-2 p-3 rounded-lg bg-error/10 text-error text-body-sm">
           <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0">cloud_off</span>
-          <span>{geminiReasonText(meta.geminiError)} nên chưa chép lại được ảnh. Văn bản dưới đây là bản OCR thô, hãy sửa rồi phân tích lại.</span>
+          <span>{geminiReasonText(meta.geminiError)} nên chưa xử lý xong ảnh. Văn bản dưới đây có thể còn sai sót, hãy sửa rồi phân tích lại.</span>
         </p>
       )}
       {job.stats?.enrichReason && (

@@ -179,7 +179,7 @@ export const DailyMissionHero: React.FC<DailyMissionHeroProps> = ({
                 </span>
               ) : (
                 <span>
-                  Ôn đúng lịch lặp lại ngắt quãng (SRS) giúp kiến thức ngấm sâu vào trí nhớ dài hạn và bảo vệ chuỗi{" "}
+                  Hoàn thành lượt ôn hôm nay để giữ chuỗi{" "}
                   <strong className="text-amber-200 font-bold">{metrics.currentStreak} ngày</strong> liên tiếp.
                 </span>
               )}

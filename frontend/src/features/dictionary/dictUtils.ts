@@ -49,28 +49,28 @@ export const translateStateNote = (
     if (engine === "local") {
         if (state === "OK") return null;
         return state === "UNAVAILABLE"
-            ? "Model đang khởi động hoặc dịch quá thời gian chờ. Vui lòng thử lại."
-            : "Model chưa dịch được câu này. Vui lòng thử lại hoặc rút ngắn câu.";
+            ? "Dịch vụ dịch đang bận hoặc quá thời gian chờ. Vui lòng thử lại."
+            : "Chưa dịch được câu này. Vui lòng thử lại hoặc rút ngắn câu.";
     }
     if (engine === "offline") {
         const why =
             state === "LIMIT"
-                ? `Bạn đã dùng hết lượt dịch AI trong giờ này (${aiLeft ?? 0}/${aiLimit ?? 0})`
+                ? `Bạn đã dùng hết lượt dịch nâng cao trong giờ này (${aiLeft ?? 0}/${aiLimit ?? 0})`
                 : state === "AI_DOWN"
-                  ? "AI đang bận"
-                  : "Dịch bằng AI đang tắt";
-        return `${why}, nên đây là bản dịch máy offline: dịch được cả câu nhưng có thể sát chữ hoặc chưa chính xác, hãy đối chiếu phần phân tích bên dưới.`;
+                  ? "Dịch vụ dịch nâng cao đang bận"
+                  : "Dịch nâng cao đang tắt";
+        return `${why}, nên đây là bản dịch tự động cơ bản; hãy đối chiếu phần phân tích bên dưới.`;
     }
     if (engine === "ai" || state === "OK") return null;
     switch (state) {
         case "UNAVAILABLE":
-            return "Dịch vụ dịch đang khởi động hoặc bận, chưa trả lời kịp. Đợi vài giây rồi bấm Dịch lại nhé.";
+            return "Dịch vụ dịch đang bận, chưa trả lời kịp. Đợi vài giây rồi bấm Dịch lại nhé.";
         case "LIMIT":
-            return `Bạn đã dùng hết lượt dịch AI trong giờ này (${aiLeft ?? 0}/${aiLimit ?? 0}) và bản dịch offline chưa sẵn sàng. Dưới đây là phân tích từng cụm từ; thử lại sau ít phút.`;
+            return `Bạn đã dùng hết lượt dịch nâng cao trong giờ này (${aiLeft ?? 0}/${aiLimit ?? 0}). Dưới đây là phân tích từng cụm từ; thử lại sau ít phút.`;
         case "AI_DOWN":
             return "Chưa dịch được câu này lúc này. Dưới đây là phân tích từng cụm từ; bấm Dịch lại sau ít phút.";
         default:
-            return "Dịch bằng AI đang tắt và bản dịch offline chưa sẵn sàng. Dưới đây là phân tích từng cụm từ.";
+            return "Chức năng dịch câu đang tạm tắt. Dưới đây là phân tích từng cụm từ.";
     }
 };
 

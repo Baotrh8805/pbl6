@@ -73,7 +73,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
               className="absolute inset-0 -z-10 h-full w-full object-cover object-center"
             />
             <h2 className="max-w-full text-center font-headline text-2xl font-bold leading-tight tracking-tight text-primary sm:text-3xl">
-              Học nhanh, chắc nhớ
+              Học nhanh, nhớ chắc
             </h2>
             {stats && (
               <dl className="grid w-full max-w-md grid-cols-3 divide-x divide-primary/10 rounded-xl border border-primary/10 bg-white/80 py-3 text-center">

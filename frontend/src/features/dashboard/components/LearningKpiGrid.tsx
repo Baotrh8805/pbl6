@@ -251,7 +251,7 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
                   className="text-xs uppercase tracking-wider font-semibold text-slate-500 group-hover:text-amber-700 transition-colors"
                   title={
                     inferred
-                      ? "Ước tính từ lịch ôn (máy chủ chưa gửi nhật ký học), có thể thấp hơn thực tế"
+                      ? "Số liệu ước tính từ lịch ôn tập"
                       : "Ngày có ôn thẻ hoặc làm quiz; hôm nay chưa học thì chuỗi tính tới hôm qua"
                   }
                 >

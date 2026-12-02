@@ -121,21 +121,21 @@ export function saveOptions(options: ExtractionOptions): void {
   }
 }
 
-/** Lý do Gemini lỗi (ai-service) -> câu hiển thị cho người dùng. */
+/** Lý do dịch vụ trích xuất lỗi -> câu hiển thị cho người dùng. */
 export const geminiReasonText = (reason: string): string =>
   reason === "quota"
-    ? "AI (Gemini) đã hết hạn mức"
+    ? "Chức năng xử lý tự động đã hết hạn mức"
     : reason === "no_api_key"
-      ? "Chưa cấu hình khoá Gemini"
-      : "AI (Gemini) đang gặp lỗi";
+      ? "Chức năng xử lý tự động chưa sẵn sàng"
+      : "Chức năng xử lý tự động đang gặp lỗi";
 
-/** Câu cảnh báo OCR hạ cấp (meta.ocrDegraded); null khi không hạ cấp. Cùng ý với cảnh báo ở bản nháp lộ trình. */
+/** Câu cảnh báo nhận dạng hạ cấp (meta.ocrDegraded); null khi không hạ cấp. */
 export function ocrDegradedNotice(
   meta: Pick<ExtractionTextMeta, "ocrDegraded" | "ocrDegradedPages" | "pages"> | null | undefined
 ): string | null {
   if (!meta?.ocrDegraded) return null;
   const where = meta.pages > 1 ? `${meta.ocrDegradedPages ?? 1}/${meta.pages} trang` : "Ảnh";
-  return `${where} chưa được AI soát lại (dịch vụ AI quá tải); văn bản dưới đây là bản OCR thô, có thể sai chữ — hãy đối chiếu và sửa rồi phân tích lại.`;
+  return `${where} chưa được soát lỗi tự động; văn bản dưới đây có thể sai chữ — hãy kiểm tra và sửa rồi phân tích lại.`;
 }
 
 export const formatBytes = (bytes: number): string =>

@@ -82,7 +82,7 @@ export const NotebookTab: React.FC<{ onOpen: (key: DictKey) => void }> = ({ onOp
     if (rawFavs.length === 0) return;
     const ok = await dialog.confirm({
       title: "Tạo bộ thẻ ôn tập?",
-      message: `Hệ thống sẽ tạo một bộ thẻ mới chứa ${rawFavs.length} từ vựng từ Sổ tay của bạn để ôn tập Flashcard và Spaced Repetition.`,
+      message: `Tạo bộ thẻ mới gồm ${rawFavs.length} từ vựng từ Sổ tay?`,
       confirmLabel: "Tạo bộ thẻ ngay",
     });
     if (!ok) return;

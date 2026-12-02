@@ -370,7 +370,7 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
           <span>
             {path.chaptersDetected
               ? `Đã nhận dạng ${chapters.length} chương theo cấu trúc tài liệu.`
-              : "Không nhận ra chương trong tài liệu, đã chia theo ngày: các chương «Ngày N» tự chia lại theo số ngày, trần thẻ và thẻ đang chọn. Đặt tên riêng cho một chương để giữ nguyên thẻ của nó và gộp được chương sau vào."}
+              : "Không tìm thấy mục lục rõ ràng nên đã chia theo ngày; đặt tên riêng cho chương để cố định nội dung."}
             {skipped.length > 0 && ` Đã bỏ qua: ${skipped.join(", ")}.`}
           </span>
         </p>
@@ -379,7 +379,7 @@ export const PathDraftEditor: React.FC<PathDraftEditorProps> = ({
       {chapters.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 text-body-sm text-on-surface-variant">
-            Đối chiếu lại các mục với nguồn tri thức chuẩn mới nhất (mục mâu thuẫn được đánh dấu trong từng chương).
+            Kiểm tra lại các mục có cảnh báo sai khác.
           </p>
           {/* Lộ trình server trả về bỏ qua: tải lại qua onItemsPatched như mọi thao tác sửa mục để trang giữ một nguồn đúng */}
           <RecheckPathConflictsButton

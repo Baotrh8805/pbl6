@@ -20,11 +20,11 @@ export function DocumentExtractionProgress({ stage, filename, startPage, endPage
         <span aria-hidden="true" className="material-symbols-outlined text-[30px]">document_scanner</span>
       </div>
       <div>
-        <h4 className="text-lg font-bold text-slate-900">Hệ thống đang đọc và bóc tách tài liệu</h4>
+        <h4 className="text-lg font-bold text-slate-900">Đang xử lý tài liệu</h4>
         {filename && <p className="mx-auto mt-2 max-w-lg break-words text-sm font-medium text-blue-800">{filename}</p>}
         {startPage && endPage && <p className="mt-1 text-sm text-blue-700">Trang {startPage} – {endPage}</p>}
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600">
-          Đang OCR, nhận diện cấu trúc bài học và trích xuất từ vựng từ nội dung tài liệu. Tài liệu nhiều trang có thể cần thêm thời gian.
+          Đang trích xuất bài học và từ vựng từ tài liệu. Tài liệu nhiều trang có thể cần thêm thời gian.
         </p>
       </div>
       <ol className="grid gap-3 sm:grid-cols-3 text-left">

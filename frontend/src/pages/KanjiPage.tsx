@@ -78,8 +78,7 @@ export const KanjiPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
           Chữ Hán & Bộ thủ
         </h1>
         <p className="text-body-sm text-on-surface-variant mt-1 max-w-2xl">
-          Tra âm Hán-Việt, bộ thủ, âm On / Kun, mẹo nhớ và từ ví dụ của từng chữ; khám phá 214 bộ thủ để nhớ chữ theo bộ —
-          rồi tạo bộ thẻ chỉ với một nút bấm.
+          Tra cứu chữ Hán, 214 bộ thủ và tạo bộ thẻ ôn tập.
         </p>
       </header>
       )}

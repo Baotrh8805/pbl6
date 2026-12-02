@@ -115,7 +115,7 @@ export const ProfileInfoTab: React.FC = () => {
                 <StatusMessage status={levelStatus} />
             </SectionCard>
 
-            <SectionCard title="Mục tiêu mỗi ngày" description="Số thẻ bạn muốn ôn mỗi ngày; lưu trên trình duyệt này.">
+            <SectionCard title="Mục tiêu mỗi ngày" description="Số thẻ bạn muốn ôn mỗi ngày.">
                 <div role="group" aria-label="Chọn nhanh mục tiêu" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {DAILY_GOAL_PRESETS.map((g) => {
                         const active = g === settings.dailyGoalWords;

@@ -63,7 +63,7 @@ export const DeckExportMenu: React.FC<{ deckId: string }> = ({ deckId }) => {
           </button>
           <label className="flex items-center gap-2 px-3 py-1 text-xs text-on-surface-variant cursor-pointer select-none">
             <input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} className="accent-primary" />
-            CSV kèm dòng tên cột (term, reading, meaning…)
+            CSV kèm dòng tiêu đề cột
           </label>
           <button type="button" role="menuitem" className={item} onClick={() => void download("anki")} disabled={!!busy}>
             <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-primary">style</span>

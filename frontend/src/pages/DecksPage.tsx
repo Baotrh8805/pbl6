@@ -32,7 +32,7 @@ export const DecksPage: React.FC = () => {
   const q = params.get("q") ?? "";
   const folderId = params.get("folderId") ?? "";
   const sortParam = params.get("sort");
-  const sort = isDeckSort(sortParam) ? sortParam : "updated";
+  const sort = isDeckSort(sortParam) ? sortParam : "created";
   const periodParam = params.get("period") ?? "";
   const period = isDeckPeriod(periodParam) ? periodParam : "";
   const dueOnly = params.get("filter") === "due";
@@ -467,7 +467,7 @@ export const DecksPage: React.FC = () => {
             <p className="text-xs text-slate-500 max-w-sm">
               {preset === "due"
                 ? "Tất cả các thẻ đến hạn đã được hoàn thành. Bạn có thể chọn 'Tất cả' để tiếp tục học thẻ mới."
-                : "Tạo một bộ thẻ mới hoặc tải tài liệu lên để hệ thống AI tự động bóc tách từ vựng cho bạn."}
+                : "Tạo bộ thẻ mới hoặc nhập từ vựng từ tài liệu."}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5 mt-2">
               <button

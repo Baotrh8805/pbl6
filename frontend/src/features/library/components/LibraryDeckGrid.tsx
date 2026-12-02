@@ -249,7 +249,6 @@ export const LibraryDeckGrid: React.FC<LibraryDeckGridProps> = ({
         </span>
         Danh sách bộ thẻ ({total})
       </h2>
-      <span className="text-xs text-on-surface-variant hidden sm:inline">Hiển thị kết quả tinh tuyển</span>
     </div>
 
     {decks.length === 0 ? (

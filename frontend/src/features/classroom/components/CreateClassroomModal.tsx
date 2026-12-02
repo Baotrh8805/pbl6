@@ -704,13 +704,13 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                 </div>
                                 <div>
                                     <div className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                                        <span>Công cụ phân bổ bộ thẻ thông minh</span>
+                                        <span>Phân bổ bộ thẻ vào buổi học</span>
                                         <span className="px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[10px]">
                                             Khuyên dùng
                                         </span>
                                     </div>
                                     <p className="text-[11px] text-slate-500 mt-0.5">
-                                        Chọn nhiều bộ thẻ, lọc thư mục & tự động chia đều số lượng thẻ cho {lessons.length} buổi học.
+                                        Chia đều thẻ từ các bộ đã chọn vào {lessons.length} buổi học.
                                     </p>
                                 </div>
                             </div>

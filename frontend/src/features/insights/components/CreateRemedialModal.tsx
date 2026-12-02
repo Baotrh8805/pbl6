@@ -357,9 +357,6 @@ const RemedialWizard: React.FC<
                     )}
                     <fieldset className="space-y-2">
                         <legend className="mb-2 font-semibold">Cách nhóm từ khi chia bài học</legend>
-                        <p className="text-xs leading-relaxed text-slate-500">
-                            Hệ thống phân bổ các từ đã chọn vào số ngày học, rồi tạo bài theo cách nhóm bên dưới. Một nhóm có thể học qua nhiều ngày; một ngày có thể có nhiều bài.
-                        </p>
                         {[...REMEDIAL_GROUP_OPTIONS]
                             .sort((a, b) => Number(b.value === "deck") - Number(a.value === "deck"))
                             .map((opt) => {
@@ -392,13 +389,8 @@ const RemedialWizard: React.FC<
                                     </label>
                                 );
                             })}
-                        {!premium && (
-                            <p className="text-xs text-outline">
-                                Ba cách gom theo cấp, từ loại và chữ Hán dành cho tài khoản Pro còn hiệu lực.
-                            </p>
-                        )}
                         <p className="text-xs leading-relaxed text-slate-500">
-                            Số bài học không giới hạn số ngày học. Lộ trình tự động xếp xen kẽ ôn tập ngắt quãng theo chu kỳ 1, 3, 7, 14 ngày.
+                            Lộ trình tự động xếp xen kẽ ôn tập theo chu kỳ 1, 3, 7, 14 ngày.
                         </p>
                     </fieldset>
                     <Input

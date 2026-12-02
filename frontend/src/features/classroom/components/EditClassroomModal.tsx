@@ -534,7 +534,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                 </div>
                                 <div>
                                     <div className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                                        <span>Công cụ phân bổ bộ thẻ thông minh</span>
+                                        <span>Phân bổ bộ thẻ vào buổi học</span>
                                         <span className="px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[10px]">
                                             Khuyên dùng
                                         </span>

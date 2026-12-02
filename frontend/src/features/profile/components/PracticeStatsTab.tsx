@@ -58,8 +58,7 @@ export const PracticeStatsTab: React.FC = () => {
                             Kết quả luyện tập
                         </h2>
                         <p className="text-body-sm text-on-surface-variant mt-0.5">
-                            Điểm luyện viết kanji, phát âm và trọng âm trong {days} ngày qua. Âm thanh không bao giờ được gửi lên máy chủ,
-                            hệ thống chỉ lưu điểm số.
+                            Điểm luyện viết kanji, phát âm và trọng âm trong {days} ngày qua.
                         </p>
                     </div>
                     <div role="group" aria-label="Khoảng thời gian thống kê" className="inline-flex shrink-0 self-start rounded-lg bg-surface-container-low p-1">

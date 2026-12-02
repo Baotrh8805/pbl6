@@ -161,15 +161,12 @@ export const KpiDetailModal: React.FC<KpiDetailModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Trung Tâm Phân Tích &amp; Tiến Độ Học Tập"
-      subtitle={`Trình độ JLPT ${currentLevel} • Dữ liệu cập nhật theo thời gian thực`}
+      title="Tiến độ học tập"
+      subtitle={`Mục tiêu JLPT ${currentLevel}`}
       icon="analytics"
       size="5xl"
       footer={
-        <div className="flex items-center justify-between w-full">
-          <span className="text-xs text-slate-500">
-            Dữ liệu ghi nhận từ hệ thống lặp lại ngắt quãng (SRS) &amp; phòng thi
-          </span>
+        <div className="flex items-center justify-end w-full">
           <Button variant="ghost" size="sm" onClick={onClose}>
             Đóng
           </Button>
@@ -2321,10 +2318,7 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
               </div>
 
               {/* Footer */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                <span className="text-xs text-slate-500">
-                  Bấm ra vùng ngoài hoặc phím ESC để thu nhỏ lại
-                </span>
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -2445,9 +2439,6 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
                     <p className="text-sm font-bold text-slate-700">
                       Không có bộ thẻ nào được tạo mới hoặc cập nhật trong ngày này
                     </p>
-                    <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                      Bạn có thể tạo thêm bộ thẻ từ vựng hoặc ngữ pháp mới bất kỳ lúc nào để làm phong phú kho kiến thức.
-                    </p>
                     <Button
                       variant="primary"
                       size="sm"
@@ -2469,10 +2460,7 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
               </div>
 
               {/* Footer */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                <span className="text-xs text-slate-500">
-                  Bấm ra vùng ngoài hoặc phím ESC để thu nhỏ lại
-                </span>
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -2604,10 +2592,7 @@ const StreakTabContent: React.FC<StreakTabProps> = ({
               </div>
 
               {/* Footer */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                <span className="text-xs text-slate-500">
-                  Bấm ra vùng ngoài hoặc phím ESC để thu nhỏ lại
-                </span>
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end">
                 <Button
                   variant="secondary"
                   size="sm"

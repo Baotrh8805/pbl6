@@ -96,8 +96,8 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                                 <span className="block font-bold text-slate-900 text-sm">{modeLabel(m)}</span>
                                 <span className="block text-xs text-slate-600 mt-0.5">
                                     {m === "practice"
-                                        ? "Trả lời câu nào thấy ngay đáp án đúng và lời giải của câu đó. Không giới hạn giờ; kết quả không tính vào độ chính xác bài thi."
-                                        : `${SECONDS_PER_QUESTION} giây/câu, sửa đáp án được tới khi nộp. Đáp án đúng và lời giải chỉ hiện sau khi nộp bài. Hết giờ tự nộp; câu bỏ trống tính là sai.`}
+                                        ? "Hiện đáp án ngay sau mỗi câu, không tính giờ."
+                                        : `Tính giờ ${SECONDS_PER_QUESTION} giây/câu, chấm điểm khi nộp bài.`}
                                 </span>
                             </span>
                         </label>

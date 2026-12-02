@@ -56,8 +56,8 @@ export const PathFailedPanel: React.FC<PathFailedPanelProps> = ({
       </div>
       <p className="text-label-sm text-on-surface-variant">
         {overloaded
-          ? "\"Tạo lại\" tải tài liệu lên lần nữa; lượt vừa lỗi do hệ thống không bị trừ vào hạn mức."
-          : "\"Chạy lại\" phân tích lại văn bản đã bóc, không tốn lượt hạn mức; \"Tạo lại\" dùng tài liệu mới (tốn một lượt)."}
+          ? "\"Tạo lại\" để tải tài liệu lên lần nữa."
+          : "Bạn có thể chạy lại trên văn bản hiện có hoặc tải tài liệu khác."}
       </p>
     </div>
   );

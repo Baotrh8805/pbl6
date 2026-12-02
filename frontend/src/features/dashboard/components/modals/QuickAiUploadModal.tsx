@@ -134,7 +134,7 @@ const UploadForm: React.FC<{ formId: string; onSavingChange: (saving: boolean) =
                 onChange={(e) => set("endPage", e.target.value === "" ? undefined : e.target.valueAsNumber)} className={fieldClass} />
             </label>
           </div>
-          <p className="text-xs text-on-surface-variant">Số trang tính từ trang đầu của tệp PDF, bắt đầu từ 1. Để trống để dùng phạm vi mặc định của hệ thống.</p>
+          <p className="text-xs text-on-surface-variant">Để trống nếu muốn xử lý toàn bộ tài liệu.</p>
         </fieldset>
       )}
     </form>

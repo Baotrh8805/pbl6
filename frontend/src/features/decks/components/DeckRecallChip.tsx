@@ -21,7 +21,7 @@ export const DeckRecallChip: React.FC<{ deckId: string; reload?: number }> = ({ 
   return (
     <span
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label-sm font-semibold ${TONE[recallTone(data.avgRecall)]}`}
-      title="Xác suất còn nhớ dự đoán bởi mô hình trí nhớ (HLR) trên các thẻ đã học; thẻ dưới 70 % là 'sắp quên'"
+      title="Ước tính khả năng ghi nhớ các thẻ đã học"
     >
       <span aria-hidden="true" className="material-symbols-outlined text-[16px]">psychology</span>
       {text}

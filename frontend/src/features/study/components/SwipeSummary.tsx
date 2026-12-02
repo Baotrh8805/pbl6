@@ -88,7 +88,7 @@ export const SwipeSummary: React.FC<SwipeSummaryProps> = ({
                 )}
             </div>
             <p className="text-[11px] text-slate-500">
-                Chế độ Lướt thẻ chỉ lưu tạm trong phiên hiện tại, không làm thay đổi lịch sử SRS.
+                Chế độ Lướt thẻ chỉ lưu tạm trong phiên hiện tại, không làm thay đổi lịch ôn tập.
             </p>
         </div>
     );

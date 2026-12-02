@@ -258,10 +258,7 @@ export const QuizSimulatorModal: React.FC<QuizSimulatorModalProps> = ({
                 </div>
 
                 {/* Footer Modal */}
-                <footer className="px-6 py-3.5 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
-                    <span className="text-xs text-slate-500">
-                        Đây là giao diện mô phỏng để bạn xem trước đề trước khi phát hành cho lớp.
-                    </span>
+                <footer className="px-6 py-3.5 bg-white border-t border-slate-200 flex items-center justify-end shrink-0">
                     <button
                         type="button"
                         onClick={onClose}

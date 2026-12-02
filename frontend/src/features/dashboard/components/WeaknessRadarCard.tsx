@@ -114,9 +114,9 @@ export const WeaknessRadarCard: React.FC<WeaknessRadarCardProps> = ({
           <span aria-hidden="true" className="material-symbols-outlined text-emerald-500 text-[24px]">
             task_alt
           </span>
-          <p className="text-xs font-semibold text-slate-800">Không có từ nào bị báo động!</p>
+          <p className="text-xs font-semibold text-slate-800">Chưa có từ nào cần lưu ý</p>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            Bạn đang ghi nhớ rất tốt các bộ thẻ. Các từ gặp khó khăn sẽ tự động được gợi ý tại đây khi ôn tập.
+            Các từ hay quên hoặc sai nhiều sẽ hiện tại đây khi bạn ôn tập.
           </p>
         </div>
       ) : (

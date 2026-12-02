@@ -1195,7 +1195,7 @@ export const StudyPage: React.FC = () => {
                             {isTableMode ? (
                                 <span
                                     className="hidden md:inline-flex items-center gap-1 text-xs text-indigo-700 font-medium px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/70 transition-all shrink-0"
-                                    title="Chế độ Dạng bảng chỉ lưu tạm trong phiên hiện tại, không thay đổi dữ liệu SRS"
+                                    title="Chế độ Dạng bảng chỉ lưu tạm trong phiên hiện tại, không thay đổi lịch ôn tập"
                                 >
                                     <span className="material-symbols-outlined text-[13px] text-indigo-600" aria-hidden="true">
                                         table_chart
@@ -1205,7 +1205,7 @@ export const StudyPage: React.FC = () => {
                             ) : isSwipeMode ? (
                                 <span
                                     className="hidden md:inline-flex items-center gap-1 text-xs text-indigo-700 font-medium px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/70 transition-all shrink-0"
-                                    title="Chế độ Lướt thẻ chỉ lưu tạm trong phiên hiện tại, không thay đổi dữ liệu SRS"
+                                    title="Chế độ Lướt thẻ chỉ lưu tạm trong phiên hiện tại, không thay đổi lịch ôn tập"
                                 >
                                     <span className="material-symbols-outlined text-[13px] text-indigo-600" aria-hidden="true">
                                         swipe
@@ -1215,7 +1215,7 @@ export const StudyPage: React.FC = () => {
                             ) : pendingCount > 0 ? (
                                 <span
                                     className="hidden md:inline-flex items-center gap-1 text-xs text-amber-700 font-medium px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 shadow-2xs transition-all shrink-0"
-                                    title="Đang lưu tiến độ lên máy chủ..."
+                                    title="Đang lưu tiến độ..."
                                 >
                                     <span className="material-symbols-outlined text-[13px] animate-spin text-amber-600" aria-hidden="true">
                                         sync
@@ -1225,7 +1225,7 @@ export const StudyPage: React.FC = () => {
                             ) : (
                                 <span
                                     className="hidden md:inline-flex items-center gap-1 text-xs text-emerald-700 font-medium px-2 py-0.5 rounded-full bg-emerald-50/80 border border-emerald-200/60 transition-all shrink-0"
-                                    title="Đã lưu toàn bộ tiến độ lên máy chủ"
+                                    title="Đã lưu tiến độ học"
                                 >
                                     <span className="material-symbols-outlined text-[13px] text-emerald-600" aria-hidden="true">
                                         cloud_done
@@ -1290,7 +1290,7 @@ export const StudyPage: React.FC = () => {
                                                             ? "bg-white text-blue-700 shadow-xs"
                                                             : "text-slate-600 hover:text-slate-900"
                                                     }`}
-                                                    title="Học sâu theo phương pháp lặp lại ngắt quãng (SRS)"
+                                                    title="Ôn tập theo lịch ghi nhớ thông minh"
                                                 >
                                                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                                                         psychology
@@ -1305,7 +1305,7 @@ export const StudyPage: React.FC = () => {
                                                             ? "bg-white text-blue-700 shadow-xs"
                                                             : "text-slate-600 hover:text-slate-900"
                                                     }`}
-                                                    title="Lướt thẻ nhanh (không lưu tiến trình SRS)"
+                                                    title="Lướt thẻ nhanh (không lưu lịch ôn)"
                                                 >
                                                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                                                         swipe
@@ -1320,7 +1320,7 @@ export const StudyPage: React.FC = () => {
                                                             ? "bg-white text-blue-700 shadow-xs"
                                                             : "text-slate-600 hover:text-slate-900"
                                                     }`}
-                                                    title="Học dạng bảng 4 cột (không lưu tiến trình SRS)"
+                                                    title="Học dạng bảng 4 cột (không lưu lịch ôn)"
                                                 >
                                                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                                                         table_chart

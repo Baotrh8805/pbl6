@@ -146,8 +146,8 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
           </label>
           <p id={audioHelpId} className="text-xs text-on-surface-variant leading-relaxed mt-0.5">
             {canSpeak
-              ? "Trang Học và Kiểm tra sẽ ẩn chữ, tự đọc từ và cách đọc; lật thẻ mới hiện chữ và nghĩa. Hợp để luyện nghe hoặc học khi không nhìn màn hình. Có thể đổi Nghe / Đọc ngay trong phiên học."
-              : "Trình duyệt này không hỗ trợ đọc văn bản (Web Speech API) nên chưa bật được."}
+              ? "Trang Học và Kiểm tra sẽ ẩn chữ, tự đọc từ; lật thẻ mới hiện chữ và nghĩa."
+              : "Thiết bị hoặc trình duyệt này chưa hỗ trợ phát âm tự động."}
           </p>
         </div>
         <button
@@ -171,11 +171,6 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
           />
         </button>
       </div>
-
-      <p className="text-xs text-outline leading-relaxed">
-        Số từ đã học, số thẻ đến hạn, chuỗi ngày học và độ chính xác Quiz được tính tự động từ lịch sử ôn tập và
-        làm bài của bạn.
-      </p>
     </form>
   );
 };

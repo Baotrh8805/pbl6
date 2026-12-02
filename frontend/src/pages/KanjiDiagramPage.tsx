@@ -140,7 +140,12 @@ export const KanjiDiagramPage: React.FC = () => {
   useEffect(() => {
     if (data && modeUrl && data.query === q && data.mode !== modeUrl) go({ mode: data.mode === "word" ? null : data.mode }, true);
   }, [data, modeUrl, q, go]);
-  const hasWord = showWordTab(data?.word?.term ?? null, data?.chars ?? []);
+  const [wordTabByQuery, setWordTabByQuery] = useState<{ q: string; hasWord: boolean }>({ q: "", hasWord: false });
+  const fetchedHasWord = data ? showWordTab(data.word?.term ?? null, data.chars) : null;
+  if (fetchedHasWord !== null && (wordTabByQuery.q !== q || wordTabByQuery.hasWord !== fetchedHasWord)) {
+    setWordTabByQuery({ q, hasWord: fetchedHasWord });
+  }
+  const hasWord = fetchedHasWord ?? (wordTabByQuery.q === q ? wordTabByQuery.hasWord : false);
   const tabs = MODES.filter((m) => m.key !== "word" || hasWord);
   const tabKeys = tabs.map((m) => m.key);
   const selectMode = (m: KanjiDiagramMode) => (m === "word" ? go({ mode: null, k: "" }) : go({ mode: m }));
@@ -345,8 +350,7 @@ export const KanjiDiagramPage: React.FC = () => {
             <span aria-hidden="true" className="material-symbols-outlined text-[40px] text-primary/60">account_tree</span>
             <h2 className="font-title-md text-title-md font-bold text-on-surface">Nhập một chữ Hán, một từ hoặc âm Hán-Việt</h2>
             <p className="text-body-sm text-on-surface-variant max-w-xl">
-              Sơ đồ vẽ chữ ở giữa, thành phần cấu tạo bên trái (bộ thủ viền đỏ, phần chỉ âm nối bằng mũi tên xanh lá) và họ chữ cùng chỉ âm
-              bên phải. Bấm một chữ để xem chi tiết ở bảng bên; bấm dấu + để mở thêm liên kết; cuộn chuột để phóng to, kéo để di chuyển.
+              Nhập chữ Hán, từ vựng hoặc âm Hán–Việt để xem sơ đồ cấu tạo và từ ghép liên quan.
             </p>
           </div>
         )}

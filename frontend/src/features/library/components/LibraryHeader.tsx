@@ -51,7 +51,6 @@ export const SaveSuccessToast: React.FC<SaveSuccessToastProps> = ({ message, onO
     </span>
     <div className="text-sm">
       <p className="font-semibold">{message}</p>
-      <p className="text-xs text-on-primary/80">Bạn có thể bắt đầu ôn luyện ngay bây giờ.</p>
     </div>
     <button
       type="button"

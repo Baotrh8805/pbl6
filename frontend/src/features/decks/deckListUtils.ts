@@ -5,12 +5,12 @@ import type { Review } from "../../lib/srs.ts";
 import { isDue } from "../../lib/srs.ts";
 import { withinDays } from "../../lib/timeLabel.ts";
 
-export type DeckSort = "updated" | "created" | "title" | "level" | "cards";
+export type DeckSort = "updated" | "created" | "oldest" | "title" | "level" | "cards";
 export type DeckPeriod = "" | "today" | "7d" | "30d";
 
 export const DECK_SORTS: { value: DeckSort; label: string }[] = [
-    { value: "updated", label: "Mới cập nhật" },
-    { value: "created", label: "Mới tạo" },
+    { value: "created", label: "Mới nhất → Cũ nhất" },
+    { value: "oldest", label: "Cũ nhất → Mới nhất" },
     { value: "title", label: "Tên A → Z" },
     { value: "level", label: "Cấp N5 → N1" },
     { value: "cards", label: "Nhiều thẻ nhất" },
@@ -67,6 +67,13 @@ export function sortStudyItems<T extends StudyListItem>(
     switch (sort) {
         case "created":
             out.sort((a, b) => ts(b.createdAt) - ts(a.createdAt) || byUpdated(a, b));
+            break;
+        case "oldest":
+            out.sort(
+                (a, b) =>
+                    (ts(a.createdAt) || Number.MAX_SAFE_INTEGER) - (ts(b.createdAt) || Number.MAX_SAFE_INTEGER) ||
+                    ts(deckUpdatedAt(a)) - ts(deckUpdatedAt(b))
+            );
             break;
         case "title":
             out.sort((a, b) => a.title.localeCompare(b.title, "vi") || byUpdated(a, b));

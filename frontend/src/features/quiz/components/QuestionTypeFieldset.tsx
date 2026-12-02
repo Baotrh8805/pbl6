@@ -157,7 +157,7 @@ export const QuestionTypeFieldset: React.FC<QuestionTypeFieldsetProps> = ({
             {canGenerate && status !== "unavailable" && (
                 <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-surface-container-high p-space-sm">
                     <p className="text-body-sm text-on-surface-variant">
-                        Bạn sửa được bộ thẻ này: dùng AI tìm chữ Hán giống hình và từ đồng âm cho các thẻ để mở thêm loại câu hỏi.
+                        Tìm chữ Hán giống hình và từ đồng âm để mở thêm dạng câu hỏi.
                     </p>
                     <Button
                         type="button"

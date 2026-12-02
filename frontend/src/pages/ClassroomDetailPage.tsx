@@ -610,10 +610,7 @@ export const ClassroomDetailPage: React.FC = () => {
                 <div className="space-y-4">
                     {/* Header tác vụ tab lộ trình */}
                     {classroom.isOwner && (
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/60 p-3 px-4 rounded-2xl border border-blue-100">
-                            <span className="text-xs text-blue-900 font-medium">
-                                Bạn là giáo viên. Bạn có thể thêm buổi học, tạo bài kiểm tra riêng (30 câu) hoặc theo dõi tiến độ.
-                            </span>
+                        <div className="flex flex-wrap items-center justify-end gap-2 bg-blue-50/60 p-3 px-4 rounded-2xl border border-blue-100">
                             <div className="flex items-center gap-2 shrink-0">
                                 <button
                                     type="button"

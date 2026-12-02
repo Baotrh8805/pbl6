@@ -4,11 +4,11 @@ import { DECK_PERIODS, DECK_SORTS, type DeckPeriod, type DeckSort } from "../dec
 
 const levelOptions: FilterOption[] = [
   { value: "", label: "Mọi trình độ (N5 - N1)", icon: "school" },
-  { value: "N5", label: "JLPT N5 (Sơ cấp)", icon: "looks_5", iconColor: "text-emerald-600" },
-  { value: "N4", label: "JLPT N4 (Sơ trung cấp)", icon: "looks_4", iconColor: "text-teal-600" },
-  { value: "N3", label: "JLPT N3 (Trung cấp)", icon: "looks_3", iconColor: "text-blue-600" },
-  { value: "N2", label: "JLPT N2 (Trung cao cấp)", icon: "looks_two", iconColor: "text-indigo-600" },
-  { value: "N1", label: "JLPT N1 (Cao cấp)", icon: "looks_one", iconColor: "text-purple-600" },
+  { value: "N5", label: "JLPT N5 (Sơ cấp)", badge: "N5", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  { value: "N4", label: "JLPT N4 (Sơ trung cấp)", badge: "N4", badgeClass: "bg-teal-50 text-teal-700 border-teal-200" },
+  { value: "N3", label: "JLPT N3 (Trung cấp)", badge: "N3", badgeClass: "bg-blue-50 text-blue-700 border-blue-200" },
+  { value: "N2", label: "JLPT N2 (Trung cao cấp)", badge: "N2", badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  { value: "N1", label: "JLPT N1 (Cao cấp)", badge: "N1", badgeClass: "bg-purple-50 text-purple-700 border-purple-200" },
 ];
 
 const periodOptions = DECK_PERIODS.map((option) => ({
@@ -16,7 +16,7 @@ const periodOptions = DECK_PERIODS.map((option) => ({
 }));
 
 const sortIcons: Record<DeckSort, string> = {
-  updated: "update", created: "add_circle", title: "sort_by_alpha", level: "trending_up", cards: "style",
+  updated: "update", created: "add_circle", oldest: "history", title: "sort_by_alpha", level: "trending_up", cards: "style",
 };
 const sortOptions = DECK_SORTS.map((option) => ({ ...option, icon: sortIcons[option.value] }));
 const folderSortOptions = sortOptions.filter((option) => option.value !== "cards");

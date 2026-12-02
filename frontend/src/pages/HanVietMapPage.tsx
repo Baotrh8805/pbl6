@@ -225,9 +225,9 @@ export const HanVietMapPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             <span aria-hidden="true" className="material-symbols-outlined text-[36px]">hub</span>
           </div>
           <div className="space-y-1">
-            <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface">Khám phá sức mạnh từ gốc Hán–Việt</h2>
+            <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface">Tra cứu theo âm Hán–Việt</h2>
             <p className="text-body-sm text-on-surface-variant max-w-lg mx-auto">
-              Hơn 70% từ vựng tiếng Nhật có gốc Hán-Việt tương đồng. Nhập một âm Hán-Việt để xem ngay sơ đồ mạng lưới chữ Hán và các từ vựng phái sinh từ âm đó!
+              Nhập một âm Hán–Việt để xem các chữ Hán và từ ghép liên quan.
             </p>
           </div>
           <div className="flex flex-col items-center gap-2 pt-2">

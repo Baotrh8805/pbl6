@@ -5,6 +5,8 @@ export interface FilterOption<T extends string = string> {
   label: string;
   icon?: string;
   iconColor?: string;
+  badge?: string;
+  badgeClass?: string;
 }
 
 export interface FilterDropdownProps<T extends string = string> {
@@ -99,7 +101,16 @@ export function FilterDropdown<T extends string = string>({
         }`}
       >
         <span className="flex items-center gap-1.5 min-w-0">
-          {(selectedOption?.icon || icon) && (
+          {selectedOption?.badge ? (
+            <span
+              aria-hidden="true"
+              className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-[10px] font-extrabold leading-none tracking-tight border shrink-0 ${
+                selectedOption.badgeClass || "bg-slate-100 text-slate-700 border-slate-200"
+              }`}
+            >
+              {selectedOption.badge}
+            </span>
+          ) : (selectedOption?.icon || icon) && (
             <span
               aria-hidden="true"
               translate="no"
@@ -155,7 +166,16 @@ export function FilterDropdown<T extends string = string>({
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0 pr-2">
-                  {opt.icon && (
+                  {opt.badge ? (
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-[10px] font-extrabold leading-none tracking-tight border shrink-0 ${
+                        opt.badgeClass || "bg-slate-100 text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      {opt.badge}
+                    </span>
+                  ) : opt.icon && (
                     <span
                       aria-hidden="true"
                       translate="no"

@@ -46,7 +46,7 @@ export const FoldersPage: React.FC = () => {
   const periodParam = params.get("period");
   const period = isDeckPeriod(periodParam) ? periodParam : "";
   const sortParam = params.get("sort");
-  const sort = isDeckSort(sortParam) && (folderId || sortParam !== "cards") ? sortParam : "updated";
+  const sort = isDeckSort(sortParam) && (folderId || sortParam !== "cards") ? sortParam : "created";
   const isFiltered = Boolean(qParam.trim() || levelParam || period);
 
   // Tăng để tải lại dữ liệu
