@@ -44,6 +44,8 @@ export interface KeyInput {
 
 export interface KeyState {
     revealed: boolean;
+    /** Thẻ hiện tại đã được lật ít nhất 1 lần (cho phép chấm điểm kể cả khi lật lại mặt đầu). */
+    hasFlipped?: boolean;
     /** Chế độ Nghe đang chờ cú bấm "Bắt đầu nghe". */
     audioGate: boolean;
     /** Chế độ "Lướt thẻ": 1/← = Chưa thuộc, 2/→ = Thuộc rồi, Space/Enter/↑/↓ = Lật thẻ. */
@@ -108,8 +110,8 @@ export const studyKeyAction = (e: KeyInput, s: KeyState): StudyKeyAction | null 
     }
     const grade = DIGIT_GRADES[e.key] || CODE_GRADES[e.code];
     if (grade && !e.repeat) {
-        // Chưa lật thẻ thì không cho chọn 1, 2, 3, 4 để chấm điểm
-        if (!s.revealed) return null;
+        // Chưa lật thẻ lần nào thì không cho chọn 1, 2, 3, 4 để chấm điểm
+        if (!(s.hasFlipped ?? s.revealed)) return null;
         return { kind: "grade", grade };
     }
     return null;

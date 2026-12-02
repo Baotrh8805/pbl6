@@ -68,6 +68,8 @@ export function runStudyChecks(assert: Assert) {
   assert(studyKeyAction(key(" "), { ...hidden, audioGate: true })?.kind === "openAudio", "Space ở cổng Nghe = mở cổng");
   const oneHidden = studyKeyAction(key("1"), hidden);
   assert(oneHidden === null, "Chưa lật: không cho chọn 1-4 chấm điểm");
+  const oneFlippedBack = studyKeyAction(key("1"), { ...hidden, hasFlipped: true });
+  assert(oneFlippedBack?.kind === "grade" && oneFlippedBack.grade === "again", "Đã lật rồi lật lại mặt đầu thì phím 1 vẫn chấm được");
   const four = studyKeyAction(key("4"), shown);
   assert(four?.kind === "grade" && four.grade === "easy", "Đã lật: 4 = Dễ");
   assert(studyKeyAction(key("z"), hidden)?.kind === "undo", "Z = hoàn tác");

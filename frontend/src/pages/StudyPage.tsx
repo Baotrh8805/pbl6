@@ -190,6 +190,7 @@ export const StudyPage: React.FC = () => {
     const [queueState, setQueueState] = useState<QueueState | null>(null);
     const live = queueState?.key === queueKey ? queueState : null;
     const [revealed, setRevealed] = useState(false);
+    const [hasFlipped, setHasFlipped] = useState(false);
     const [notice, setNotice] = useState("");
     const { enqueue, pendingCount, lastError, clearError } = useReviewQueue();
     const saveError = lastError;
@@ -345,7 +346,7 @@ export const StudyPage: React.FC = () => {
 
     const handleSwitchStudyMode = (nextMode: StudyMode) => {
         if (retrySwipe || nextMode === studyMode || (nextMode === "deep" && deepLocked)) return;
-        setRevealed(false);
+        resetCardFlip();
         setNotice("");
         if (nextMode === "swipe") {
             stopAudio();
@@ -480,7 +481,19 @@ export const StudyPage: React.FC = () => {
         }
     }, [queueState]);
 
-    const reveal = () => setRevealed(true);
+    const reveal = () => {
+        setRevealed(true);
+        setHasFlipped(true);
+    };
+    const toggleReveal = () =>
+        setRevealed((r) => {
+            if (!r) setHasFlipped(true);
+            return !r;
+        });
+    const resetCardFlip = () => {
+        setRevealed(false);
+        setHasFlipped(false);
+    };
 
     const grade = (g: Grade) => {
         if (!current || !live) return;
@@ -499,7 +512,7 @@ export const StudyPage: React.FC = () => {
         // 1. Phản hồi giao diện ngay lập tức (0ms - Optimistic UI)
         setNotice("");
         clearError();
-        setRevealed(false);
+        resetCardFlip();
         const entry: UndoEntry = { cardId: current.id, term: current.term, ids: live.ids, stats: live.stats };
         setQueueState((s) =>
             s === null || s.key !== live.key
@@ -539,7 +552,7 @@ export const StudyPage: React.FC = () => {
             const d = dropTop(s);
             return d && d !== s ? { ...d, ids: top.ids, stats: top.stats } : s;
         });
-        setRevealed(false);
+        resetCardFlip();
         clearError();
         setNotice(`Đã hoàn tác: ${top.term}`);
         setTurn((t) => t + 1);
@@ -557,7 +570,7 @@ export const StudyPage: React.FC = () => {
     const markSwipe = (result: "known" | "unknown") => {
         if (!current || !swipeSession) return;
         setNotice("");
-        setRevealed(false);
+        resetCardFlip();
         const now = Date.now();
         const entry: SwipeUndoEntry = { cardId: current.id, term: current.term, result };
         setSwipeSessionState((prev) => {
@@ -590,7 +603,7 @@ export const StudyPage: React.FC = () => {
                 lastAt: Date.now(),
             };
         });
-        setRevealed(false);
+        resetCardFlip();
         setNotice(`Đã hoàn tác: ${top.term}`);
         setTurn((t) => t + 1);
     };
@@ -601,7 +614,7 @@ export const StudyPage: React.FC = () => {
             ? shuffleIds(swipeSession.unknownIds)
             : [...swipeSession.unknownIds];
         setSwipeSessionState(buildSwipeSession(fetchKey, ids, swipeSession.round + 1, retrySwipe));
-        setRevealed(false);
+        resetCardFlip();
         setNotice("");
     };
 
@@ -609,7 +622,7 @@ export const StudyPage: React.FC = () => {
         const initialIds = retrySwipe?.initialIds ?? swipeAllIds;
         const ids = isShuffled && initialIds.length > 1 ? shuffleIds(initialIds) : initialIds;
         setSwipeSessionState(buildSwipeSession(fetchKey, ids, 1, retrySwipe));
-        setRevealed(false);
+        resetCardFlip();
         setNotice("");
     };
 
@@ -617,7 +630,7 @@ export const StudyPage: React.FC = () => {
         if (initialIds.length === 0) return;
         const ids = isShuffled && initialIds.length > 1 ? shuffleIds(initialIds) : initialIds;
         setSwipeSessionState(buildSwipeSession(fetchKey, ids, 1, { sessionKey: queueKey, initialIds }));
-        setRevealed(false);
+        resetCardFlip();
         setNotice("");
         stopAudio();
         window.scrollTo(0, 0);
@@ -666,7 +679,7 @@ export const StudyPage: React.FC = () => {
         } else {
             setQueueState((s) => (s ? { ...s, ids: newIds } : s));
         }
-        setRevealed(false);
+        resetCardFlip();
         setTurn((t) => t + 1);
         shownAt.current = performance.now();
     };
@@ -692,7 +705,7 @@ export const StudyPage: React.FC = () => {
         } else {
             setQueueState((s) => (s ? { ...s, ids: newIds } : s));
         }
-        setRevealed(false);
+        resetCardFlip();
         setTurn((t) => t + 1);
         shownAt.current = performance.now();
     };
@@ -704,7 +717,7 @@ export const StudyPage: React.FC = () => {
             // bỏ qua: hàng đợi mới vẫn được dựng bên dưới
         }
         if (data) setQueueState(freshQueue(data));
-        setRevealed(false);
+        resetCardFlip();
         setNotice("");
     };
 
@@ -725,7 +738,7 @@ export const StudyPage: React.FC = () => {
             if (optionsMenuOpen) return;
             const el = e.target as HTMLElement | null;
             if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-            const action = studyKeyAction(e, { revealed, audioGate: audioOnly && !listening, swipeMode: isSwipeMode });
+            const action = studyKeyAction(e, { revealed, hasFlipped, audioGate: audioOnly && !listening, swipeMode: isSwipeMode });
             if (!action) return;
             if (isTableMode && action.kind !== "shuffle" && action.kind !== "help") return;
             if (action.kind === "edit" && (!current || !currentDeckId || !canEditCurrent)) return;
@@ -774,7 +787,7 @@ export const StudyPage: React.FC = () => {
                     setRevealed(false);
                     break;
                 case "grade":
-                    if (current && revealed && !isSwipeMode) void grade(action.grade);
+                    if (current && hasFlipped && !isSwipeMode) void grade(action.grade);
                     break;
                 case "swipeMark":
                     if (current && isSwipeMode) markSwipe(action.result);
@@ -787,8 +800,8 @@ export const StudyPage: React.FC = () => {
         return () => window.removeEventListener("keydown", onKey);
     });
 
-    // Vuốt: Học sâu chỉ vuốt khi đã lật (trái = Lại, phải = Tốt); Lướt thẻ vuốt tự do; Dạng bảng tắt vuốt.
-    const swipe = useSwipe(!isTableMode && (isSwipeMode || revealed) && practice === null && editingCard === null, (g) => {
+    // Vuốt: Học sâu vuốt khi đã lật ít nhất 1 lần (trái = Lại, phải = Tốt); Lướt thẻ vuốt tự do; Dạng bảng tắt vuốt.
+    const swipe = useSwipe(!isTableMode && (isSwipeMode || hasFlipped) && practice === null && editingCard === null, (g) => {
         if (isSwipeMode) {
             markSwipe(g === "again" ? "unknown" : "known");
         } else {
@@ -1674,7 +1687,7 @@ export const StudyPage: React.FC = () => {
                     onClick={() => {
                         if (swipe.consumeDrag() || audioGate) return;
                         if (window.getSelection()?.toString().trim()) return;
-                        setRevealed((r) => !r);
+                        toggleReveal();
                     }}
                     style={dx ? { transform: `translateX(${dx}px) rotate(${Math.max(-8, Math.min(8, dx / 20))}deg)` } : undefined}
                     className={`relative p-6 md:p-8 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow text-center touch-pan-y min-h-[400px] md:min-h-[440px] flex flex-col ${
@@ -2058,7 +2071,7 @@ export const StudyPage: React.FC = () => {
 
                         <button
                             type="button"
-                            onClick={() => setRevealed((r) => !r)}
+                            onClick={toggleReveal}
                             className="hidden sm:inline-flex py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-label-md font-semibold transition-all shadow-xs items-center justify-center gap-1.5 cursor-pointer"
                             title="Lật thẻ để xem nghĩa (Space / ↑ / ↓)"
                         >
@@ -2082,7 +2095,7 @@ export const StudyPage: React.FC = () => {
                             </span>
                         </button>
                     </div>
-                ) : revealed && (
+                ) : (
                     <div className="grid grid-cols-4 gap-2.5">
                         {GRADES.map((g) => {
                             const interval = current ? estimateNextInterval(effectiveReviewOf(current.id), g.grade) : null;
@@ -2090,8 +2103,14 @@ export const StudyPage: React.FC = () => {
                                 <button
                                     key={g.grade}
                                     type="button"
+                                    disabled={!hasFlipped}
+                                    title={!hasFlipped ? "Lật thẻ ít nhất 1 lần để chấm điểm" : undefined}
                                     onClick={() => void grade(g.grade)}
-                                    className={`py-2.5 px-1.5 rounded-xl font-label-md font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 transition-all shadow-xs hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 flex flex-col items-center justify-center gap-1 min-h-[68px] ${g.buttonClassName}`}
+                                    className={`py-2.5 px-1.5 rounded-xl font-label-md font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 transition-all shadow-xs flex flex-col items-center justify-center gap-1 min-h-[68px] ${
+                                        hasFlipped
+                                            ? "hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                                            : "opacity-45 cursor-not-allowed"
+                                    } ${g.buttonClassName}`}
                                 >
                                     <span className="text-base font-bold leading-tight">{g.label}</span>
                                     {interval && (
