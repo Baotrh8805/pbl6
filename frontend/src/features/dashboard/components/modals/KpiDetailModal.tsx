@@ -687,7 +687,7 @@ const ReviewsTabContent: React.FC<ReviewsTabProps> = ({
             Bộ Thẻ Đang Đợi Bạn Ôn
           </h4>
           <span className="text-xs text-slate-500">
-            Thẻ đến hạn theo giải thuật ngắt quãng SRS
+            Thẻ đến hạn
           </span>
         </div>
 

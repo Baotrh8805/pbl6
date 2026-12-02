@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { isAxiosError } from "axios";
+import { useDialog } from "@/components/ui/dialogContext";
 import {
     createQuizAttempt,
     fetchOpenQuizAttempt,
@@ -71,6 +72,8 @@ const QuizPageSkeleton: React.FC = () => (
 
 export const QuizPage: React.FC = () => {
     const { deckId = "" } = useParams(); // server kiểm quyền bộ thẻ, sai thì 404
+    const navigate = useNavigate();
+    const dialog = useDialog();
     const [params, setParams] = useSearchParams();
     const attemptParam = params.get("attempt");
     // E5 – chế độ chỉ nghe (cài đặt hoặc ?mode=audio): chốt lúc mở trang vì setParams({ attempt }) bên dưới xoá ?mode=.
@@ -97,7 +100,6 @@ export const QuizPage: React.FC = () => {
     const [deadline, setDeadline] = useState(0);
     const [now, setNow] = useState(() => Date.now());
     const [saveState, setSaveState] = useState<SaveState>("saved");
-    const [confirmSubmit, setConfirmSubmit] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
@@ -171,7 +173,6 @@ export const QuizPage: React.FC = () => {
             const remainMs = Date.parse(state.expiresAt) - Date.parse(state.serverNow) - GRACE_SECONDS * 1000;
             setDeadline(Date.now() + remainMs);
         }
-        setConfirmSubmit(false);
         setError("");
         setNotice("");
         failedCards.current.clear();
@@ -469,13 +470,67 @@ export const QuizPage: React.FC = () => {
     const display = questionDisplay(current);
     const mixedTypes = new Set(attempt.questions.map((q) => q.type)).size > 1;
 
+    const handleExitQuiz = async () => {
+        const ok = await dialog.confirm({
+            title: "Thoát khỏi bài quiz?",
+            message: (
+                <span>
+                    Tiến độ hiện tại ({answeredCount}/{total} câu đã trả lời) vẫn được lưu lại để bạn làm tiếp sau.
+                </span>
+            ),
+            confirmLabel: "Thoát ngay",
+            cancelLabel: "Làm tiếp",
+            tone: "warning",
+        });
+        if (!ok) return;
+        navigate(pathId ? `/roadmap/${encodeURIComponent(pathId)}` : `/decks/${deckId}`);
+    };
+
+    const handleEarlySubmit = async () => {
+        if (unanswered === 0 && isExam) {
+            void finish();
+            return;
+        }
+        const ok = await dialog.confirm({
+            title: "Nộp bài sớm?",
+            message:
+                unanswered > 0 ? (
+                    <span>
+                        Bạn đã trả lời <strong>{answeredCount}/{total}</strong> câu. Còn{" "}
+                        <strong>{unanswered}</strong> câu chưa làm sẽ được tính là sai. Bạn có chắc muốn nộp bài ngay không?
+                    </span>
+                ) : (
+                    <span>
+                        Bạn đã trả lời tất cả <strong>{total}</strong> câu hỏi. Xác nhận nộp bài và xem kết quả?
+                    </span>
+                ),
+            confirmLabel: "Nộp bài ngay",
+            cancelLabel: "Làm tiếp",
+            tone: unanswered > 0 ? "warning" : "info",
+        });
+        if (!ok) return;
+        void finish();
+    };
+
     return (
         <section className={`${shell} pb-28`}>
             <div className="max-w-2xl mx-auto flex flex-col gap-space-lg">
                 <div className="flex items-center justify-between gap-2 text-label-md text-on-surface-variant">
-                    <span>
-                        Câu {index + 1}/{total} · {modeLabel(attempt.mode)}
-                    </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => void handleExitQuiz()}
+                            disabled={busy}
+                            aria-label="Thoát bài quiz"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                        >
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
+                            <span>Thoát</span>
+                        </button>
+                        <span className="truncate">
+                            Câu {index + 1}/{total} · {modeLabel(attempt.mode)}
+                        </span>
+                    </div>
                     {isExam ? (
                         <>
                             {/* role="timer" không tự đọc mỗi giây; chỉ báo cho screen reader ở vài mốc. */}
@@ -626,11 +681,6 @@ export const QuizPage: React.FC = () => {
                     </p>
                 )}
 
-                {confirmSubmit && unanswered > 0 && (
-                    <p role="alert" className="text-label-md text-error">
-                        Còn {unanswered} câu chưa làm (tính là sai). Bấm "Nộp bài" lần nữa để nộp.
-                    </p>
-                )}
                 {notice && (
                     <p role="status" className="text-label-md rounded-lg bg-primary/10 p-space-sm">
                         {notice}
@@ -664,10 +714,7 @@ export const QuizPage: React.FC = () => {
                             {isLast ? (
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        if (unanswered > 0 && !confirmSubmit) setConfirmSubmit(true);
-                                        else void finish();
-                                    }}
+                                    onClick={() => void handleEarlySubmit()}
                                     disabled={busy}
                                     className={primaryBtn}
                                 >
@@ -677,10 +724,7 @@ export const QuizPage: React.FC = () => {
                                 <div className="flex gap-space-sm">
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            if (unanswered > 0 && !confirmSubmit) setConfirmSubmit(true);
-                                            else void finish();
-                                        }}
+                                        onClick={() => void handleEarlySubmit()}
                                         disabled={busy}
                                         className={secondaryBtn}
                                     >
@@ -694,7 +738,7 @@ export const QuizPage: React.FC = () => {
                         </>
                     ) : (
                         <>
-                            <span className="text-label-sm text-on-surface-variant">
+                            <span className="hidden sm:inline text-label-sm text-on-surface-variant">
                                 {feedback
                                     ? "Xem lời giải rồi sang câu tiếp"
                                     : current.inputMode === "typing"
@@ -706,20 +750,30 @@ export const QuizPage: React.FC = () => {
                                     {busy ? "Đang chấm..." : "Xem kết quả"}
                                 </button>
                             ) : (
-                                <button
-                                    ref={nextRef}
-                                    type="button"
-                                    onClick={() =>
-                                        setIndex((i) => {
-                                            const n = attempt.questions.findIndex((q, k) => k > i && answers[q.cardId] === undefined);
-                                            return n >= 0 ? n : Math.min(total - 1, i + 1);
-                                        })
-                                    }
-                                    disabled={!feedback || isLast}
-                                    className={primaryBtn}
-                                >
-                                    Câu tiếp
-                                </button>
+                                <div className="flex items-center gap-space-sm ml-auto">
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleEarlySubmit()}
+                                        disabled={busy}
+                                        className={secondaryBtn}
+                                    >
+                                        {busy ? "Đang nộp..." : "Nộp bài sớm"}
+                                    </button>
+                                    <button
+                                        ref={nextRef}
+                                        type="button"
+                                        onClick={() =>
+                                            setIndex((i) => {
+                                                const n = attempt.questions.findIndex((q, k) => k > i && answers[q.cardId] === undefined);
+                                                return n >= 0 ? n : Math.min(total - 1, i + 1);
+                                            })
+                                        }
+                                        disabled={!feedback || isLast}
+                                        className={primaryBtn}
+                                    >
+                                        Câu tiếp
+                                    </button>
+                                </div>
                             )}
                         </>
                     )}
