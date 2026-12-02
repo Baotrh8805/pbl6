@@ -30,11 +30,25 @@ export const NotificationBell: React.FC = () => {
   const box = useRef<HTMLDivElement>(null);
   const isInitialRef = useRef(true);
   const seenIdsRef = useRef<Set<number>>(new Set());
+  const pendingReadIdsRef = useRef<Set<number>>(new Set());
+  const pendingReadAllRef = useRef(false);
 
   const load = useCallback(() => {
     fetchNotifications()
       .then((f) => {
-        setFeed(f);
+        const mergedItems = f.items.map((it) => {
+          if (!it.readAt && (pendingReadAllRef.current || pendingReadIdsRef.current.has(it.id))) {
+            return { ...it, readAt: new Date().toISOString() };
+          }
+          return it;
+        });
+        const pendingUnreadDelta = f.items.filter(
+          (it) => !it.readAt && (pendingReadAllRef.current || pendingReadIdsRef.current.has(it.id))
+        ).length;
+        setFeed({
+          items: mergedItems,
+          unread: Math.max(0, f.unread - pendingUnreadDelta),
+        });
         setError(null);
 
         // Báo ngay lập tức khi có thông báo kiểm duyệt / khoá bình luận mới đến
@@ -110,8 +124,19 @@ export const NotificationBell: React.FC = () => {
 
   const openItem = async (id: number, to?: string, unread?: boolean) => {
     if (unread) {
-      setFeed((f) => ({ unread: Math.max(0, f.unread - 1), items: f.items.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)) }));
-      void markNotificationRead(id).catch(() => {});
+      pendingReadIdsRef.current.add(id);
+      const nowIso = new Date().toISOString();
+      setFeed((f) => ({
+        unread: Math.max(0, f.unread - 1),
+        items: f.items.map((n) => (n.id === id ? { ...n, readAt: n.readAt ?? nowIso } : n)),
+      }));
+      try {
+        await markNotificationRead(id);
+      } catch {
+        // Nếu lỗi mạng, bỏ khỏi pending để lần load sau đồng bộ lại từ server.
+      } finally {
+        pendingReadIdsRef.current.delete(id);
+      }
     }
     if (to) {
       setOpen(false);
@@ -120,8 +145,19 @@ export const NotificationBell: React.FC = () => {
   };
 
   const readAll = async () => {
-    setFeed((f) => ({ unread: 0, items: f.items.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })) }));
-    void markAllNotificationsRead().catch(() => {});
+    pendingReadAllRef.current = true;
+    const nowIso = new Date().toISOString();
+    setFeed((f) => ({
+      unread: 0,
+      items: f.items.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })),
+    }));
+    try {
+      await markAllNotificationsRead();
+    } catch {
+      // Bỏ qua nếu lỗi mạng; lần load sau sẽ đồng bộ lại.
+    } finally {
+      pendingReadAllRef.current = false;
+    }
   };
 
   return (
@@ -160,7 +196,7 @@ export const NotificationBell: React.FC = () => {
         <div
           role="dialog"
           aria-label="Thông báo"
-          className="fixed right-gutter-mobile top-[4.5rem] w-[calc(100%-2rem)] max-w-[360px] sm:absolute sm:right-0 sm:top-auto sm:mt-2 sm:w-[360px] max-h-[70vh] overflow-y-auto rounded-2xl border border-surface-container-high bg-surface-container-lowest shadow-lg z-50"
+          className="fixed right-gutter-mobile top-[4.5rem] w-[calc(100%-2rem)] max-w-[360px] sm:absolute sm:right-0 sm:top-auto sm:mt-2 sm:w-[360px] max-h-[70vh] overflow-y-auto overflow-x-hidden rounded-2xl border border-surface-container-high bg-surface-container-lowest shadow-lg z-50"
         >
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-surface-container-high">
             <span className="font-semibold text-on-surface">Thông báo</span>
@@ -181,10 +217,19 @@ export const NotificationBell: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void openItem(n.id, d.to, unread)}
-                    className={`w-full text-left px-4 py-3 hover:bg-surface-container-low transition-colors ${unread ? "bg-primary-fixed/30" : ""}`}
+                    className={`w-full min-w-0 text-left px-4 py-3 hover:bg-surface-container-low transition-colors cursor-pointer flex items-start gap-2.5 ${unread ? "bg-primary-fixed/30" : ""}`}
                   >
-                    <p className={`text-body-sm ${unread ? "font-semibold text-on-surface" : "text-on-surface-variant"}`}>{d.text}</p>
-                    <p className="text-label-sm text-outline mt-0.5">{timeAgo(n.createdAt)}</p>
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${unread ? "bg-primary" : "bg-transparent"}`}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-body-sm break-words [overflow-wrap:anywhere] whitespace-normal ${unread ? "font-semibold text-on-surface" : "text-on-surface-variant"}`}>{d.text}</p>
+                      <p className="text-label-sm text-outline mt-0.5">
+                        {timeAgo(n.createdAt)}
+                        {!unread && " · Đã xem"}
+                      </p>
+                    </div>
                   </button>
                 </li>
               );
