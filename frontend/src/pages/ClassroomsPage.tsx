@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { ProBadge } from "@/components/ui/ProBadge";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { fetchMyTeachingClassrooms, fetchMyEnrolledClassrooms } from "@/services/classroomService";
@@ -158,7 +159,9 @@ export const ClassroomsPage: React.FC = () => {
                     }`}
                 >
                     <span className="material-symbols-outlined text-[18px]">menu_book</span>
-                    <span>Lớp đang theo học ({enrolledList.length})</span>
+                    <span>
+                        Lớp đang theo học{loading ? "" : ` (${enrolledList.length})`}
+                    </span>
                 </button>
 
                 {isPremium && (
@@ -172,16 +175,25 @@ export const ClassroomsPage: React.FC = () => {
                         }`}
                     >
                         <span className="material-symbols-outlined text-[18px]">co_present</span>
-                        <span>Lớp tôi giảng dạy ({teachingList.length})</span>
+                        <span>
+                            Lớp tôi giảng dạy{loading ? "" : ` (${teachingList.length})`}
+                        </span>
                     </button>
                 )}
             </div>
 
             {/* Danh sách lớp */}
             {loading ? (
-                <div className="py-16 text-center text-slate-400 space-y-2">
-                    <span className="material-symbols-outlined text-[36px] animate-spin text-blue-600">sync</span>
-                    <p className="text-xs">Đang tải danh sách lớp học...</p>
+                <div
+                    role="status"
+                    aria-busy="true"
+                    aria-label="Đang tải danh sách lớp học"
+                    className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+                >
+                    {Array.from({ length: 6 }, (_, i) => (
+                        <ClassroomCardSkeleton key={i} />
+                    ))}
+                    <span className="sr-only">Đang tải danh sách lớp học...</span>
                 </div>
             ) : currentList.length === 0 ? (
                 <div className="py-16 px-4 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-white space-y-4">
@@ -279,3 +291,27 @@ export const ClassroomsPage: React.FC = () => {
         </div>
     );
 };
+
+const ClassroomCardSkeleton: React.FC = () => (
+    <div
+        aria-hidden="true"
+        className="p-5 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between space-y-4"
+    >
+        <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-5 w-10 rounded-md bg-blue-100/80" />
+                <Skeleton className="h-4 w-20 rounded" />
+            </div>
+            <Skeleton className="h-5 w-3/4 rounded" />
+            <div className="space-y-1.5 pt-0.5">
+                <Skeleton className="h-3.5 w-full rounded bg-slate-100" />
+                <Skeleton className="h-3.5 w-4/5 rounded bg-slate-100" />
+            </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+            <Skeleton className="h-5 w-24 rounded" />
+            <Skeleton className="h-4 w-16 rounded bg-slate-100" />
+        </div>
+    </div>
+);
