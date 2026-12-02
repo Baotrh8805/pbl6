@@ -9,11 +9,11 @@ export type DeckSort = "updated" | "created" | "oldest" | "title" | "level" | "c
 export type DeckPeriod = "" | "today" | "7d" | "30d";
 
 export const DECK_SORTS: { value: DeckSort; label: string }[] = [
-    { value: "created", label: "Mới nhất → Cũ nhất" },
-    { value: "oldest", label: "Cũ nhất → Mới nhất" },
+    { value: "created", label: "Mới nhất" },
+    { value: "oldest", label: "Cũ nhất" },
     { value: "title", label: "Tên A → Z" },
     { value: "level", label: "Cấp N5 → N1" },
-    { value: "cards", label: "Nhiều thẻ nhất" },
+    { value: "cards", label: "Nhiều thẻ" },
 ];
 
 export const DECK_PERIODS: { value: DeckPeriod; label: string }[] = [

@@ -217,7 +217,7 @@ export const DecksPage: React.FC = () => {
             onClick={() =>
               navigate(folderId ? `/decks/new?folderId=${encodeURIComponent(folderId)}` : "/decks/new")
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
               add
@@ -350,8 +350,8 @@ export const DecksPage: React.FC = () => {
             }}
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               preset === "community"
-                ? "bg-purple-600 text-white shadow-xs font-bold"
-                : "bg-purple-50 text-purple-700 border border-purple-200/60 hover:bg-purple-100"
+                ? "bg-ai text-white shadow-xs font-bold"
+                : "bg-ai-soft text-ai border border-ai-border hover:bg-indigo-100"
             }`}
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
@@ -388,7 +388,7 @@ export const DecksPage: React.FC = () => {
             }}
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               preset === "in_progress"
-                ? "bg-blue-600 text-white shadow-xs font-bold"
+                ? "bg-primary text-white shadow-xs font-bold"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
             }`}
           >
@@ -481,7 +481,7 @@ export const DecksPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate("/decks/new")}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-xs cursor-pointer"
               >
                 <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
                   add
@@ -490,7 +490,7 @@ export const DecksPage: React.FC = () => {
               </button>
               <Link
                 to="/extractions"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-xs font-bold transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ai-soft hover:bg-indigo-100 text-ai border border-ai-border text-xs font-bold transition-colors"
               >
                 <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
                   document_scanner

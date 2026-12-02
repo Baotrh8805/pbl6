@@ -81,7 +81,7 @@ export const ExtractionsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setUploadOpen(true)}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer self-start sm:self-auto active:scale-95"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer self-start sm:self-auto active:scale-95"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
             upload_file
@@ -94,7 +94,7 @@ export const ExtractionsPage: React.FC = () => {
       {jobs.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-ai-soft text-ai flex items-center justify-center shrink-0">
               <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
                 document_scanner
               </span>
@@ -274,7 +274,7 @@ export const ExtractionsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs cursor-pointer mt-1"
+            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-xs cursor-pointer mt-1"
           >
             Bắt đầu quét ngay
           </button>
@@ -284,7 +284,7 @@ export const ExtractionsPage: React.FC = () => {
           {filteredJobs.map((job) => (
             <li
               key={job.id}
-              className="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-purple-300 hover:shadow-md transition-all shadow-xs group"
+              className="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-ai-border hover:shadow-md transition-all shadow-xs group"
             >
               <Link to={`/extractions/${encodeURIComponent(job.id)}`} className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -293,7 +293,7 @@ export const ExtractionsPage: React.FC = () => {
                     {SOURCE_TYPE_LABELS[job.sourceType]}
                   </span>
                 </div>
-                <div className="mt-1.5 text-base font-bold text-slate-900 truncate group-hover:text-purple-700 transition-colors">
+                <div className="mt-1.5 text-base font-bold text-slate-900 truncate group-hover:text-ai transition-colors">
                   {job.sourceName || "Văn bản dán"}
                 </div>
                 <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">

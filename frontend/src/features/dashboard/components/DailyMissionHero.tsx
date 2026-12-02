@@ -7,6 +7,7 @@ import type { UserMetrics } from "../types/dashboard.types";
 interface DailyMissionHeroProps {
   metrics: UserMetrics;
   currentLevel: string;
+  totalCards?: number;
   onDismiss?: () => void;
   loading?: boolean;
 }
@@ -14,6 +15,7 @@ interface DailyMissionHeroProps {
 export const DailyMissionHero: React.FC<DailyMissionHeroProps> = ({
   metrics,
   currentLevel,
+  totalCards = 0,
   onDismiss,
   loading = false,
 }) => {
@@ -40,6 +42,59 @@ export const DailyMissionHero: React.FC<DailyMissionHeroProps> = ({
   if (loading) {
     return (
       <div className="w-full h-44 rounded-2xl bg-slate-200/80 animate-pulse border border-slate-200" />
+    );
+  }
+
+  // TRẠNG THÁI NGƯỜI DÙNG MỚI (chưa có thẻ / chưa có hoạt động học)
+  if (!hasWork && totalCards === 0 && metrics.reviewedToday === 0 && metrics.currentStreak === 0) {
+    return (
+      <section
+        aria-label="Bắt đầu hành trình học tập"
+        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary via-primary-container to-[#1e3a5f] p-5 md:p-6 shadow-md text-white transition-all"
+      >
+        <div className="absolute -right-8 -bottom-10 w-48 h-48 rounded-full bg-brand/20 blur-2xl pointer-events-none" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-xl bg-brand/20 border border-brand/40 flex items-center justify-center shrink-0 text-white shadow-inner">
+              <span aria-hidden="true" className="material-symbols-outlined text-[28px] text-brand-border">
+                rocket_launch
+              </span>
+            </div>
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs font-semibold">
+                Khởi động mục tiêu JLPT {currentLevel}
+              </div>
+              <h2 className="font-headline text-lg sm:text-xl font-extrabold text-white leading-snug">
+                Sẵn sàng cho phiên học đầu tiên của bạn!
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-200 max-w-xl">
+                Chọn một bộ thẻ chuẩn từ Thư viện cộng đồng hoặc tự tạo bộ thẻ đầu tiên để Hiyoko lên lịch ôn tập thông minh cho bạn.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link
+              to="/library"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-secondary hover:bg-[#047857] text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                auto_stories
+              </span>
+              <span>Khám phá Thư viện</span>
+            </Link>
+            <Link
+              to="/decks/new"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-all border border-white/25"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                add
+              </span>
+              <span>Tạo bộ thẻ mới</span>
+            </Link>
+          </div>
+        </div>
+      </section>
     );
   }
 

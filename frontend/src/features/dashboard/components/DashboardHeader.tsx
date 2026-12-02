@@ -10,6 +10,7 @@ interface DashboardHeaderProps {
   currentLevel: string;
   metrics: UserMetrics;
   onOpenEditMetrics: () => void;
+  onOpenCommandPalette?: () => void;
   onToggleMobileSidebar: () => void;
   onLogout: () => void;
 }
@@ -20,6 +21,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   currentLevel,
   metrics,
   onOpenEditMetrics,
+  onOpenCommandPalette,
   onToggleMobileSidebar,
   onLogout,
 }) => {
@@ -65,8 +67,40 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </div>
         </div>
 
+        {/* Center: Quick Search Trigger (⌘K) */}
+        {onOpenCommandPalette && (
+          <div className="hidden md:flex flex-1 max-w-sm mx-4">
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              title="Tìm kiếm nhanh bộ thẻ, trang hoặc từ điển (⌘K hoặc Ctrl+K)"
+              className="w-full flex items-center justify-between gap-3 px-3.5 py-1.5 rounded-xl bg-surface hover:bg-surface-container-low border border-slate-200/90 hover:border-slate-300 text-slate-500 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-slate-400 shrink-0">
+                  search
+                </span>
+                <span className="text-body-sm truncate">Tìm bộ thẻ, từ điển, lộ trình…</span>
+              </span>
+              <kbd className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white text-slate-500 border border-slate-200 shrink-0">
+                ⌘K
+              </kbd>
+            </button>
+          </div>
+        )}
+
         {/* Right: Quick Badges + User Profile */}
         <div className="flex items-center gap-1 sm:gap-space-sm shrink-0">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Tìm kiếm nhanh"
+              className="md:hidden flex size-9 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors cursor-pointer"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">search</span>
+            </button>
+          )}
           <NotificationBell />
           {/* Streak: tính từ lịch sử ôn/thi, chỉ hiển thị */}
           <div

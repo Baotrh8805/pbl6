@@ -3,14 +3,25 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-primary: #0f1e3d;
+    --color-primary-container: #1d325e;
+    --color-study-emerald: #059669;
+    --color-brand-coral: #e85d4a;
+    --color-ai-indigo: #4f46e5;
+    --color-streak-amber: #d97706;
+    --color-surface-canvas: #f7f9fc;
+  }
+
   html,
   body {
     margin: 0;
     padding: 0;
-    background-color: #f8f9ff;
+    background-color: var(--color-surface-canvas);
     color: #0b1c30;
     font-family: 'Inter', sans-serif;
     min-height: 100vh;
+    overflow-x: clip;
   }
 
   #root {
@@ -21,13 +32,8 @@
 
   /* Accessible focus ring for interactive elements */
   :focus-visible {
-    outline: 2px solid #041534;
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
-  }
-
-  button,
-  a {
-    white-space: nowrap;
   }
 
   /* Tabular numbers for clean alignment in tables, stat figures and timestamps */

@@ -85,10 +85,10 @@ export const DeckInfoFields: React.FC<DeckInfoFieldsProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
+      <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+        <div className="sm:col-span-2">
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="deck-level-select" className="text-xs font-semibold uppercase tracking-wider text-outline">
+            <label htmlFor="deck-level-select" className="text-xs font-semibold text-outline">
               Cấp độ JLPT
             </label>
             {onManualAnalyze && (
@@ -159,7 +159,7 @@ export const DeckInfoFields: React.FC<DeckInfoFieldsProps> = ({
           )}
         </div>
 
-        <div>
+        <div className="sm:col-span-3">
           <label htmlFor="deck-folder-select" className={labelClass}>
             Thư mục
           </label>

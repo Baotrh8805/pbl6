@@ -104,14 +104,14 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
             <div className="flex items-start justify-between">
               <div className="space-y-1">
                 <span
-                  className="text-xs uppercase tracking-wider font-semibold text-slate-500 group-hover:text-emerald-700 transition-colors"
+                  className="text-xs font-semibold text-slate-500 group-hover:text-emerald-700 transition-colors"
                   title={
                     inferred
                       ? "Ước tính từ lịch ôn: mỗi thẻ chỉ tính lần chấm gần nhất"
                       : "Mỗi từ tính một lần trong ngày; tổng 7 ngày cộng số từ của từng ngày"
                   }
                 >
-                  Từ Đã Ôn 7 Ngày Qua
+                  Từ đã ôn 7 ngày qua
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   {loading ? (
@@ -174,8 +174,8 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
           <div>
             <div className="flex items-start justify-between">
               <div className="space-y-1">
-                <span className="text-xs uppercase tracking-wider font-semibold text-slate-500 group-hover:text-indigo-700 transition-colors">
-                  Độ Chính Xác Quiz
+                <span className="text-xs font-semibold text-slate-500 group-hover:text-indigo-700 transition-colors">
+                  Độ chính xác Quiz
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   {loading ? (
@@ -230,14 +230,14 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
             <div className="flex items-start justify-between">
               <div className="space-y-1">
                 <span
-                  className="text-xs uppercase tracking-wider font-semibold text-slate-500 group-hover:text-amber-700 transition-colors"
+                  className="text-xs font-semibold text-slate-500 group-hover:text-amber-700 transition-colors"
                   title={
                     inferred
                       ? "Số liệu ước tính từ lịch ôn tập"
                       : "Ngày có ôn thẻ hoặc làm quiz; hôm nay chưa học thì chuỗi tính tới hôm qua"
                   }
                 >
-                  Chuỗi Học (Streak)
+                  Chuỗi học (Streak)
                 </span>
                 <div className="flex items-baseline gap-2">
                   {loading ? (
@@ -288,9 +288,11 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
               </span>
             ) : (
               <span className="text-amber-800 font-semibold bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-full whitespace-nowrap text-[11px]">
-                {metrics.currentStreak >= metrics.maxStreak
-                  ? "Đang giữ kỷ lục"
-                  : `Còn ${metrics.maxStreak - metrics.currentStreak} ngày lập kỷ lục`}
+                {metrics.currentStreak <= 0 && metrics.maxStreak <= 0
+                  ? "Chưa có chuỗi"
+                  : metrics.currentStreak >= metrics.maxStreak
+                    ? "Đang giữ kỷ lục"
+                    : `Còn ${metrics.maxStreak - metrics.currentStreak} ngày lập kỷ lục`}
               </span>
             )}
           </div>

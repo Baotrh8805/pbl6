@@ -388,7 +388,7 @@ export const DeckDetailPage: React.FC = () => {
                                     <Link
                                         to={`/decks/${deck.id}/study`}
                                         title="Bắt đầu học các thẻ mới trong bộ"
-                                        className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
+                                        className="px-5 py-2.5 rounded-xl bg-secondary hover:bg-[#047857] text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
                                     >
                                         <span>Học mới ({newCount})</span>
                                         <span aria-hidden="true" className="material-symbols-outlined text-[16px]">play_arrow</span>
@@ -406,7 +406,7 @@ export const DeckDetailPage: React.FC = () => {
                                     <Link
                                         to={`/decks/${deck.id}/study`}
                                         title="Ôn bằng Lướt thẻ hoặc Dạng bảng"
-                                        className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
+                                        className="px-5 py-2.5 rounded-xl bg-secondary hover:bg-[#047857] text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
                                     >
                                         <span>Ôn lại cả bộ</span>
                                         <span aria-hidden="true" className="material-symbols-outlined text-[16px]">play_arrow</span>
@@ -636,7 +636,7 @@ export const DeckDetailPage: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}/add-cards`)}
-                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
                         >
                             <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
                             <span>Thêm thẻ mới</span>
@@ -656,7 +656,7 @@ export const DeckDetailPage: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}/add-cards`)}
-                                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs cursor-pointer"
+                                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-xs cursor-pointer"
                             >
                                 <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1 align-text-bottom">add</span>
                                 Thêm thẻ đầu tiên

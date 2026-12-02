@@ -1126,9 +1126,26 @@ export const StudyPage: React.FC = () => {
                 ) : (
                     <div className="w-full max-w-md flex flex-col gap-3 items-center">
                         {messages}
-                        <Link to={exitTo} className="w-full text-center px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-label-md font-semibold shadow-xs hover:shadow transition-all">
-                            {classroomId ? "Về lớp học" : "Quay lại"}
-                        </Link>
+                        {size === 0 && deck?.id && !classroomId && deck.access !== "viewer" ? (
+                            <>
+                                <Link
+                                    to={`/decks/${encodeURIComponent(deck.id)}/add-cards`}
+                                    className="w-full text-center px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white font-label-md font-semibold shadow-xs hover:shadow transition-all"
+                                >
+                                    + Thêm thẻ vào bộ này
+                                </Link>
+                                <Link
+                                    to={exitTo}
+                                    className="w-full text-center px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-label-md font-semibold transition-all"
+                                >
+                                    Quay lại bộ thẻ
+                                </Link>
+                            </>
+                        ) : (
+                            <Link to={exitTo} className="w-full text-center px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white font-label-md font-semibold shadow-xs hover:shadow transition-all">
+                                {classroomId ? "Về lớp học" : "Quay lại"}
+                            </Link>
+                        )}
                         {swipeAllIds.length > 0 && (
                             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
                                 <button

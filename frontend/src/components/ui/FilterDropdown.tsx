@@ -96,8 +96,8 @@ export function FilterDropdown<T extends string = string>({
             else setIsOpen(true);
           }
         }}
-        className={`flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100/90 border text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
-          isOpen ? "ring-2 ring-blue-500/30 border-blue-300" : "border-slate-200"
+        className={`flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100/90 border text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+          isOpen ? "ring-2 ring-primary/25 border-primary/40" : "border-slate-200"
         }`}
       >
         <span className="flex items-center gap-1.5 min-w-0">

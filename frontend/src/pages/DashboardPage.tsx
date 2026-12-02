@@ -42,6 +42,7 @@ export const DashboardPage: React.FC = () => {
   // Thư mục thật từ API: xem chi tiết và cây phân cấp đầy đủ ở /folders
   const foldersState = useAsync(fetchFolders, [refreshIndex]);
   const foldersCount = (foldersState.data ?? []).length;
+  const totalDeckCards = decks.reduce((sum, deck) => sum + deck.cards.length, 0);
 
   return (
     <div className="flex flex-col w-full gap-6 pb-12">
@@ -85,6 +86,7 @@ export const DashboardPage: React.FC = () => {
       <DailyMissionHero
         metrics={metrics}
         currentLevel={currentLevel}
+        totalCards={totalDeckCards}
         loading={statsLoading}
       />
 

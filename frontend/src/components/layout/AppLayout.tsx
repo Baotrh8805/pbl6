@@ -16,6 +16,7 @@ import {
 } from "@/features/dashboard/lib/dashboardUtils";
 import { DashboardHeader } from "@/features/dashboard/components/DashboardHeader";
 import { DashboardSidebar } from "@/features/dashboard/components/DashboardSidebar";
+import { LearnerCommandPalette } from "@/features/dashboard/components/LearnerCommandPalette";
 import { LearningSettingsModal } from "@/features/dashboard/components/modals/LearningSettingsModal";
 import type { ShellContext } from "./shellContext";
 
@@ -79,7 +80,20 @@ export const AppLayout: React.FC = () => {
     const [isResizing, setIsResizing] = useState(false);
     const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
     const [editMetricsOpen, setEditMetricsOpen] = useState(false);
+    const [paletteOpen, setPaletteOpen] = useState(false);
     const [statsVersion, setStatsVersion] = useState(0);
+
+    // Lắng nghe phím tắt ⌘K / Ctrl+K để bật/tắt tìm kiếm nhanh
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+                e.preventDefault();
+                setPaletteOpen((prev) => !prev);
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, []);
 
     const toggleSidebarCollapse = useCallback(() => {
         setSidebarCollapsed((prev) => {
@@ -216,6 +230,7 @@ export const AppLayout: React.FC = () => {
                 currentLevel={currentLevel}
                 metrics={metrics}
                 onOpenEditMetrics={() => setEditMetricsOpen(true)}
+                onOpenCommandPalette={() => setPaletteOpen(true)}
                 onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
                 onLogout={logout}
             />
@@ -265,6 +280,12 @@ export const AppLayout: React.FC = () => {
                 currentLevel={currentLevel}
                 displayName={displayName}
                 onSave={handleSaveSettings}
+            />
+
+            <LearnerCommandPalette
+                open={paletteOpen}
+                onClose={() => setPaletteOpen(false)}
+                decks={stats.data?.decks ?? []}
             />
         </div>
     );

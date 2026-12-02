@@ -41,8 +41,8 @@ const LibraryCountBadge: React.FC<{ isActive: boolean }> = ({ isActive }) => {
   if (error) return null;
   return (
     <span
-      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors ${
-        isActive ? "bg-white/20 text-white border-white/30" : "bg-blue-50 text-blue-700 border-blue-200/70"
+      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors shrink-0 ${
+        isActive ? "bg-white/20 text-white border-white/30" : "bg-surface-container text-on-surface-variant border-outline-variant/60"
       }`}
     >
       {data ? `${data.allCount} bộ` : "…"}
@@ -58,8 +58,8 @@ const RoadmapTodayBadge: React.FC<{ isActive: boolean }> = ({ isActive }) => {
   if (total <= 0) return null;
   return (
     <span
-      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors ${
-        isActive ? "bg-white/20 text-white border-white/30" : "bg-blue-50 text-blue-700 border-blue-200/70"
+      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors shrink-0 ${
+        isActive ? "bg-white/20 text-white border-white/30" : "bg-ai-soft text-ai border-ai-border"
       }`}
     >
       {total} thẻ
@@ -110,65 +110,57 @@ const DueDecksBadge: React.FC<{ isActive: boolean; metrics?: UserMetrics }> = ({
 const SECTIONS: NavSectionConfig[] = [
   {
     id: "personal",
-    title: "Bản Thân & Học Tập",
+    title: "Bản thân & Học tập",
     items: [
-      { to: "/", icon: "dashboard", label: "Tổng Quan", end: true },
+      { to: "/", icon: "dashboard", label: "Tổng quan", end: true },
       {
         to: "/decks",
         icon: "style",
-        label: "Bộ Thẻ Của Tôi",
+        label: "Bộ thẻ của tôi",
         // Rà soát 27/10: badge đếm BỘ THẺ có thẻ đã học đến hạn (không phải số thẻ) và bấm vào mở thẳng danh sách bộ thẻ cần
         // ôn (/decks?filter=due). Không có bộ nào đến hạn mà còn thẻ mới thì nhắc nhẹ "{m} mới".
         renderBadge: ({ isActive, metrics }) => <DueDecksBadge isActive={isActive} metrics={metrics} />,
       },
-      { to: "/folders", icon: "folder", label: "Thư Mục Học" },
-      { to: "/extractions", icon: "document_scanner", label: "Quét Tài Liệu" },
+      { to: "/folders", icon: "folder", label: "Thư mục học" },
+      { to: "/extractions", icon: "document_scanner", label: "Quét tài liệu" },
     ],
   },
   {
     id: "practice",
-    title: "Luyện Thi & Thử Thách",
+    title: "Luyện thi & Thử thách",
     items: [
       {
         to: "/roadmap",
         icon: "alt_route",
-        label: "Lộ Trình Học Tập",
+        label: "Lộ trình học tập",
         renderBadge: ({ isActive }) => <RoadmapTodayBadge isActive={isActive} />,
       },
       {
         to: "/classrooms",
         icon: "school",
-        label: "Lớp Học",
+        label: "Lớp học",
       },
       {
         to: "/quiz",
         icon: "quiz",
-        label: "Phòng Thi Quiz",
-        renderBadge: ({ isActive }) => (
-          <span
-            className={`w-2 h-2 rounded-full ${
-              isActive ? "bg-emerald-300" : "bg-emerald-500 ring-2 ring-emerald-100"
-            }`}
-            title="Đang hoạt động"
-          />
-        ),
+        label: "Phòng thi Quiz",
       },
     ],
   },
   {
     id: "community",
-    title: "Cộng Đồng & Khám Phá",
+    title: "Cộng đồng & Khám phá",
     items: [
       {
         to: "/library",
         icon: "auto_stories",
-        label: "Thư Viện Cộng Đồng",
+        label: "Thư viện",
         renderBadge: ({ isActive }) => <LibraryCountBadge isActive={isActive} />,
       },
       // Từ điển (spec 2026-10-26): tra từ vựng + Hán tự & bộ thủ + bản đồ Hán-Việt + sổ tay, bình luận, báo lỗi
-      { to: "/dictionary", icon: "menu_book", label: "Từ Điển" },
+      { to: "/dictionary", icon: "menu_book", label: "Từ điển" },
       // Sơ đồ chữ Hán (spec 2026-10-30): cấu tạo chữ, thành phần chỉ âm, họ chữ, từ ghép
-      { to: "/graph", icon: "account_tree", label: "Sơ Đồ Chữ Hán" },
+      { to: "/graph", icon: "account_tree", label: "Sơ đồ chữ Hán" },
     ],
   },
 ];

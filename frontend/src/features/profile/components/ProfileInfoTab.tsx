@@ -65,19 +65,22 @@ export const ProfileInfoTab: React.FC = () => {
     const isPreset = (DAILY_GOAL_PRESETS as readonly number[]).includes(settings.dailyGoalWords);
 
     return (
-        <div className="grid gap-space-lg lg:grid-cols-2">
-            <SectionCard title="Thông tin cá nhân" description="Tên hiển thị trên thanh điều hướng và bộ thẻ bạn chia sẻ.">
-                <NameForm
-                    key={userProfile?.fullName ?? ""}
-                    email={userProfile?.email ?? userEmail ?? ""}
-                    fullName={userProfile?.fullName ?? ""}
-                    onStatus={setNameStatus}
-                    onSaved={refreshProfile}
-                />
-                <StatusMessage status={nameStatus} />
-            </SectionCard>
+        <div className="grid gap-space-lg lg:grid-cols-12 items-start">
+            <div className="lg:col-span-5">
+                <SectionCard title="Thông tin cá nhân" description="Tên hiển thị trên thanh điều hướng và bộ thẻ bạn chia sẻ.">
+                    <NameForm
+                        key={userProfile?.fullName ?? ""}
+                        email={userProfile?.email ?? userEmail ?? ""}
+                        fullName={userProfile?.fullName ?? ""}
+                        onStatus={setNameStatus}
+                        onSaved={refreshProfile}
+                    />
+                    <StatusMessage status={nameStatus} />
+                </SectionCard>
+            </div>
 
-            <SectionCard title="Trình độ JLPT mục tiêu" description="Dùng để gợi ý lộ trình và bộ thẻ phù hợp.">
+            <div className="lg:col-span-7 flex flex-col gap-space-lg">
+                <SectionCard title="Trình độ JLPT mục tiêu" description="Dùng để gợi ý lộ trình và bộ thẻ phù hợp.">
                 <div
                     role="group"
                     aria-label="Chọn trình độ JLPT"
@@ -175,7 +178,8 @@ export const ProfileInfoTab: React.FC = () => {
                     </button>
                 </p>
                 <StatusMessage status={goalStatus} />
-            </SectionCard>
+                </SectionCard>
+            </div>
         </div>
     );
 };

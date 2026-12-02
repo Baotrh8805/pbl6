@@ -97,11 +97,11 @@ export const ClassroomsPage: React.FC = () => {
                     </h1>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                     <button
                         type="button"
                         onClick={() => setJoinModalOpen(true)}
-                        className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
                     >
                         <span className="material-symbols-outlined text-[18px]">group_add</span>
                         <span>Nhập mã vào lớp</span>
@@ -110,7 +110,7 @@ export const ClassroomsPage: React.FC = () => {
                     <button
                         type="button"
                         onClick={() => setCreateModalOpen(true)}
-                        className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
                     >
                         <span className="material-symbols-outlined text-[18px]">add</span>
                         <span>Tạo lớp học mới</span>
@@ -214,7 +214,7 @@ export const ClassroomsPage: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => setCreateModalOpen(true)}
-                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs inline-flex items-center gap-1.5"
+                            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                         >
                             <span className="material-symbols-outlined text-[16px]">add</span>
                             <span>Tạo lớp học đầu tiên</span>
@@ -223,7 +223,7 @@ export const ClassroomsPage: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => setJoinModalOpen(true)}
-                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs inline-flex items-center gap-1.5"
+                            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                         >
                             <span className="material-symbols-outlined text-[16px]">group_add</span>
                             <span>Nhập mã lớp ngay</span>

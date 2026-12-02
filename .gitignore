@@ -98,4 +98,10 @@ ai-service/scripts/.download_cache/
 # ==============================================================================
 .agents/
 .codegraph/
+
+# UI/UX Audit & local docs
+docs/ui-ux-audit.md
+docs/ui-ux-before-after.md
+docs/ui-ux-screenshots/
+docs/Kien-truc-PBL6-sau-toi-uu.pdf
 .gemini/

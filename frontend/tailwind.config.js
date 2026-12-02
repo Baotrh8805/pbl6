@@ -10,15 +10,26 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#041534",
-          container: "#1b2a4a",
+          DEFAULT: "#0f1e3d",
+          container: "#1d325e",
           fixed: "#d9e2ff",
           "fixed-dim": "#b7c6ee",
         },
         secondary: {
-          DEFAULT: "#006c4a",
-          container: "#82f5c1",
-          fixed: "#85f8c4",
+          DEFAULT: "#059669",
+          container: "#d1fae5",
+          fixed: "#a7f3d0",
+        },
+        brand: {
+          DEFAULT: "#e85d4a",
+          hover: "#d14937",
+          soft: "#fff1ee",
+          border: "#fecaca",
+        },
+        ai: {
+          DEFAULT: "#4f46e5",
+          soft: "#eef2ff",
+          border: "#c7d2fe",
         },
         tertiary: {
           DEFAULT: "#370009",
@@ -27,7 +38,7 @@ export default {
           "fixed-dim": "#ffb3b6",
         },
         surface: {
-          DEFAULT: "#f8f9ff",
+          DEFAULT: "#f7f9fc",
           "container-lowest": "#ffffff",
           "container-low": "#eff4ff",
           container: "#e5eeff",
@@ -65,7 +76,7 @@ export default {
         },
         "on-error": "#ffffff",
         "on-error-container": "#93000a",
-        background: "#f8f9ff",
+        background: "#f7f9fc",
         "on-background": "#0b1c30",
       },
       fontFamily: {

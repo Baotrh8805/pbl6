@@ -13,7 +13,7 @@ export function FoldersRootHeader({ onCreateFolder }: { onCreateFolder: () => vo
         <button
           type="button"
           onClick={onCreateFolder}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
             create_new_folder
