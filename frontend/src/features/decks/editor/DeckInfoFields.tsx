@@ -1,6 +1,8 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
+import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
 import React from "react";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
-import type { DeckVisibility } from "@/types/api.types";
+import type { DeckVisibility, FolderNode } from "@/types/api.types";
 
 const labelClass = "block text-xs font-semibold uppercase tracking-wider text-outline mb-1.5";
 const selectClass =
@@ -15,7 +17,7 @@ interface DeckInfoFieldsProps {
   onLevelChange: (value: string) => void;
   folderId: string;
   onFolderIdChange: (value: string) => void;
-  folders: Array<{ id: string; title: string }>;
+  folders: FolderNode[];
   /** Quyền truy cập (rà soát 27/10): chỉ chủ bộ thẻ (tạo mới / sửa) mới có; bỏ trống = ẩn khối này. */
   visibility?: DeckVisibility;
   onVisibilityChange?: (value: DeckVisibility) => void;
@@ -116,10 +118,10 @@ export const DeckInfoFields: React.FC<DeckInfoFieldsProps> = ({
               </button>
             )}
           </div>
-          <select
+          <SelectDropdown
             id="deck-level-select"
             value={level}
-            onChange={(e) => onLevelChange(e.target.value)}
+            onValueChange={(nextValue) => onLevelChange(nextValue)}
             className={selectClass}
           >
             {JLPT_LEVELS.map((lvl) => (
@@ -127,7 +129,7 @@ export const DeckInfoFields: React.FC<DeckInfoFieldsProps> = ({
                 {lvl}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
           {suggestion && suggestion.suggestedLevel !== level && (
             <div className="mt-1.5 flex items-center justify-between gap-1 p-1 px-2 rounded-lg bg-amber-50 border border-amber-300 text-xs animate-fadeIn overflow-hidden">
               <div className="flex items-center gap-1 text-amber-900 font-medium whitespace-nowrap" title={suggestion.reason}>
@@ -163,19 +165,14 @@ export const DeckInfoFields: React.FC<DeckInfoFieldsProps> = ({
           <label htmlFor="deck-folder-select" className={labelClass}>
             Thư mục
           </label>
-          <select
+          <FolderFilterDropdown
             id="deck-folder-select"
             value={folderId}
-            onChange={(e) => onFolderIdChange(e.target.value)}
-            className={selectClass}
-          >
-            <option value="">(Không có thư mục)</option>
-            {folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.title}
-              </option>
-            ))}
-          </select>
+            folders={folders}
+            beforeFolders={[{ value: "", label: "(Không có thư mục)", icon: "folder_open" }]}
+            onChange={onFolderIdChange}
+            fieldClassName={selectClass}
+          />
         </div>
       </div>
     </div>

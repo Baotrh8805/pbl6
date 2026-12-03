@@ -93,7 +93,9 @@ public interface DeckRepository extends JpaRepository<Deck, String> {
             SELECT d.id AS "id", d.title AS "title", d.level AS "level", d.category AS "category",
                    d.owner_id AS "ownerId", u.email AS "ownerEmail", d.visibility AS "visibility",
                    d.is_official AS "official", d.is_featured AS "featured",
-                   (SELECT count(*) FROM flashcards f WHERE f.deck_id = d.id) AS "cardCount",
+                   (CASE WHEN d.deck_type = 'REFERENCE'
+                         THEN (SELECT count(*) FROM deck_card_refs r WHERE r.deck_id = d.id)
+                         ELSE (SELECT count(*) FROM flashcards f WHERE f.deck_id = d.id) END) AS "cardCount",
                    (SELECT CAST(avg(r.stars) AS double precision) FROM deck_ratings r WHERE r.deck_id = d.id) AS "avgStars",
                    (SELECT count(DISTINCT c.owner_id) FROM decks c WHERE c.source_deck_id = d.id) AS "downloads",
                    (SELECT count(*) FROM content_reports cr WHERE cr.deck_id = d.id AND cr.status = 'OPEN') AS "openReports"
@@ -121,7 +123,9 @@ public interface DeckRepository extends JpaRepository<Deck, String> {
             SELECT d.id AS "id", d.title AS "title", d.level AS "level", d.category AS "category",
                    d.owner_id AS "ownerId", u.email AS "ownerEmail", d.visibility AS "visibility",
                    d.is_official AS "official", d.is_featured AS "featured",
-                   (SELECT count(*) FROM flashcards f WHERE f.deck_id = d.id) AS "cardCount",
+                   (CASE WHEN d.deck_type = 'REFERENCE'
+                         THEN (SELECT count(*) FROM deck_card_refs r WHERE r.deck_id = d.id)
+                         ELSE (SELECT count(*) FROM flashcards f WHERE f.deck_id = d.id) END) AS "cardCount",
                    (SELECT CAST(avg(r.stars) AS double precision) FROM deck_ratings r WHERE r.deck_id = d.id) AS "avgStars",
                    (SELECT count(DISTINCT c.owner_id) FROM decks c WHERE c.source_deck_id = d.id) AS "downloads",
                    (SELECT count(*) FROM content_reports cr WHERE cr.deck_id = d.id AND cr.status = 'OPEN') AS "openReports"

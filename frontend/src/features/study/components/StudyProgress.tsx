@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import hiyokoRunning from "@/assets/hiyoko-running.png";
 import type { QueueCounts } from "@/features/study/studyUtils";
+import styles from "./StudyProgress.module.css";
 
 interface StudyProgressProps {
     /** Số thẻ đã rời hàng đợi (chấm khác "Lại"). */
@@ -16,26 +18,72 @@ const GROUPS: { key: keyof QueueCounts; label: string; dot: string; pill: string
     { key: "relearn", label: "Học lại", dot: "bg-rose-500", pill: "text-rose-700 bg-rose-50/80 border-rose-200/60" },
 ];
 
+const RUN_DURATION_MS = 480;
+
 /** Thanh tiến độ hiện đại + bộ đếm "Đã xong X/Y thẻ" và các nhóm "Mới · Ôn · Học lại" (hoặc trạng thái Lướt thẻ). */
 export const StudyProgress: React.FC<StudyProgressProps> = ({ done, size, counts, swipeCounts }) => {
-    const pct = size > 0 ? Math.min(100, Math.round((done / size) * 100)) : 0;
+    const progress = size > 0 ? Math.max(0, Math.min(100, (done / size) * 100)) : 0;
+    const pct = Math.round(progress);
+    const previousProgress = useRef(progress);
+    const hiyoko = useRef<HTMLImageElement>(null);
+
+    useEffect(() => {
+        const advanced = progress > previousProgress.current;
+        previousProgress.current = progress;
+        const mascot = hiyoko.current;
+        const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        if (!advanced || motion.matches || !mascot) return;
+
+        const run = mascot.animate([
+            { transform: "translateY(0) rotate(0deg)" },
+            { transform: "translateY(-3px) rotate(4deg)" },
+            { transform: "translateY(0) rotate(0deg)" },
+        ], { duration: RUN_DURATION_MS / 3, iterations: 3, easing: "ease-in-out" });
+        const stop = () => run.cancel();
+        motion.addEventListener("change", stop);
+        return () => {
+            motion.removeEventListener("change", stop);
+            stop();
+        };
+    }, [progress]);
+
     return (
         <div className="flex flex-col gap-2">
-            <div
-                role="progressbar"
-                aria-label="Tiến độ phiên học"
-                aria-valuemin={0}
-                aria-valuemax={size}
-                aria-valuenow={done}
-                aria-valuetext={`Xong ${done}/${size} thẻ (${pct}%)`}
-                className="h-2 rounded-full bg-slate-200/80 overflow-hidden shadow-inner"
-            >
+            <div className={`relative isolate ${size > 0 ? "pt-6" : ""}`}>
                 <div
-                    className={`h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none ${
-                        swipeCounts ? "bg-gradient-to-r from-emerald-500 to-teal-500" : "bg-gradient-to-r from-blue-500 to-indigo-600"
-                    }`}
-                    style={{ width: `${pct}%` }}
-                />
+                    role="progressbar"
+                    aria-label="Tiến độ phiên học"
+                    aria-valuemin={0}
+                    aria-valuemax={size}
+                    aria-valuenow={done}
+                    aria-valuetext={`Xong ${done}/${size} thẻ (${pct}%)`}
+                    className={`relative h-5 overflow-hidden rounded-full ${styles.road}`}
+                >
+                    <div
+                        className={`my-0.5 h-4 rounded-full transition-[width] ease-out motion-reduce:transition-none ${
+                            swipeCounts ? "bg-gradient-to-r from-emerald-500 to-teal-600" : "bg-gradient-to-r from-blue-500 to-indigo-600"
+                        }`}
+                        style={{ width: `${progress}%`, transitionDuration: `${RUN_DURATION_MS}ms` }}
+                    />
+                    <span aria-hidden="true" className={`pointer-events-none absolute inset-x-2 bottom-[9px] h-0.5 opacity-85 ${styles.laneMarkings}`} />
+                </div>
+                {size > 0 && (
+                    <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-2.5 size-9 -translate-x-1/2 transition-[left] ease-out motion-reduce:transition-none"
+                        style={{ left: `clamp(18px, ${progress}%, calc(100% - 18px))`, transitionDuration: `${RUN_DURATION_MS}ms` }}
+                    >
+                        <img
+                            ref={hiyoko}
+                            src={hiyokoRunning}
+                            alt=""
+                            width={36}
+                            height={36}
+                            draggable={false}
+                            className="size-full origin-bottom object-contain object-bottom"
+                        />
+                    </span>
+                )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-label-sm">
                 <span className="font-medium text-slate-600">

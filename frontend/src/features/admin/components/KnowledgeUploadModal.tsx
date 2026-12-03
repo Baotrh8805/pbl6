@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -122,10 +123,10 @@ export const KnowledgeUploadModal: React.FC<KnowledgeUploadModalProps> = ({ isOp
               <label htmlFor={kindId} className={adminLabelClass}>
                 Loại nguồn
               </label>
-              <select
+              <SelectDropdown
                 id={kindId}
                 value={kind}
-                onChange={(e) => changed(setKind)(e.target.value as KnowledgeKind)}
+                onValueChange={(nextValue) => changed(setKind)(nextValue as KnowledgeKind)}
                 className={adminFieldClass}
               >
                 {KNOWLEDGE_KINDS.map((k) => (
@@ -133,16 +134,16 @@ export const KnowledgeUploadModal: React.FC<KnowledgeUploadModalProps> = ({ isOp
                     {KNOWLEDGE_KIND_LABELS[k]}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor={levelId} className={adminLabelClass}>
                 Cấp JLPT (tuỳ chọn)
               </label>
-              <select
+              <SelectDropdown
                 id={levelId}
                 value={level}
-                onChange={(e) => changed(setLevel)(e.target.value)}
+                onValueChange={(nextValue) => changed(setLevel)(nextValue)}
                 className={adminFieldClass}
               >
                 <option value="">Không gắn cấp</option>
@@ -151,7 +152,7 @@ export const KnowledgeUploadModal: React.FC<KnowledgeUploadModalProps> = ({ isOp
                     {l}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </div>
           </div>
           <SourceFields

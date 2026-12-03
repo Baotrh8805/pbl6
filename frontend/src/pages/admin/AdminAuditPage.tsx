@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useAsync } from "@/lib/useAsync";
@@ -153,9 +154,9 @@ export const AdminAuditPage: React.FC = () => {
         </label>
         <label className={adminLabelClass}>
           Đối tượng
-          <select
+          <SelectDropdown
             value={q.get("targetType")}
-            onChange={(e) => q.set({ targetType: e.target.value })}
+            onValueChange={(nextValue) => q.set({ targetType: nextValue })}
             className={adminFieldClass}
           >
             <option value="">Tất cả</option>
@@ -164,7 +165,7 @@ export const AdminAuditPage: React.FC = () => {
                 {v}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
         <label className={adminLabelClass}>
           Từ ngày

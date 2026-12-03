@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useId, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -83,7 +84,7 @@ const PublishSection: React.FC<{ deck: Deck; onSaved: (visibility: DeckVisibilit
         <label htmlFor={categoryId} className={`${labelClass} text-xs mb-1`}>
           Chủ đề trong Thư viện
         </label>
-        <select id={categoryId} value={category} onChange={(e) => setCategory(e.target.value)} className={fieldClass}>
+        <SelectDropdown id={categoryId} value={category} onValueChange={(nextValue) => setCategory(nextValue)} className={fieldClass}>
           <option value="" disabled={!!deck.category}>
             (Chưa chọn)
           </option>
@@ -92,7 +93,7 @@ const PublishSection: React.FC<{ deck: Deck; onSaved: (visibility: DeckVisibilit
               {c.label}
             </option>
           ))}
-        </select>
+        </SelectDropdown>
       </div>
       {error && (
         <p role="alert" className="text-sm text-error">
@@ -165,10 +166,10 @@ const MembersSection: React.FC<{ deckId: string }> = ({ deckId }) => {
           <label htmlFor={permissionId} className={`${labelClass} text-xs mb-1`}>
             Quyền
           </label>
-          <select
+          <SelectDropdown
             id={permissionId}
             value={permission}
-            onChange={(e) => setPermission(e.target.value as SharePermission)}
+            onValueChange={(nextValue) => setPermission(nextValue as SharePermission)}
             className={fieldClass}
           >
             {PERMISSIONS.map((p) => (
@@ -176,7 +177,7 @@ const MembersSection: React.FC<{ deckId: string }> = ({ deckId }) => {
                 {p.label}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </div>
         <Button type="submit" variant="primary" size="md" isLoading={busy}>
           Chia sẻ
@@ -206,11 +207,11 @@ const MembersSection: React.FC<{ deckId: string }> = ({ deckId }) => {
                 <span className="block text-xs text-outline truncate">{m.email}</span>
               </span>
               <span className="flex items-center gap-1 shrink-0">
-                <select
+                <SelectDropdown
                   aria-label={`Quyền của ${m.email}`}
                   value={m.permission}
                   disabled={busy}
-                  onChange={(e) => run(() => shareDeck(deckId, m.email, e.target.value as SharePermission))}
+                  onValueChange={(nextValue) => run(() => shareDeck(deckId, m.email, nextValue as SharePermission))}
                   className="bg-surface-container-low px-2 py-1 rounded-lg text-xs"
                 >
                   {PERMISSIONS.map((p) => (
@@ -218,7 +219,7 @@ const MembersSection: React.FC<{ deckId: string }> = ({ deckId }) => {
                       {p.label}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
                 <button
                   type="button"
                   disabled={busy}

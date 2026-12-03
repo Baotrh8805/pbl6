@@ -32,10 +32,12 @@ public class ClassroomQuizService {
     private final ClassroomQuizAttemptRepository attemptRepo;
     private final ClassroomQuizSubmissionRepository submissionRepo;
     private final FlashcardRepository flashcardRepo;
+    private final DeckService deckService;
     private final UserRepository userRepo;
     private final ObjectMapper objectMapper;
     private final Random random = new Random();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public ClassroomQuizService(ClassroomRepository classroomRepo,
                                 ClassroomMemberRepository memberRepo,
                                 ClassroomLessonRepository lessonRepo,
@@ -44,6 +46,7 @@ public class ClassroomQuizService {
                                 ClassroomQuizAttemptRepository attemptRepo,
                                 ClassroomQuizSubmissionRepository submissionRepo,
                                 FlashcardRepository flashcardRepo,
+                                DeckService deckService,
                                 UserRepository userRepo,
                                 ObjectMapper objectMapper) {
         this.classroomRepo = classroomRepo;
@@ -54,8 +57,13 @@ public class ClassroomQuizService {
         this.attemptRepo = attemptRepo;
         this.submissionRepo = submissionRepo;
         this.flashcardRepo = flashcardRepo;
+        this.deckService = deckService;
         this.userRepo = userRepo;
         this.objectMapper = objectMapper;
+    }
+
+    private List<Flashcard> loadDeckCards(String deckId) {
+        return deckService != null ? deckService.resolveCardsByDeckId(deckId) : flashcardRepo.findByDeck_IdOrderByPositionAsc(deckId);
     }
 
     /** Thu thập thẻ flashcard của một buổi học cụ thể (tính cả dải thẻ nếu tiêu đề có ghi) */
@@ -65,7 +73,7 @@ public class ClassroomQuizService {
         }
         List<Flashcard> cards = new ArrayList<>();
         for (String deckId : lesson.getDeckIds()) {
-            cards.addAll(flashcardRepo.findByDeck_IdOrderByPositionAsc(deckId));
+            cards.addAll(loadDeckCards(deckId));
         }
         if (cards.isEmpty()) {
             return Collections.emptyList();
@@ -102,7 +110,7 @@ public class ClassroomQuizService {
                             : (lesson.getDeckIds() != null ? lesson.getDeckIds() : Collections.emptyList());
                     List<Flashcard> lessonDeckCards = new ArrayList<>();
                     for (String dId : dIds) {
-                        lessonDeckCards.addAll(flashcardRepo.findByDeck_IdOrderByPositionAsc(dId));
+                        lessonDeckCards.addAll(loadDeckCards(dId));
                     }
 
                     String effectiveRange = quiz.getCardRange() != null && !quiz.getCardRange().isBlank()
@@ -130,7 +138,7 @@ public class ClassroomQuizService {
                 }
             } else if (quiz.getDeckIds() != null) {
                 for (String deckId : quiz.getDeckIds()) {
-                    rawCards.addAll(flashcardRepo.findByDeck_IdOrderByPositionAsc(deckId));
+                    rawCards.addAll(loadDeckCards(deckId));
                 }
             }
         } else if ("CUMULATIVE_UP_TO_LESSON".equals(scope)) {
@@ -154,12 +162,12 @@ public class ClassroomQuizService {
             }
             if (quiz.getExtraDeckIds() != null) {
                 for (String extraDeckId : quiz.getExtraDeckIds()) {
-                    rawCards.addAll(flashcardRepo.findByDeck_IdOrderByPositionAsc(extraDeckId));
+                    rawCards.addAll(loadDeckCards(extraDeckId));
                 }
             }
             if (rawCards.isEmpty() && quiz.getDeckIds() != null) {
                 for (String deckId : quiz.getDeckIds()) {
-                    rawCards.addAll(flashcardRepo.findByDeck_IdOrderByPositionAsc(deckId));
+                    rawCards.addAll(loadDeckCards(deckId));
                 }
             }
         }
@@ -471,7 +479,7 @@ public class ClassroomQuizService {
             for (ClassroomLesson l : allLessons) {
                 if (l.getDeckIds() != null) {
                     for (String dId : l.getDeckIds()) {
-                        for (Flashcard c : flashcardRepo.findByDeck_IdOrderByPositionAsc(dId)) {
+                        for (Flashcard c : loadDeckCards(dId)) {
                             String m = QuizService.headline(c.getMeaning());
                             if (m != null && !m.isBlank() && !allMeanings.contains(m)) {
                                 allMeanings.add(m);
@@ -687,7 +695,7 @@ public class ClassroomQuizService {
                 for (ClassroomLesson l : allLessons) {
                     if (l.getDeckIds() != null) {
                         for (String dId : l.getDeckIds()) {
-                            for (Flashcard c : flashcardRepo.findByDeck_IdOrderByPositionAsc(dId)) {
+                            for (Flashcard c : loadDeckCards(dId)) {
                                 String m = QuizService.headline(c.getMeaning());
                                 if (m != null && !m.isBlank() && !allMeanings.contains(m)) {
                                     allMeanings.add(m);

@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useId, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -52,8 +53,8 @@ export const MovePathCardsModal: React.FC<{ path: LearningPath; onClose: () => v
         <legend className="sr-only">Chọn thẻ cần chuyển</legend>
         <input className={field} type="search" aria-label="Tìm từ vựng cần chuyển" placeholder="Tìm từ vựng, cách đọc hoặc nghĩa…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="grid sm:grid-cols-2 gap-3">
-          <select className={field} aria-label="Lọc chương nguồn" value={sourceChapter} onChange={(e) => setSourceChapter(e.target.value)}><option value="">Tất cả chương</option>{chapters.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
-          <select className={field} aria-label="Lọc ngày nguồn" value={sourceDay} onChange={(e) => setSourceDay(e.target.value)}><option value="">Tất cả ngày học</option>{days.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}</select>
+          <SelectDropdown className={field} aria-label="Lọc chương nguồn" value={sourceChapter} onValueChange={(nextValue) => setSourceChapter(nextValue)}><option value="">Tất cả chương</option>{chapters.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</SelectDropdown>
+          <SelectDropdown className={field} aria-label="Lọc ngày nguồn" value={sourceDay} onValueChange={(nextValue) => setSourceDay(nextValue)}><option value="">Tất cả ngày học</option>{days.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}</SelectDropdown>
         </div>
         <div className="flex flex-wrap justify-between gap-2 text-sm">
           <span>{selected.size} thẻ đã chọn · {shown.length} thẻ đang hiển thị</span>
@@ -66,8 +67,8 @@ export const MovePathCardsModal: React.FC<{ path: LearningPath; onClose: () => v
           </label>)}
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-sm">Chương đích<select className={field} value={targetChapter} onChange={(e) => setTargetChapter(e.target.value)}><option value="">Giữ chương hiện tại</option>{chapters.filter((c) => path.status === "DRAFT" || c.deckId).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
-          <label className="flex flex-col gap-1 text-sm">Ngày học đích<select className={field} value={targetDay} onChange={(e) => setTargetDay(e.target.value)}><option value="">Giữ ngày hiện tại</option>{days.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}</select></label>
+          <label className="flex flex-col gap-1 text-sm">Chương đích<SelectDropdown className={field} value={targetChapter} onValueChange={(nextValue) => setTargetChapter(nextValue)}><option value="">Giữ chương hiện tại</option>{chapters.filter((c) => path.status === "DRAFT" || c.deckId).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</SelectDropdown></label>
+          <label className="flex flex-col gap-1 text-sm">Ngày học đích<SelectDropdown className={field} value={targetDay} onValueChange={(nextValue) => setTargetDay(nextValue)}><option value="">Giữ ngày hiện tại</option>{days.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}</SelectDropdown></label>
         </div>
       </fieldset>
     </form>

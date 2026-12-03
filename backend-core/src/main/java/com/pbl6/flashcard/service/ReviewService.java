@@ -215,7 +215,7 @@ public class ReviewService {
     public com.pbl6.flashcard.dto.deck.DeckRecallResponse deckRecall(Long uid, String deckId) {
         com.pbl6.flashcard.model.Deck deck = decks.findById(deckId).filter(d -> deckService.canView(uid, d))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bộ thẻ."));
-        List<String> cardIds = flashcardRepository.findByDeck_IdOrderByPositionAsc(deck.getId()).stream()
+        List<String> cardIds = deckService.resolveCards(uid, deck).stream()
                 .map(com.pbl6.flashcard.model.Flashcard::getId).limit(com.pbl6.flashcard.service.hlr.HlrClient.MAX_BATCH).toList();
         List<Review> rows = cardIds.isEmpty() ? List.of() : reviewRepository.findByUserIdAndCardIdIn(uid, cardIds);
         int studied = (int) rows.stream().filter(r -> r.getSeen() > 0).count();

@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -128,16 +129,16 @@ export const AdminModerationPage: React.FC = () => {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        <SelectDropdown
           aria-label="Loại"
           value={kind}
-          onChange={(e) => q.set({ kind: e.target.value || undefined })}
+          onValueChange={(nextValue) => q.set({ kind: nextValue || undefined })}
           className="rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1.5 text-body-sm"
         >
           <option value="">Từ điển + đánh giá</option>
           <option value="comment">Bình luận từ điển</option>
           <option value="rating">Bình luận đánh giá bộ thẻ</option>
-        </select>
+        </SelectDropdown>
         <input
           type="text"
           enterKeyHint="search"

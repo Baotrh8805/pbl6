@@ -1,3 +1,6 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
+import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
+import { buildFolderMap } from "@/features/folders/components/folderTree";
 import React, { useState, useEffect, useMemo } from "react";
 import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
 import { Modal } from "@/components/ui/Modal";
@@ -17,7 +20,7 @@ import {
     WEEKDAYS,
     calculateScheduleDates as calculateDates,
     filterAndSortDecks,
-    flattenFolders,
+    CLASSROOM_FOLDER_OPTIONS,
     sumSelectedDeckCards,
     type DeckSortKey,
 } from "../classroomFormUtils";
@@ -94,7 +97,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         }
     }, [isOpen]);
 
-    const { flatFolders: allFlatFolders, folderMap } = useMemo(() => flattenFolders(folders), [folders]);
+    const folderMap = useMemo(() => buildFolderMap(folders), [folders]);
 
     // Lọc và sắp xếp bộ thẻ cho Modal phân bổ
     const filteredDecks = useMemo(
@@ -104,8 +107,8 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                 level: assignLevelFilter,
                 folder: assignFolderFilter,
                 sortBy: assignSortBy,
-            }),
-        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy]
+            }, folders),
+        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy, folders]
     );
 
     // Lọc và sắp xếp bộ thẻ cho ô chọn riêng của từng buổi học
@@ -116,8 +119,8 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                 level: pickerLevelFilter,
                 folder: pickerFolderFilter,
                 sortBy: pickerSortBy,
-            }),
-        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy]
+            }, folders),
+        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy, folders]
     );
 
     // Tổng số thẻ của các bộ đã chọn
@@ -890,25 +893,20 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                         </div>
 
                                                         <div className="sm:col-span-3">
-                                                            <select
+                                                            <FolderFilterDropdown
+                                                                ariaLabel="Lọc bộ thẻ theo thư mục"
                                                                 value={pickerFolderFilter}
-                                                                onChange={(e) => setPickerFolderFilter(e.target.value)}
-                                                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                                            >
-                                                                <option value="ALL">📁 Tất cả thư mục</option>
-                                                                <option value="UNASSIGNED">Chưa xếp thư mục</option>
-                                                                {allFlatFolders.map((f) => (
-                                                                    <option key={f.id} value={f.id}>
-                                                                        📁 {f.title}
-                                                                    </option>
-                                                                ))}
-                                                            </select>
+                                                                folders={folders}
+                                                                beforeFolders={CLASSROOM_FOLDER_OPTIONS}
+                                                                onChange={setPickerFolderFilter}
+                                                                fieldClassName="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
+                                                            />
                                                         </div>
 
                                                         <div className="sm:col-span-3">
-                                                            <select
+                                                            <SelectDropdown
                                                                 value={pickerSortBy}
-                                                                onChange={(e) => setPickerSortBy(e.target.value as any)}
+                                                                onValueChange={(nextValue) => setPickerSortBy(nextValue as any)}
                                                                 className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
                                                             >
                                                                 <option value="newest">Mới tạo nhất</option>
@@ -916,7 +914,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                                 <option value="cards_desc">Nhiều thẻ nhất</option>
                                                                 <option value="cards_asc">Ít thẻ nhất</option>
                                                                 <option value="title_asc">Tên A-Z</option>
-                                                            </select>
+                                                            </SelectDropdown>
                                                         </div>
                                                     </div>
 
@@ -948,7 +946,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                         ) : (
                                                             filteredPickerDecks.map((d) => {
                                                                 const isAssigned = lesson.deckIds?.includes(d.id);
-                                                                const folderName = d.folderId ? folderMap.get(d.folderId) : null;
+                                                                const folderName = d.folderId ? folderMap.get(d.folderId)?.title : null;
                                                                 const cardCount = d.cards?.length || 0;
 
                                                                 return (
@@ -1089,25 +1087,20 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                             </div>
 
                             <div className="sm:col-span-3">
-                                <select
+                                <FolderFilterDropdown
+                                    ariaLabel="Lọc bộ thẻ theo thư mục"
                                     value={assignFolderFilter}
-                                    onChange={(e) => setAssignFolderFilter(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                >
-                                    <option value="ALL">📁 Tất cả thư mục</option>
-                                    <option value="UNASSIGNED">Chưa xếp thư mục</option>
-                                    {allFlatFolders.map((f) => (
-                                        <option key={f.id} value={f.id}>
-                                            📁 {f.title}
-                                        </option>
-                                    ))}
-                                </select>
+                                    folders={folders}
+                                    beforeFolders={CLASSROOM_FOLDER_OPTIONS}
+                                    onChange={setAssignFolderFilter}
+                                    fieldClassName="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
+                                />
                             </div>
 
                             <div className="sm:col-span-3">
-                                <select
+                                <SelectDropdown
                                     value={assignSortBy}
-                                    onChange={(e) => setAssignSortBy(e.target.value as any)}
+                                    onValueChange={(nextValue) => setAssignSortBy(nextValue as any)}
                                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
                                 >
                                     <option value="newest">Mới tạo nhất</option>
@@ -1115,7 +1108,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                     <option value="cards_desc">Nhiều thẻ nhất</option>
                                     <option value="cards_asc">Ít thẻ nhất</option>
                                     <option value="title_asc">Tên A-Z</option>
-                                </select>
+                                </SelectDropdown>
                             </div>
                         </div>
 
@@ -1168,7 +1161,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                         ) : (
                             filteredDecks.map((d) => {
                                 const isSelected = assignSelectedDeckIds.includes(d.id);
-                                const folderName = d.folderId ? folderMap.get(d.folderId) : null;
+                                const folderName = d.folderId ? folderMap.get(d.folderId)?.title : null;
                                 const cardCount = d.cards?.length || 0;
 
                                 return (
@@ -1385,9 +1378,9 @@ const PreviewAiDeckModal: React.FC<PreviewAiDeckModalProps> = ({ isOpen, onClose
             <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <button type="button" disabled={currentIndex <= 0} onClick={() => switchTo(allDecks[currentIndex - 1]?.tempId)} className="rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-40">← Bài trước</button>
-                    <select aria-label="Chuyển bài học" value={deck.tempId} onChange={(e) => switchTo(e.target.value)} className="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2 text-sm">
+                    <SelectDropdown aria-label="Chuyển bài học" value={deck.tempId} onValueChange={(nextValue) => switchTo(nextValue)} className="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2 text-sm">
                         {allDecks.map((item, index) => <option key={item.tempId} value={item.tempId}>{index + 1}. {item.title}</option>)}
-                    </select>
+                    </SelectDropdown>
                     <button type="button" disabled={currentIndex >= allDecks.length - 1} onClick={() => switchTo(allDecks[currentIndex + 1]?.tempId)} className="rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-40">Bài sau →</button>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1414,12 +1407,12 @@ const PreviewAiDeckModal: React.FC<PreviewAiDeckModalProps> = ({ isOpen, onClose
                                             className={`w-full rounded-lg border border-slate-200 px-2 py-1.5 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 ${expanded ? "min-h-[120px] resize-y text-base leading-relaxed" : "h-9 resize-none overflow-hidden text-sm"} ${field !== "meaning" ? "font-japanese" : ""}`} />
                                     </div>;
                                 })}
-                                <select aria-label={`Chuyển từ ${row + 1} sang bài khác`} value="" disabled={!card.term.trim() || !card.meaning.trim() || allDecks.length < 2}
-                                    onChange={(e) => { if (e.target.value) onMoveCard({ ...draft(), cards: cards.filter((_, index) => index !== row) }, card, e.target.value); }}
+                                <SelectDropdown aria-label={`Chuyển từ ${row + 1} sang bài khác`} value="" disabled={!card.term.trim() || !card.meaning.trim() || allDecks.length < 2}
+                                    onValueChange={(nextValue) => { if (nextValue) onMoveCard({ ...draft(), cards: cards.filter((_, index) => index !== row) }, card, nextValue); }}
                                     className="col-span-2 min-w-0 rounded-lg border bg-white px-2 py-2 text-xs disabled:opacity-40">
                                     <option value="">Chuyển bài…</option>
                                     {allDecks.filter((item) => item.tempId !== deck.tempId).map((item) => <option key={item.tempId} value={item.tempId}>{item.title}</option>)}
-                                </select>
+                                </SelectDropdown>
                                 <button type="button" aria-label={`Xóa từ ${row + 1}`} onClick={() => { setExpandedCell(null); setCards((prev) => prev.filter((_, index) => index !== row)); }} className="text-center text-lg text-slate-400 hover:text-rose-600">×</button>
                             </div>
                         ))}

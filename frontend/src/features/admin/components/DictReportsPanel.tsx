@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -68,16 +69,16 @@ export const DictReportsPanel: React.FC = () => {
             </Link>
           ))}
         </nav>
-        <select
+        <SelectDropdown
           aria-label="Loại báo cáo"
           value={kind}
-          onChange={(e) => q.set({ kind: e.target.value || undefined })}
+          onValueChange={(nextValue) => q.set({ kind: nextValue || undefined })}
           className="rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-body-sm"
         >
           <option value="">Mục từ + bình luận</option>
           <option value="ENTRY">Báo lỗi mục từ</option>
           <option value="COMMENT">Báo cáo bình luận</option>
-        </select>
+        </SelectDropdown>
       </div>
       {error && <p role="alert" className="text-error text-body-sm">{error}</p>}
       {loading && !data && <p className="text-body-sm text-on-surface-variant">Đang tải…</p>}

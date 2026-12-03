@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import gsap from "gsap";
 import { useGsap } from "@/features/admin/useGsap";
@@ -514,9 +515,9 @@ export const AdminUsersPage: React.FC = () => {
 
         <label className={adminLabelClass}>
           Vai trò
-          <select
+          <SelectDropdown
             value={q.get("role")}
-            onChange={(e) => q.set({ role: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ role: nextValue || undefined })}
             className={adminFieldClass}
           >
             <option value="">Tất cả vai trò</option>
@@ -526,33 +527,33 @@ export const AdminUsersPage: React.FC = () => {
                 {ROLE_LABELS[r]}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
 
         <label className={adminLabelClass}>
           Gói cước
-          <select
+          <SelectDropdown
             value={q.get("premium")}
-            onChange={(e) => q.set({ premium: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ premium: nextValue || undefined })}
             className={adminFieldClass}
           >
             <option value="">Tất cả gói</option>
             <option value="true">Premium (Pro)</option>
             <option value="false">Miễn phí (Free)</option>
-          </select>
+          </SelectDropdown>
         </label>
 
         <label className={adminLabelClass}>
           Trạng thái
-          <select
+          <SelectDropdown
             value={q.get("locked")}
-            onChange={(e) => q.set({ locked: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ locked: nextValue || undefined })}
             className={adminFieldClass}
           >
             <option value="">Tất cả trạng thái</option>
             <option value="true">Đang khoá</option>
             <option value="false">Bình thường</option>
-          </select>
+          </SelectDropdown>
         </label>
 
         <div className="flex items-center gap-2">

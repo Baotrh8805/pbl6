@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
@@ -1578,10 +1579,10 @@ const PreviewCurriculumDeckModal: React.FC<PreviewCurriculumDeckModalProps> = ({
 
               {/* Dropdown Đổi ngày học (Buổi 1, Buổi 2...) */}
               <div className="col-span-2">
-                <select
+                <SelectDropdown
                   aria-label={`Chọn buổi học cho ${c.term || "từ"}`}
                   value={c.dayIndex}
-                  onChange={(e) => handleCardDayChange(idx, Number(e.target.value))}
+                  onValueChange={(nextValue) => handleCardDayChange(idx, Number(nextValue))}
                   className="w-full h-8 px-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[11px] font-semibold text-blue-900 transition-colors cursor-pointer outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   {Array.from({ length: totalDays }, (_, i) => i + 1).map((dayNum) => (
@@ -1589,15 +1590,15 @@ const PreviewCurriculumDeckModal: React.FC<PreviewCurriculumDeckModalProps> = ({
                       Buổi {dayNum}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
               </div>
 
               {/* Dropdown Chuyển sang bài học khác */}
               <div className="col-span-2">
-                <select
+                <SelectDropdown
                   aria-label={`Chuyển ${c.term || "từ"} sang bài khác`}
                   value={chapterIndex}
-                  onChange={(e) => handleMoveCard(idx, Number(e.target.value))}
+                  onValueChange={(nextValue) => handleMoveCard(idx, Number(nextValue))}
                   className="w-full h-8 px-2 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-semibold text-purple-900 transition-colors cursor-pointer outline-none focus:ring-1 focus:ring-purple-400 truncate"
                 >
                   {localChapters.map((ch, chIdx) => (
@@ -1605,7 +1606,7 @@ const PreviewCurriculumDeckModal: React.FC<PreviewCurriculumDeckModalProps> = ({
                       {ch.title}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
               </div>
 
               <div className="col-span-1 text-center">

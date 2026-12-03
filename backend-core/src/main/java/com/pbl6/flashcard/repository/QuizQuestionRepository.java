@@ -19,6 +19,9 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
     /** Ngân hàng của một bộ thẻ cho các loại sắp phát (index idx_quiz_questions_deck (deck_id, kind)), gồm cả câu đã ẩn. */
     List<QuizQuestion> findByDeckIdAndKindIn(String deckId, Collection<String> kinds);
 
+    /** Ngân hàng theo tập cardId (dùng cho bộ thẻ tham chiếu để tận dụng câu hỏi đã sinh của thẻ gốc). */
+    List<QuizQuestion> findByCardIdInAndKindIn(Collection<String> cardIds, Collection<String> kinds);
+
     /** Admin sửa / ẩn: khoá dòng để hai admin không ghi đè nhau và nhật ký before/after đúng. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT q FROM QuizQuestion q WHERE q.id = :id")

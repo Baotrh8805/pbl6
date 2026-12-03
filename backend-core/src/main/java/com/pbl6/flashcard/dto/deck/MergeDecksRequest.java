@@ -4,11 +4,12 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * Yêu cầu ghép nhiều bộ thẻ nguồn thành một bộ thẻ mới hoặc gộp vào một bộ thẻ đã có sẵn.
- * Quy tắc an toàn: Khi targetDeckId != null (gộp vào bộ có sẵn), tuyệt đối không cho phép xoá bộ thẻ gốc.
+ * Yêu cầu ghép nhiều bộ thẻ nguồn thành một bộ thẻ mới (bản sao COPY hoặc bộ tham chiếu REFERENCE).
+ * Quy tắc an toàn: Khi gộp vào bộ có sẵn hoặc tạo bộ tham chiếu, tuyệt đối không cho phép xoá bộ thẻ nguồn.
  */
 public record MergeDecksRequest(
         @NotEmpty(message = "Cần chọn ít nhất một bộ thẻ nguồn.")
@@ -24,5 +25,28 @@ public record MergeDecksRequest(
         UUID folderId,
         Boolean skipDuplicates,
         Boolean keepProgress,
-        Boolean deleteSourceDecks
-) {}
+        Boolean deleteSourceDecks,
+        String mergeMode,
+        Map<String, List<SourceCard>> duplicateChoices
+) {
+    /** Giữ chữ ký cũ 10 tham số cho mã nguồn / test hiện hữu (mặc định chế độ COPY). */
+    public MergeDecksRequest(List<String> sourceDeckIds, String targetDeckId, String newDeckTitle,
+                             String newDeckDescription, String newDeckLevel, UUID folderId,
+                             Boolean skipDuplicates, Boolean keepProgress, Boolean deleteSourceDecks) {
+        this(sourceDeckIds, targetDeckId, newDeckTitle, newDeckDescription, newDeckLevel, folderId,
+                skipDuplicates, keepProgress, deleteSourceDecks, null, null);
+    }
+
+    public MergeDecksRequest(List<String> sourceDeckIds, String targetDeckId, String newDeckTitle,
+                             String newDeckDescription, String newDeckLevel, UUID folderId,
+                             Boolean skipDuplicates, Boolean keepProgress, Boolean deleteSourceDecks, String mergeMode) {
+        this(sourceDeckIds, targetDeckId, newDeckTitle, newDeckDescription, newDeckLevel, folderId,
+                skipDuplicates, keepProgress, deleteSourceDecks, mergeMode, null);
+    }
+
+    public record SourceCard(String sourceDeckId, String cardId) {}
+
+    public record DuplicateCard(SourceCard source, String sourceDeckTitle, String term, String reading, String meaning) {}
+
+    public record DuplicateGroup(String term, List<DuplicateCard> cards, SourceCard defaultSource) {}
+}

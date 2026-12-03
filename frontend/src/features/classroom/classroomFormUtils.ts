@@ -1,8 +1,13 @@
 import { JLPT_LEVELS } from "@/lib/deckUtils";
 import { WEEKDAYS } from "@/features/insights/remedialPreview";
+import { collectSubtreeFolderIds } from "@/features/folders/components/folderTree";
 import type { Deck, FolderNode } from "@/types/api.types";
 
 export const CLASSROOM_JLPT_LEVELS = [...JLPT_LEVELS, "ALL"] as const;
+export const CLASSROOM_FOLDER_OPTIONS = [
+  { value: "ALL", label: "Tất cả thư mục", icon: "folder_open" },
+  { value: "UNASSIGNED", label: "Chưa xếp thư mục" },
+] as const;
 export { WEEKDAYS };
 
 export type DeckSortKey = "newest" | "oldest" | "cards_desc" | "cards_asc" | "title_asc";
@@ -14,36 +19,17 @@ export interface DeckFilterOptions {
   sortBy: DeckSortKey;
 }
 
-/** Làm phẳng cây thư mục thành danh sách + Map tra cứu tên nhanh. */
-export function flattenFolders(folders: FolderNode[]): {
-  flatFolders: { id: string; title: string }[];
-  folderMap: Map<string, string>;
-} {
-  const flatFolders: { id: string; title: string }[] = [];
-  const folderMap = new Map<string, string>();
-  const traverse = (nodes: FolderNode[]) => {
-    for (const n of nodes) {
-      flatFolders.push({ id: n.id, title: n.title });
-      folderMap.set(n.id, n.title);
-      if (n.children && n.children.length > 0) {
-        traverse(n.children);
-      }
-    }
-  };
-  traverse(folders);
-  return { flatFolders, folderMap };
-}
-
 /** Lọc và sắp xếp danh sách bộ thẻ dùng chung cho modal tạo/sửa lớp học. */
-export function filterAndSortDecks(decks: Deck[], opts: DeckFilterOptions): Deck[] {
+export function filterAndSortDecks(decks: Deck[], opts: DeckFilterOptions, folders: FolderNode[]): Deck[] {
   const q = opts.search.toLowerCase().trim();
+  const branch = opts.folder === "ALL" || opts.folder === "UNASSIGNED" ? null : collectSubtreeFolderIds(folders, opts.folder);
   return decks
     .filter((d) => {
       const matchSearch = !q || d.title.toLowerCase().includes(q);
       const matchLevel = opts.level === "ALL" || d.level?.toUpperCase() === opts.level;
       const matchFolder =
         opts.folder === "ALL" ||
-        (opts.folder === "UNASSIGNED" ? !d.folderId : d.folderId === opts.folder);
+        (opts.folder === "UNASSIGNED" ? !d.folderId : Boolean(d.folderId && branch?.has(d.folderId)));
       return matchSearch && matchLevel && matchFolder;
     })
     .sort((a, b) => {

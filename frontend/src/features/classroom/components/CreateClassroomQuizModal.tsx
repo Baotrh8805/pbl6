@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useEffect } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { QuizQuestionEditor } from "./QuizQuestionEditor";
@@ -387,10 +388,10 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
                         {/* Gán vào Buổi học */}
                         <div>
                             <label className="block font-bold text-slate-700 mb-1">Gắn vào Buổi học</label>
-                            <select
+                            <SelectDropdown
                                 value={quizLessonId ?? ""}
-                                onChange={(e) => {
-                                    const val = e.target.value ? Number(e.target.value) : null;
+                                onValueChange={(nextValue) => {
+                                    const val = nextValue ? Number(nextValue) : null;
                                     setQuizLessonId(val);
                                     if (val) {
                                         setQuizScopeType("LESSON_ONLY");
@@ -413,7 +414,7 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
                                         {formatLessonLabel(l)}
                                     </option>
                                 ))}
-                            </select>
+                            </SelectDropdown>
                         </div>
 
                         {/* ===================== TAB 1: TỪ BUỔI HỌC / BỘ THẺ ===================== */}
@@ -530,9 +531,9 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
                                             <label className="block font-bold text-slate-700">
                                                 Yêu cầu hoàn thành trước khi thi:
                                             </label>
-                                            <select
+                                            <SelectDropdown
                                                 value={quizRequiredLessonId ?? ""}
-                                                onChange={(e) => setQuizRequiredLessonId(e.target.value ? Number(e.target.value) : null)}
+                                                onValueChange={(nextValue) => setQuizRequiredLessonId(nextValue ? Number(nextValue) : null)}
                                                 className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-purple-500 text-xs bg-white cursor-pointer"
                                             >
                                                 <option value="">🔓 Không yêu cầu (Học viên có thể thi bất cứ lúc nào)</option>
@@ -541,7 +542,7 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
                                                         🔒 Phải hoàn thành đến {formatLessonLabel(l)} mới được làm bài thi
                                                     </option>
                                                 ))}
-                                            </select>
+                                            </SelectDropdown>
                                         </div>
 
                                         {/* Tùy chọn thêm bộ thẻ bên ngoài */}

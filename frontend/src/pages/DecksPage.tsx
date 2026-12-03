@@ -10,14 +10,15 @@ import { useAsync } from "@/lib/useAsync";
 import { FolderModal } from "@/features/decks/components/DeckModals";
 import { AddExistingDeckModal } from "@/features/decks/components/AddExistingDeckModal";
 import { MergeDecksModal } from "@/features/decks/components/MergeDecksModal";
-import { FilterDropdown } from "@/components/ui/FilterDropdown";
+import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
+import { fetchFolderDecks } from "@/features/folders/folderDecks";
 import { DeckFilterBar } from "@/features/decks/components/DeckFilterBar";
 import { DeckCard } from "@/features/decks/components/DeckCard";
 import { DeckGrid, DeckGridSkeleton } from "@/features/decks/components/DeckGrid";
 import { filterDecks, isDeckPeriod, isDeckSort, sortDecks } from "@/features/decks/deckListUtils";
 import { useShell } from "@/components/layout/shellContext";
 import { useDialog } from "@/components/ui/dialogContext";
-import { findFolder, flattenFolders, getBreadcrumbs } from "@/features/folders/components/folderTree";
+import { findFolder, getBreadcrumbs } from "@/features/folders/components/folderTree";
 import { DeleteDeckMessage } from "@/features/decks/components/DeleteDeckMessage";
 
 type PresetFilter = "all" | "mine" | "community" | "due" | "in_progress" | "completed";
@@ -39,11 +40,14 @@ export const DecksPage: React.FC = () => {
   const { reviews, statsLoading, statsError } = useShell();
 
   const [refreshIndex, setRefreshIndex] = useState(0);
-  const { data: decksData, error: decksError, loading: decksLoading } = useAsync(
-    () => fetchDecks(folderId || null),
-    [folderId, refreshIndex]
+  const { data: folderTree, loading: foldersLoading } = useAsync(fetchFolders, [refreshIndex]);
+  const tree = useMemo(() => folderTree || [], [folderTree]);
+  const waitingForFolders = Boolean(folderId) && foldersLoading;
+  const { data: decksData, error: decksError, loading: deckRequestLoading } = useAsync(
+    () => waitingForFolders ? Promise.resolve([]) : folderId ? fetchFolderDecks(folderId, tree) : fetchDecks(),
+    [folderId, refreshIndex, waitingForFolders]
   );
-  const { data: folderTree } = useAsync(fetchFolders, [refreshIndex]);
+  const decksLoading = waitingForFolders || deckRequestLoading;
 
   // Modal state
   const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
@@ -53,8 +57,6 @@ export const DecksPage: React.FC = () => {
   const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
   const [folderForAddExisting, setFolderForAddExisting] = useState<{ id: string; title: string } | null>(null);
 
-  const tree = useMemo(() => folderTree || [], [folderTree]);
-  const flatFolders = useMemo(() => flattenFolders(tree), [tree]);
   const currentFolder = folderId ? findFolder(tree, folderId) : null;
   const breadcrumbs = folderId ? getBreadcrumbs(tree, folderId) : [];
 
@@ -418,17 +420,11 @@ export const DecksPage: React.FC = () => {
           </button>
         </div>
 
-        {flatFolders.length > 0 && (
-          <FilterDropdown
+        {tree.length > 0 && (
+          <FolderFilterDropdown
             value={folderId}
-            options={[
-              { value: "", label: "Tất cả", icon: "folder_open" },
-              ...flatFolders.map((folder) => ({
-                value: folder.id,
-                label: folder.path,
-                icon: "folder",
-              })),
-            ]}
+            folders={tree}
+            beforeFolders={[{ value: "", label: "Tất cả", icon: "folder_open" }]}
             onChange={(value) => setParam("folderId", value)}
             prefix="Thư mục: "
             ariaLabel="Lọc theo thư mục"
@@ -505,17 +501,20 @@ export const DecksPage: React.FC = () => {
       {/* 5. Lưới danh sách bộ thẻ (3 cột chuẩn) */}
       {!decksLoading && filteredDecks.length > 0 && (
         <DeckGrid>
-          {filteredDecks.map((deck) => (
-            <DeckCard
-              key={deck.id}
-              deck={deck}
-              isNew={createdIds.has(deck.id)}
-              progress={statsLoading || statsError ? undefined : progressMap.get(deck.id)}
-              folderId={currentFolder?.id}
-              onDelete={(d) => void handleDeleteDeck(d)}
-              onRemoveFromFolder={currentFolder ? (d) => void handleRemoveFromFolder(d, currentFolder) : undefined}
-            />
-          ))}
+          {filteredDecks.map((deck) => {
+            const containingFolder = currentFolder && deck.folderId ? findFolder(tree, deck.folderId) : null;
+            return (
+              <DeckCard
+                key={deck.id}
+                deck={deck}
+                isNew={createdIds.has(deck.id)}
+                progress={statsLoading || statsError ? undefined : progressMap.get(deck.id)}
+                folderId={containingFolder?.id}
+                onDelete={(d) => void handleDeleteDeck(d)}
+                onRemoveFromFolder={containingFolder ? (d) => void handleRemoveFromFolder(d, containingFolder) : undefined}
+              />
+            );
+          })}
         </DeckGrid>
       )}
 

@@ -1,3 +1,6 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
+import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
+import { buildFolderMap } from "@/features/folders/components/folderTree";
 import React, { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { fetchDecks } from "@/services/deckService";
@@ -10,7 +13,7 @@ import {
     WEEKDAYS,
     calculateScheduleDates as calculateDates,
     filterAndSortDecks,
-    flattenFolders,
+    CLASSROOM_FOLDER_OPTIONS,
     sumSelectedDeckCards,
     type DeckSortKey,
 } from "../classroomFormUtils";
@@ -91,7 +94,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
         void fetchFolders().then(setFolders).catch(() => {});
     }, []);
 
-    const { flatFolders: allFlatFolders, folderMap } = useMemo(() => flattenFolders(folders), [folders]);
+    const folderMap = useMemo(() => buildFolderMap(folders), [folders]);
 
     // Lọc và sắp xếp bộ thẻ cho Modal phân bổ
     const filteredDecks = useMemo(
@@ -101,8 +104,8 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                 level: assignLevelFilter,
                 folder: assignFolderFilter,
                 sortBy: assignSortBy,
-            }),
-        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy]
+            }, folders),
+        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy, folders]
     );
 
     // Lọc và sắp xếp bộ thẻ cho ô chọn riêng của từng buổi học
@@ -113,8 +116,8 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                 level: pickerLevelFilter,
                 folder: pickerFolderFilter,
                 sortBy: pickerSortBy,
-            }),
-        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy]
+            }, folders),
+        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy, folders]
     );
 
     const totalSelectedCards = useMemo(
@@ -718,25 +721,20 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                                         </div>
 
                                                         <div className="sm:col-span-3">
-                                                            <select
+                                                            <FolderFilterDropdown
+                                                                ariaLabel="Lọc bộ thẻ theo thư mục"
                                                                 value={pickerFolderFilter}
-                                                                onChange={(e) => setPickerFolderFilter(e.target.value)}
-                                                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                                            >
-                                                                <option value="ALL">📁 Tất cả thư mục</option>
-                                                                <option value="UNASSIGNED">Chưa xếp thư mục</option>
-                                                                {allFlatFolders.map((f) => (
-                                                                    <option key={f.id} value={f.id}>
-                                                                        📁 {f.title}
-                                                                    </option>
-                                                                ))}
-                                                            </select>
+                                                                folders={folders}
+                                                                beforeFolders={CLASSROOM_FOLDER_OPTIONS}
+                                                                onChange={setPickerFolderFilter}
+                                                                fieldClassName="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
+                                                            />
                                                         </div>
 
                                                         <div className="sm:col-span-3">
-                                                            <select
+                                                            <SelectDropdown
                                                                 value={pickerSortBy}
-                                                                onChange={(e) => setPickerSortBy(e.target.value as any)}
+                                                                onValueChange={(nextValue) => setPickerSortBy(nextValue as any)}
                                                                 className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
                                                             >
                                                                 <option value="newest">Mới tạo nhất</option>
@@ -744,7 +742,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                                                 <option value="cards_desc">Nhiều thẻ nhất</option>
                                                                 <option value="cards_asc">Ít thẻ nhất</option>
                                                                 <option value="title_asc">Tên A-Z</option>
-                                                            </select>
+                                                            </SelectDropdown>
                                                         </div>
                                                     </div>
 
@@ -776,7 +774,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                                         ) : (
                                                             filteredPickerDecks.map((d) => {
                                                                 const isAssigned = lesson.deckIds?.includes(d.id);
-                                                                const folderName = d.folderId ? folderMap.get(d.folderId) : null;
+                                                                const folderName = d.folderId ? folderMap.get(d.folderId)?.title : null;
                                                                 const cardCount = d.cards?.length || 0;
 
                                                                 return (
@@ -901,25 +899,20 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                             </div>
 
                             <div className="sm:col-span-3">
-                                <select
+                                <FolderFilterDropdown
+                                    ariaLabel="Lọc bộ thẻ theo thư mục"
                                     value={assignFolderFilter}
-                                    onChange={(e) => setAssignFolderFilter(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                >
-                                    <option value="ALL">📁 Tất cả thư mục</option>
-                                    <option value="UNASSIGNED">Chưa xếp thư mục</option>
-                                    {allFlatFolders.map((f) => (
-                                        <option key={f.id} value={f.id}>
-                                            📁 {f.title}
-                                        </option>
-                                    ))}
-                                </select>
+                                    folders={folders}
+                                    beforeFolders={CLASSROOM_FOLDER_OPTIONS}
+                                    onChange={setAssignFolderFilter}
+                                    fieldClassName="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
+                                />
                             </div>
 
                             <div className="sm:col-span-3">
-                                <select
+                                <SelectDropdown
                                     value={assignSortBy}
-                                    onChange={(e) => setAssignSortBy(e.target.value as any)}
+                                    onValueChange={(nextValue) => setAssignSortBy(nextValue as any)}
                                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
                                 >
                                     <option value="newest">Mới tạo nhất</option>
@@ -927,7 +920,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                     <option value="cards_desc">Nhiều thẻ nhất</option>
                                     <option value="cards_asc">Ít thẻ nhất</option>
                                     <option value="title_asc">Tên A-Z</option>
-                                </select>
+                                </SelectDropdown>
                             </div>
                         </div>
 
@@ -979,7 +972,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                         ) : (
                             filteredDecks.map((d) => {
                                 const selected = assignSelectedDeckIds.includes(d.id);
-                                const folderName = d.folderId ? folderMap.get(d.folderId) : null;
+                                const folderName = d.folderId ? folderMap.get(d.folderId)?.title : null;
                                 const cardCount = d.cards?.length || 0;
 
                                 return (

@@ -82,7 +82,6 @@ async function processQueue() {
                 try {
                     await undoReview(undoTask.cardId);
                     taskQueue.shift();
-                    globalLastError = "";
                     notifyListeners();
                 } catch (err) {
                     if (isTransientError(err) && firstItem.retries < 3) {
@@ -153,9 +152,11 @@ async function processQueue() {
                     }
                 }
 
-                // Xử lý thành công toàn bộ batch -> xoá khỏi hàng đợi
+                // Backend có thể bỏ qua thẻ đã bị xóa hoặc mất quyền xem trong lúc học.
+                if (outcomes.length !== batchQueueItems.length) {
+                    globalLastError = `Máy chủ chỉ xác nhận ${outcomes.length}/${batchQueueItems.length} lượt chấm trong nhóm vừa gửi.`;
+                }
                 taskQueue.splice(0, batchQueueItems.length);
-                globalLastError = "";
                 notifyListeners();
             } catch (err) {
                 // Nếu lỗi tạm thời và chưa vượt quá 3 lần retry -> tăng retries và thử lại
@@ -203,7 +204,7 @@ export function enqueueReviewTask(task: QueueTask) {
     // Nếu là lệnh Undo và thẻ đó vẫn còn đang nằm trong bộ đệm chờ gửi (chưa gửi đi),
     // ta triệt tiêu cả 2 mà không tốn bất kỳ request mạng nào!
     if (task.type === "undo") {
-        const pendingReviewIndex = taskQueue.findIndex(
+        const pendingReviewIndex = isWorkerRunning ? -1 : taskQueue.findLastIndex(
             (item) => item.task.type === "review" && item.task.cardId === task.cardId
         );
         if (pendingReviewIndex !== -1) {

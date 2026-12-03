@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useAsync } from "@/lib/useAsync";
@@ -118,9 +119,9 @@ export const ReportActionPad: React.FC<ReportActionPadProps> = ({ report, onReso
             <p className="text-label-sm text-outline italic">Bộ thẻ này không có bình luận nào.</p>
           ) : (
             <div className="flex flex-col gap-1.5">
-              <select
+              <SelectDropdown
                 value={selectedRatingId}
-                onChange={(e) => setSelectedRatingId(e.target.value)}
+                onValueChange={(nextValue) => setSelectedRatingId(nextValue)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm"
               >
                 <option value="">Chọn bình luận</option>
@@ -129,7 +130,7 @@ export const ReportActionPad: React.FC<ReportActionPadProps> = ({ report, onReso
                     {c.userEmail} ({c.stars}★): {(c.comment ?? "").slice(0, 50)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
               <Button
                 type="button"
                 variant="danger"

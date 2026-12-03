@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React from "react";
 
 export interface PagerProps {
@@ -112,9 +113,9 @@ export const Pager: React.FC<PagerProps> = ({
         {onSizeChange && (
           <div className="flex items-center gap-1.5 text-body-sm text-on-surface-variant mr-1">
             <span className="hidden md:inline">Hiển thị:</span>
-            <select
+            <SelectDropdown
               value={size}
-              onChange={(e) => onSizeChange(Number(e.target.value))}
+              onValueChange={(nextValue) => onSizeChange(Number(nextValue))}
               aria-label="Số bản ghi mỗi trang"
               className="px-2 py-1 bg-surface-container-lowest border border-outline-variant rounded-lg text-body-sm font-semibold text-on-surface cursor-pointer focus:outline-none focus:border-primary"
             >
@@ -123,7 +124,7 @@ export const Pager: React.FC<PagerProps> = ({
                   {opt} / trang
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
         )}
 

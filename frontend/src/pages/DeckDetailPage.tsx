@@ -182,6 +182,7 @@ export const DeckDetailPage: React.FC = () => {
     const { deck, reviews } = data;
     const isOwner = deck.access === "owner";
     const isViewer = deck.access === "viewer";
+    const isReference = deck.deckType === "reference";
     const canEdit = canEditDeck(deck);
     const now = new Date();
     const dueCount = deck.cards.filter((c) => !!reviews[c.id] && isDue(reviews[c.id], now)).length;
@@ -198,7 +199,9 @@ export const DeckDetailPage: React.FC = () => {
     const handleResetProgress = async () => {
         const ok = await dialog.confirm({
             title: "Học lại từ đầu?",
-            message: `Lịch ôn của bạn với ${learnedCount} thẻ trong bộ "${deck.title}" sẽ được đặt lại: mọi thẻ thành thẻ mới, nhật ký ôn vẫn giữ cho thống kê.`,
+            message: isReference
+                ? `Lịch ôn của bạn với ${learnedCount} thẻ trong bộ tham chiếu "${deck.title}" sẽ được đặt lại. Lưu ý: Bộ thẻ này dùng chung tiến độ SRS với bộ gốc nên tiến độ các thẻ tương ứng ở bộ gốc cũng sẽ được đặt lại.`
+                : `Lịch ôn của bạn với ${learnedCount} thẻ trong bộ "${deck.title}" sẽ được đặt lại: mọi thẻ thành thẻ mới, nhật ký ôn vẫn giữ cho thống kê.`,
             confirmLabel: "Đặt lại và học",
             tone: "warning",
             action: () => resetDeckProgress(deck.id),
@@ -207,7 +210,16 @@ export const DeckDetailPage: React.FC = () => {
     };
 
     const handleDeleteDeck = async () => {
-        const message = (
+        const message = isReference ? (
+          <div className="flex flex-col gap-2 text-sm text-slate-600">
+            <p>
+              Bộ thẻ tham chiếu <strong>"{deck.title}"</strong> sẽ bị xoá khỏi danh sách của bạn.
+            </p>
+            <p className="text-xs text-slate-500">
+              Toàn bộ thẻ từ vựng và tiến độ ôn tập SRS trong các bộ thẻ gốc vẫn được giữ nguyên vẹn.
+            </p>
+          </div>
+        ) : (
           <div className="flex flex-col gap-2.5 text-sm text-slate-600">
             <p>Bộ thẻ <strong>"{deck.title}"</strong> và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn.</p>
             {pathLink ? (
@@ -274,13 +286,23 @@ export const DeckDetailPage: React.FC = () => {
     };
 
     const handleDeleteCard = async (card: Card) => {
-        const ok = await dialog.confirm({
-            title: "Xoá thẻ?",
-            message: deleteCardMessage(card.term, pathLink),
-            confirmLabel: "Xoá thẻ",
-            tone: "danger",
-            action: () => deleteCard(deck.id, card.id),
-        });
+        const ok = await dialog.confirm(
+            isReference
+                ? {
+                      title: "Gỡ thẻ khỏi bộ tham chiếu?",
+                      message: `Thẻ "${card.term}" chỉ bị gỡ khỏi bộ tham chiếu "${deck.title}". Thẻ gốc và tiến độ ôn tập SRS của bạn vẫn được giữ nguyên vẹn.`,
+                      confirmLabel: "Gỡ khỏi bộ ghép",
+                      tone: "warning",
+                      action: () => deleteCard(deck.id, card.id),
+                  }
+                : {
+                      title: "Xoá thẻ?",
+                      message: deleteCardMessage(card.term, pathLink),
+                      confirmLabel: "Xoá thẻ",
+                      tone: "danger",
+                      action: () => deleteCard(deck.id, card.id),
+                  }
+        );
         if (ok) setRefreshIndex((n) => n + 1);
     };
 
@@ -311,6 +333,15 @@ export const DeckDetailPage: React.FC = () => {
                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${levelClass}`}>
                             {deck.level}
                         </span>
+                        {isReference && (
+                            <span
+                                title="Bộ thẻ tham chiếu: dùng chung thẻ và đồng bộ tiến độ SRS với bộ gốc"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold shadow-2xs"
+                            >
+                                <span className="material-symbols-outlined text-[13px]">link</span>
+                                <span>Tham chiếu · Đồng bộ SRS gốc</span>
+                            </span>
+                        )}
                         {isOwner ? (
                             deck.visibility === "public" ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-semibold shadow-2xs">
@@ -466,7 +497,7 @@ export const DeckDetailPage: React.FC = () => {
                                     </button>
                                 )}
 
-                                {isOwner && (
+                                {isOwner && !isReference && (
                                     <button
                                         type="button"
                                         role="menuitem"
@@ -632,7 +663,7 @@ export const DeckDetailPage: React.FC = () => {
                         )}
                     </div>
 
-                    {canEdit && (
+                    {canEdit && !isReference && (
                         <button
                             type="button"
                             onClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}/add-cards`)}
@@ -650,9 +681,11 @@ export const DeckDetailPage: React.FC = () => {
                             <span aria-hidden="true" className="material-symbols-outlined text-[28px]">style</span>
                         </div>
                         <p className="text-sm text-slate-600">
-                            Bộ thẻ này hiện chưa có thẻ từ vựng nào.
+                            {isReference
+                                ? "Bộ thẻ tham chiếu hiện không còn thẻ nào khả dụng (thẻ gốc có thể đã bị xoá hoặc thu hồi quyền xem)."
+                                : "Bộ thẻ này hiện chưa có thẻ từ vựng nào."}
                         </p>
-                        {canEdit && (
+                        {canEdit && !isReference && (
                             <button
                                 type="button"
                                 onClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}/add-cards`)}
@@ -699,6 +732,18 @@ export const DeckDetailPage: React.FC = () => {
                                             restClassName="text-xs text-slate-400 mt-0.5"
                                         />
                                     </div>
+                                    {isReference && card.sourceDeckId && card.sourceDeckTitle && (
+                                        <div className="mt-1.5">
+                                            <Link
+                                                to={`/decks/${encodeURIComponent(card.sourceDeckId)}`}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 text-[11px] font-medium text-slate-600 hover:text-indigo-700 transition-colors"
+                                                title={`Mở bộ thẻ gốc "${card.sourceDeckTitle}"`}
+                                            >
+                                                <span aria-hidden="true" className="material-symbols-outlined text-[12px]">folder_open</span>
+                                                <span>Nguồn: {card.sourceDeckTitle}</span>
+                                            </Link>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="flex items-center gap-1 shrink-0">
@@ -747,26 +792,30 @@ export const DeckDetailPage: React.FC = () => {
 
                                     {canEdit && (
                                         <>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setEditingCard(card);
-                                                    setIsCardModalOpen(true);
-                                                }}
-                                                className="p-2 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                                                title="Sửa thẻ này"
-                                                aria-label={`Sửa thẻ ${card.term}`}
-                                            >
-                                                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">edit</span>
-                                            </button>
+                                            {!isReference && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingCard(card);
+                                                        setIsCardModalOpen(true);
+                                                    }}
+                                                    className="p-2 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                                    title="Sửa thẻ này"
+                                                    aria-label={`Sửa thẻ ${card.term}`}
+                                                >
+                                                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">edit</span>
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
                                                 onClick={() => handleDeleteCard(card)}
                                                 className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                title="Xoá thẻ này"
-                                                aria-label={`Xoá thẻ ${card.term}`}
+                                                title={isReference ? "Gỡ thẻ khỏi bộ tham chiếu" : "Xoá thẻ này"}
+                                                aria-label={isReference ? `Gỡ thẻ ${card.term} khỏi bộ tham chiếu` : `Xoá thẻ ${card.term}`}
                                             >
-                                                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">delete</span>
+                                                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                                                    {isReference ? "link_off" : "delete"}
+                                                </span>
                                             </button>
                                         </>
                                     )}
@@ -862,7 +911,7 @@ export const DeckDetailPage: React.FC = () => {
                 />
             )}
 
-            {isShareOpen && isOwner && (
+            {isShareOpen && isOwner && !isReference && (
                 <ShareDeckModal
                     deck={deck}
                     onClose={() => {

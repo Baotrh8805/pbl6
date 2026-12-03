@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -152,25 +153,25 @@ export const AdminQuestionsPage: React.FC = () => {
         </label>
         <label className={adminLabelClass}>
           Loại câu
-          <select value={kind} onChange={(e) => q.set({ kind: e.target.value })} className={adminFieldClass}>
+          <SelectDropdown value={kind} onValueChange={(nextValue) => q.set({ kind: nextValue })} className={adminFieldClass}>
             <option value="">Tất cả</option>
             {QUESTION_KINDS.map((k) => (
               <option key={k} value={k}>
                 {QUESTION_KIND_LABELS[k]}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
         <label className={adminLabelClass}>
           Trạng thái
-          <select value={status} onChange={(e) => q.set({ status: e.target.value })} className={adminFieldClass}>
+          <SelectDropdown value={status} onValueChange={(nextValue) => q.set({ status: nextValue })} className={adminFieldClass}>
             <option value="">Tất cả</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {QUESTION_STATUS_LABELS[s]}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
         <label className="flex items-center gap-2 text-body-sm text-on-surface min-h-9">
           <input

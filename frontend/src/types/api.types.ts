@@ -17,6 +17,9 @@ export interface Card {
     hanViet?: string | null;
     /** V35 (27/10): mốc thêm thẻ (sắp xếp "mới thêm trước"). */
     createdAt?: string | null;
+    /** Bộ thẻ gốc của thẻ khi nạp trong bộ tham chiếu. */
+    sourceDeckId?: string | null;
+    sourceDeckTitle?: string | null;
 }
 
 export type CardKind = "vocab" | "grammar";
@@ -44,6 +47,8 @@ export interface Deck {
     createdAt?: string | null;
     updatedAt?: string | null;
     category?: string | null;
+    /** standard = bộ thẻ vật lý bình thường; reference = bộ tham chiếu tới thẻ & SRS gốc. */
+    deckType?: "standard" | "reference";
 }
 
 /** owner: toàn quyền; editor (được chia sẻ): sửa thông tin và thẻ; viewer: xem/học (public hoặc được chia sẻ). */
@@ -88,6 +93,25 @@ export interface MergeDecksRequest {
     skipDuplicates?: boolean;
     keepProgress?: boolean;
     deleteSourceDecks?: boolean;
+    mergeMode?: "COPY" | "REFERENCE";
+    duplicateChoices?: Record<string, MergeSourceCard[]>;
+}
+
+export interface MergeSourceCard {
+    sourceDeckId: string;
+    cardId: string;
+}
+
+export interface MergeDuplicateGroup {
+    term: string;
+    defaultSource: MergeSourceCard;
+    cards: {
+        source: MergeSourceCard;
+        sourceDeckTitle: string;
+        term: string;
+        reading: string | null;
+        meaning: string;
+    }[];
 }
 
 /** DeckShareRepository.Member */

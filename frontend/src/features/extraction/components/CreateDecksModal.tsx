@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useId, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -96,14 +97,14 @@ const CreateDecksForm: React.FC<Omit<Props, "isOpen" | "onClose"> & {
           <p className="text-sm font-semibold text-blue-950">{cards.length} từ vựng · {nonempty.length} bộ thẻ</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="space-y-1.5"><span className={labelClass}>Thư mục</span>
-              <select value={folderId} onChange={e => setFolderId(e.target.value)} className={fieldClass}>
+              <SelectDropdown value={folderId} onValueChange={(nextValue) => setFolderId(nextValue)} className={fieldClass}>
                 <option value="">Ngoài thư mục (gốc)</option>
                 {folders.map(folder => <option key={folder.id} value={folder.id}>{"　".repeat(folder.depth)}{folder.title}</option>)}
-              </select></label>
+              </SelectDropdown></label>
             <label className="space-y-1.5"><span className={labelClass}>Cấp độ các bộ thẻ</span>
-              <select value={level} onChange={e => setLevel(e.target.value)} className={fieldClass}>
+              <SelectDropdown value={level} onValueChange={(nextValue) => setLevel(nextValue)} className={fieldClass}>
                 {JLPT_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
-              </select></label>
+              </SelectDropdown></label>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
             <label className="space-y-1.5"><span className={labelClass}>Số bộ thẻ muốn chia</span>
@@ -176,11 +177,11 @@ const DeckPlanPreview: React.FC<{ decks: DraftDeck[]; deckKey: string; onClose: 
               onChange={reading => updateCard(card.key, { reading, readingSegments: null })} /></td>
             <td className="p-2"><ExpandableInput value={card.meaning} label={`Nghĩa ${index + 1}`} multiline
               onChange={meaning => updateCard(card.key, { meaning })} expandWidthClass="w-[360px] -left-20" /></td>
-            <td className="p-2"><select aria-label={`Chuyển ${card.term || "từ mới"} sang bộ khác`} value={deckKey}
-              onChange={e => setDrafts(prev => moveDraftCard(prev, card.key, deckKey, e.target.value))}
+            <td className="p-2"><SelectDropdown aria-label={`Chuyển ${card.term || "từ mới"} sang bộ khác`} value={deckKey}
+              onValueChange={(nextValue) => setDrafts(prev => moveDraftCard(prev, card.key, deckKey, nextValue))}
               className="w-36 rounded-lg border border-purple-200 bg-white p-2 text-xs">
               {drafts.map((d, i) => <option key={d.key} value={d.key}>Bộ {i + 1}: {d.title}</option>)}
-            </select></td>
+            </SelectDropdown></td>
             <td className="p-2"><button type="button" aria-label={`Xóa ${card.term || "từ mới"}`}
               onClick={() => setDrafts(prev => prev.map(d => d.key === deckKey ? { ...d, cards: d.cards.filter(c => c.key !== card.key) } : d))}
               className="text-error p-2 rounded-lg hover:bg-error/10">×</button></td>

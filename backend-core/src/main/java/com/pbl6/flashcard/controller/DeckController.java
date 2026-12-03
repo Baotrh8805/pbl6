@@ -98,6 +98,13 @@ public class DeckController {
         return ResponseEntity.ok(deckService.mergeDecks(uid(me), req));
     }
 
+    @GetMapping("/merge/duplicates")
+    public List<MergeDecksRequest.DuplicateGroup> mergeDuplicates(@AuthenticationPrincipal CustomUserDetails me,
+            @RequestParam @Size(min = 1, max = 50) List<String> sourceDeckIds,
+            @RequestParam(required = false) String mergeMode) {
+        return deckService.previewMergeDuplicates(uid(me), sourceDeckIds, mergeMode);
+    }
+
     /** Ghi danh học trực tiếp bộ thẻ công khai dưới dạng lối tắt (VIEWER). Không nhân bản thẻ. */
     @PostMapping("/{deckId}/enroll")
     public ResponseEntity<DeckResponse> enrollDeck(@AuthenticationPrincipal CustomUserDetails me,

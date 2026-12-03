@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
@@ -1440,14 +1441,14 @@ export const ClassroomDetailPage: React.FC = () => {
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="block font-semibold text-slate-800 mb-1">Chế độ tham gia</label>
-                            <select
+                            <SelectDropdown
                                 value={editPrivacy}
-                                onChange={(e) => setEditPrivacy(e.target.value as any)}
+                                onValueChange={(nextValue) => setEditPrivacy(nextValue as any)}
                                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                             >
                                 <option value="PRIVATE">Riêng tư (cần duyệt)</option>
                                 <option value="PUBLIC">Công khai (vào thẳng)</option>
-                            </select>
+                            </SelectDropdown>
                         </div>
                         <div>
                             <label className="block font-semibold text-slate-800 mb-1">Sĩ số tối đa</label>

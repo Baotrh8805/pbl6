@@ -1,8 +1,10 @@
 // Self-check thao tác trang học (spec docs/Plan/specs/2026-10-25-thao-tac-hoc-the-design.md). scripts/selfCheck.ts gọi
 // runStudyChecks(assert). Chỉ hàm thuần; import tương đối + đuôi .ts để node chạy trực tiếp.
 import {
+  DECK_SESSION_MAX_AGE_MS,
   HARDEST_LIMIT,
   SAVED_SESSION_MAX_AGE_MS,
+  deckSessionKey,
   emptyStats,
   formatDuration,
   parseSavedSession,
@@ -120,6 +122,12 @@ export function runStudyChecks(assert: Assert) {
   assert(back?.ids.join("") === "bc" && back.size === 5, "Phiên dở: bỏ thẻ đã xoá + trùng, giữ size");
   assert(back?.stats.again.c === 2, "Phiên dở: giữ số lần Lại");
   assert(parseSavedSession(raw, valid, now - 1000 + SAVED_SESSION_MAX_AGE_MS + 1) === null, "Phiên dở quá 12 giờ bị bỏ");
+  assert(parseSavedSession(raw, valid, now + DECK_SESSION_MAX_AGE_MS / 2, DECK_SESSION_MAX_AGE_MS)?.ids.join("") === "bc",
+    "Phiên Học sâu được khôi phục vào hôm sau");
+  assert(parseSavedSession(raw, valid, now + DECK_SESSION_MAX_AGE_MS, DECK_SESSION_MAX_AGE_MS) === null,
+    "Phiên Học sâu quá 48 giờ hết hạn");
+  assert(deckSessionKey(" a@example.test ", "deck") === deckSessionKey("A@example.test", "deck") &&
+    deckSessionKey("a@example.test", "deck") !== deckSessionKey("b@example.test", "deck"), "Bản lưu theo từng tài khoản");
   assert(parseSavedSession("{hỏng", valid, now) === null, "JSON hỏng -> null");
   assert(parseSavedSession(null, valid, now) === null, "Không có bản lưu -> null");
   assert(parseSavedSession(serializeSession({ ids: ["x"], size: 1, stats, savedAt: now }), valid, now) === null,

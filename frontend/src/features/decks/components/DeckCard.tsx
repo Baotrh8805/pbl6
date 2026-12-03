@@ -16,7 +16,7 @@ export interface DeckCardProps {
   onRemoveFromFolder?: (deck: Deck) => void;
 }
 
-const chip = "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap";
+const chip = "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 whitespace-nowrap";
 const menuItem = "w-full text-left px-3 py-2 text-xs flex items-center gap-2 cursor-pointer font-medium";
 
 const LEVEL_BADGES: Record<string, string> = {
@@ -90,6 +90,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
   const id = encodeURIComponent(deck.id);
   const updated = relativeDayLabel(deckUpdatedAt(deck));
   const owner = deck.access === "owner";
+  const isReference = deck.deckType === "reference";
   const hasCards = deck.cards.length > 0;
   const editable = canEditDeck(deck);
   const dueCount = progress?.due ?? 0;
@@ -115,35 +116,45 @@ export const DeckCard: React.FC<DeckCardProps> = ({
   return (
     <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl hover:shadow-md transition-all shadow-xs group ${borderClass} ${isNew ? "ring-2 ring-emerald-400" : ""} ${open ? "z-30" : ""}`}>
       <div>
-        {/* Header row: JLPT level, card count, source, study status, and actions */}
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className={`${chip} ${levelClass}`}>
+        {/* Nhãn bộ thẻ bên trái, quyền hiển thị và thao tác bên phải. */}
+        <div className="flex items-start justify-between gap-2 mb-2.5">
+          <div className="flex min-w-0 flex-wrap items-start gap-1.5">
+            <span className={`${chip} text-[11px] font-bold ${levelClass}`}>
               {deck.level}
             </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
+            <span className={`${chip} text-[11px] font-medium bg-slate-100 text-slate-600 border-slate-200/60`}>
               {deck.cards.length} thẻ
             </span>
+            {isReference && (
+              <span
+                title="Bộ thẻ tham chiếu: dùng chung thẻ và đồng bộ tiến độ SRS với bộ gốc"
+                className={`${chip} text-[10px] font-semibold bg-indigo-50 text-indigo-700 border-indigo-200/70`}
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[11px]">link</span>
+                Tham chiếu
+              </span>
+            )}
+            {!owner && (
+              <span className={`${chip} text-[10px] font-semibold bg-purple-50 text-purple-700 border-purple-200/60`}>
+                <span aria-hidden="true" className="material-symbols-outlined text-[11px]">group</span>
+                {deckSourceLabel(deck) === "Cá nhân" ? "Cộng đồng" : deckSourceLabel(deck)}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {owner ? (
+          <div className="flex h-7 shrink-0 items-start gap-1.5">
+            {owner && (
               deck.visibility === "public" ? (
-                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
+                <span className={`${chip} text-[10px] font-semibold bg-blue-50 text-blue-700 border-blue-200/60`}>
                   <span className="material-symbols-outlined text-[11px]">public</span>
                   Công khai
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/60">
+                <span className={`${chip} text-[10px] font-semibold bg-slate-100 text-slate-700 border-slate-200/60`}>
                   <span className="material-symbols-outlined text-[11px]">lock</span>
                   Riêng tư
                 </span>
               )
-            ) : (
-              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/60">
-                <span className="material-symbols-outlined text-[11px]">group</span>
-                {deckSourceLabel(deck) === "Cá nhân" ? "Cộng đồng" : deckSourceLabel(deck)}
-              </span>
             )}
 
             {status && StatusIcon && (
@@ -151,13 +162,13 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                 role="img"
                 aria-label={status.label}
                 title={status.label}
-                className={`relative z-10 inline-flex shrink-0 items-center justify-center rounded-md p-1 ${status.iconColor}`}
+                className={`relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md ${status.iconColor}`}
               >
                 <StatusIcon size={16} aria-hidden="true" />
               </span>
             )}
 
-            <div className={`relative ${open ? "z-40" : "z-10"}`} ref={menuRef}>
+            <div className={`relative flex ${open ? "z-40" : "z-10"}`} ref={menuRef}>
               <button
                 ref={buttonRef}
                 type="button"
@@ -211,7 +222,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       Chỉnh sửa
                     </button>
                   )}
-                  {owner && (
+                  {owner && !isReference && (
                     <button
                       type="button"
                       role="menuitem"

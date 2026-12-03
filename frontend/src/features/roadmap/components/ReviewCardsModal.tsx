@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -150,9 +151,9 @@ export const ReviewCardsModal: React.FC<ReviewCardsModalProps> = ({
           </div>
 
           {distinctChapters.length > 1 && (
-            <select
+            <SelectDropdown
               value={selectedChapter}
-              onChange={(e) => setSelectedChapter(e.target.value)}
+              onValueChange={(nextValue) => setSelectedChapter(nextValue)}
               className="px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm max-w-full sm:max-w-[280px] text-slate-700 outline-none shrink-0"
             >
               <option value="all">Tất cả bài học</option>
@@ -161,7 +162,7 @@ export const ReviewCardsModal: React.FC<ReviewCardsModalProps> = ({
                   {ch}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           )}
         </div>
 

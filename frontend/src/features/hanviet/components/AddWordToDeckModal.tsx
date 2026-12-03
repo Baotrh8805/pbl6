@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -168,10 +169,10 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
           ) : (
             <fieldset className="flex flex-col gap-1.5 min-w-0 w-full" disabled={saving}>
               <legend className="text-xs font-semibold font-headline text-on-surface tracking-wide mb-1.5">Chọn bộ thẻ</legend>
-              <select
+              <SelectDropdown
                 aria-label="Danh sách bộ thẻ"
                 value={deckId}
-                onChange={(e) => setDeckId(e.target.value)}
+                onValueChange={(nextValue) => setDeckId(nextValue)}
                 className="w-full min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               >
                 <option value="">Chọn bộ thẻ trong danh sách…</option>
@@ -180,7 +181,7 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
                     {group.map((deck) => <option key={deck.id} value={deck.id}>{deck.title} · {deck.cards.length} thẻ{deck.level ? ` · ${deck.level}` : ""}</option>)}
                   </optgroup>
                 ))}
-              </select>
+              </SelectDropdown>
               <label className="mt-2 text-xs text-on-surface-variant" htmlFor={`${formId}-search`}>Hoặc tìm nhanh theo tên</label>
               <input
                 id={`${formId}-search`}

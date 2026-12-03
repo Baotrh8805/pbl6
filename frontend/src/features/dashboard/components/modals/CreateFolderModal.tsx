@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useId, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -150,25 +151,25 @@ const CreateFolderForm: React.FC<CreateFolderFormProps> = ({ formId, currentLeve
           <label htmlFor={levelId} className={labelClass}>
             Cấp độ phân loại
           </label>
-          <select id={levelId} value={folderLevel} onChange={(e) => setFolderLevel(e.target.value)} className={fieldClass}>
+          <SelectDropdown id={levelId} value={folderLevel} onValueChange={(nextValue) => setFolderLevel(nextValue)} className={fieldClass}>
             {[...JLPT_LEVELS].reverse().map((lvl) => (
               <option key={lvl} value={lvl}>
                 {lvl}
               </option>
             ))}
             <option value="">Khác</option>
-          </select>
+          </SelectDropdown>
         </div>
 
         <div className="space-y-1.5">
           <label htmlFor={accessId} className={labelClass}>
             Chế độ quyền riêng tư
           </label>
-          <select
+          <SelectDropdown
             id={accessId}
             value={folderAccess}
-            onChange={(e) => {
-              if (isAccess(e.target.value)) setFolderAccess(e.target.value);
+            onValueChange={(nextValue) => {
+              if (isAccess(nextValue)) setFolderAccess(nextValue);
             }}
             className={fieldClass}
           >
@@ -177,7 +178,7 @@ const CreateFolderForm: React.FC<CreateFolderFormProps> = ({ formId, currentLeve
                 {o.label}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </div>
       </div>
     </form>

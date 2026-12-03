@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -78,25 +79,25 @@ export const AdminKnowledgePage: React.FC = () => {
         </label>
         <label className={adminLabelClass}>
           Loại
-          <select value={q.get("kind")} onChange={(e) => q.set({ kind: e.target.value })} className={adminFieldClass}>
+          <SelectDropdown value={q.get("kind")} onValueChange={(nextValue) => q.set({ kind: nextValue })} className={adminFieldClass}>
             <option value="">Tất cả loại</option>
             {KNOWLEDGE_KINDS.map((k) => (
               <option key={k} value={k}>
                 {KNOWLEDGE_KIND_LABELS[k]}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
         <label className={adminLabelClass}>
           Trạng thái
-          <select value={q.get("status")} onChange={(e) => q.set({ status: e.target.value })} className={adminFieldClass}>
+          <SelectDropdown value={q.get("status")} onValueChange={(nextValue) => q.set({ status: nextValue })} className={adminFieldClass}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(KNOWLEDGE_STATUS_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
         <div className="flex items-center gap-2">
           <Button type="submit" variant="primary" size="sm">

@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Modal } from "@/components/ui/Modal";
 import type { RemedialPreview } from "@/types/api.types";
@@ -309,10 +310,10 @@ export const PreviewRemedialDeckModal: React.FC<Props> = ({
 
                             {/* Dropdown Đổi ngày học (Buổi 1, Buổi 2...) */}
                             <div className="col-span-2">
-                                <select
+                                <SelectDropdown
                                     aria-label={`Chọn ngày học cho ${c.source.term}`}
                                     value={c.day}
-                                    onChange={(e) => handleCardDayChange(idx, Number(e.target.value))}
+                                    onValueChange={(nextValue) => handleCardDayChange(idx, Number(nextValue))}
                                     className="w-full h-8 px-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[11px] font-semibold text-blue-900 transition-colors cursor-pointer outline-none focus:ring-1 focus:ring-blue-400"
                                 >
                                     {Array.from({ length: totalDays }, (_, d) => {
@@ -326,15 +327,15 @@ export const PreviewRemedialDeckModal: React.FC<Props> = ({
                                             </option>
                                         );
                                     })}
-                                </select>
+                                </SelectDropdown>
                             </div>
 
                             {/* Dropdown Chuyển sang bài học khác */}
                             <div className="col-span-2">
-                                <select
+                                <SelectDropdown
                                     aria-label={`Chuyển ${c.source.term} sang bài khác`}
                                     value={chapter.key}
-                                    onChange={(e) => handleCardChapterChange(c.source.cardId, e.target.value)}
+                                    onValueChange={(nextValue) => handleCardChapterChange(c.source.cardId, nextValue)}
                                     className="w-full h-8 px-2 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-semibold text-purple-900 transition-colors cursor-pointer outline-none focus:ring-1 focus:ring-purple-400 truncate"
                                 >
                                     {allChapters.map((ch) => (
@@ -342,7 +343,7 @@ export const PreviewRemedialDeckModal: React.FC<Props> = ({
                                             {ch.title}
                                         </option>
                                     ))}
-                                </select>
+                                </SelectDropdown>
                             </div>
 
                             <div className="col-span-1 text-center">

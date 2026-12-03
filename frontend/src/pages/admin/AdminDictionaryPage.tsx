@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { MODERATION_STATUS_LABELS } from "@/lib/moderation";
 import { Link } from "react-router-dom";
@@ -232,25 +233,25 @@ const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }>
       >
         <label className="flex flex-col gap-1 text-label-sm text-outline font-semibold">
           Nhóm hàng chờ
-          <select
+          <SelectDropdown
             className={select}
             value={group}
-            onChange={(e) => q.set({ group: e.target.value })}
+            onValueChange={(nextValue) => q.set({ group: nextValue })}
           >
             {FILTERS.map((f) => (
               <option key={f.key} value={f.key}>
                 {f.label}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
 
         <label className="flex flex-col gap-1 text-label-sm text-outline font-semibold">
           Cấp JLPT
-          <select
+          <SelectDropdown
             className={select}
             value={q.get("level")}
-            onChange={(e) => q.set({ level: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ level: nextValue || undefined })}
           >
             <option value="">Mọi cấp độ</option>
             {["N5", "N4", "N3", "N2", "N1"].map((l) => (
@@ -258,20 +259,20 @@ const QueueTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void }>
                 {l}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
 
         <label className="flex flex-col gap-1 text-label-sm text-outline font-semibold">
           Phân loại
-          <select
+          <SelectDropdown
             className={select}
             value={q.get("kind")}
-            onChange={(e) => q.set({ kind: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ kind: nextValue || undefined })}
           >
             <option value="">Từ vựng + Kanji</option>
             <option value="word">Từ vựng</option>
             <option value="kanji">Chữ Hán</option>
-          </select>
+          </SelectDropdown>
         </label>
 
         <div className="flex flex-col gap-1 grow min-w-48">
@@ -551,16 +552,16 @@ const CommentsTab: React.FC<{ q: Q; reload: number; onOpen: (k: DictKey) => void
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
-        <select
+        <SelectDropdown
           className={select}
           value={hidden}
-          onChange={(e) => q.set({ hidden: e.target.value || undefined })}
+          onValueChange={(nextValue) => q.set({ hidden: nextValue || undefined })}
           aria-label="Trạng thái"
         >
           <option value="">Mọi bình luận</option>
           <option value="false">Đang hiện</option>
           <option value="true">Đã ẩn</option>
-        </select>
+        </SelectDropdown>
       </div>
       {error && <p role="alert" className="text-error text-body-sm">{error}</p>}
       {loading && !data && <DictCommentsSkeleton />}

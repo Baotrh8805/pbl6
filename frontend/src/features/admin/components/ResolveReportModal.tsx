@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -133,9 +134,9 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({ report, 
           {action === "CLEAR_COMMENT" && (
             <label className="flex flex-col gap-1 pl-6">
               Bình luận
-              <select
+              <SelectDropdown
                 value={ratingId}
-                onChange={(e) => setRatingId(e.target.value)}
+                onValueChange={(nextValue) => setRatingId(nextValue)}
                 required
                 className="rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1.5"
               >
@@ -145,7 +146,7 @@ export const ResolveReportModal: React.FC<ResolveReportModalProps> = ({ report, 
                     {c.userEmail} ★{c.stars} “{(c.comment ?? "").slice(0, 60)}”
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </label>
           )}
         </fieldset>

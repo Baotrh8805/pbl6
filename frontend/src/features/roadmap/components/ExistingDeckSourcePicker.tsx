@@ -1,29 +1,34 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useAsync } from "@/lib/useAsync";
 import { fetchDecks } from "@/services/deckService";
 import { fetchFolders } from "@/services/folderService";
-import { flattenFolders } from "@/features/folders/components/folderTree";
+import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
+import { fetchFolderDecks } from "@/features/folders/folderDecks";
 import { fieldClass } from "@/components/ui/formStyles";
 import type { Deck } from "@/types/api.types";
 import { filterExistingDecks, retainVisibleDeckSelection, toggleVisibleDeckSelection } from "../existingDeckSearch";
 
 const PAGE_SIZE = 6;
+const EMPTY_DECKS: Deck[] = [];
 
 export const ExistingDeckSourcePicker = ({ mode, onChange }: { mode: "folder" | "decks"; onChange: (decks: Deck[]) => void }) => {
   const [folderId, setFolderId] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string> | null>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const folderPickerId = useId();
 
   const folders = useAsync(fetchFolders, []);
+  const waitingForFolders = mode === "folder" && folders.loading;
   const source = useAsync(
-    () => (mode === "folder" && !folderId ? Promise.resolve([]) : fetchDecks(mode === "folder" ? folderId : null)),
-    [mode, folderId]
+    () => mode === "decks"
+      ? fetchDecks()
+      : folderId && !waitingForFolders
+        ? fetchFolderDecks(folderId, folders.data ?? [])
+        : Promise.resolve(EMPTY_DECKS),
+    [mode, folderId, waitingForFolders]
   );
-  const decks = useMemo(
-    () => (source.data ?? []).filter((deck) => mode !== "folder" || deck.folderId === folderId),
-    [source.data, mode, folderId]
-  );
+  const decks = source.data ?? EMPTY_DECKS;
   const visible = useMemo(() => filterExistingDecks(decks, query), [decks, query]);
   const selected = useMemo(
     () => visible.filter((deck) => (selectedIds ? selectedIds.has(deck.id) : mode === "folder")),
@@ -61,26 +66,23 @@ export const ExistingDeckSourcePicker = ({ mode, onChange }: { mode: "folder" | 
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
       {mode === "folder" && (
-        <label className="block space-y-1 text-xs font-semibold text-slate-700">
-          Thư mục nguồn
-          <select
+        <div className="space-y-1 text-xs font-semibold text-slate-700">
+          <label htmlFor={folderPickerId} className="block">Thư mục nguồn</label>
+          <FolderFilterDropdown
+            id={folderPickerId}
+            ariaLabel="Thư mục nguồn"
             value={folderId}
-            onChange={(e) => {
-              setFolderId(e.target.value);
+            folders={folders.data ?? []}
+            beforeFolders={[{ value: "", label: "Chọn thư mục", icon: "folder_open" }]}
+            onChange={(nextValue) => {
+              setFolderId(nextValue);
               setSelectedIds(null);
               setPage(1);
               onChange([]);
             }}
-            className={fieldClass}
-          >
-            <option value="">Chọn thư mục</option>
-            {flattenFolders(folders.data ?? []).map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.path}
-              </option>
-            ))}
-          </select>
-        </label>
+            fieldClassName={fieldClass}
+          />
+        </div>
       )}
 
       {(source.error || folders.error) && (

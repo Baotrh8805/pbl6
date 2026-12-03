@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ArrowRight, BookOpen, CalendarDays, Plus } from "lucide-react";
 import { Ruby } from "@/lib/ja";
@@ -85,7 +86,7 @@ export const RemedialScheduleEditor = ({ preview, onChange, disabled, title, gro
                   <button type="button" className={actionClass} disabled={index === 0} aria-label={`Đưa ${card.source.term} lên trong ${lesson.title}`} onClick={() => onChange({ ...preview, chapters: preview.chapters.map(c => c.key === lesson.key ? { ...c, cards: reordered(c.cards, index, -1) } : c) })}><ArrowUp size={14} /></button>
                   <button type="button" className={actionClass} disabled={index === lesson.cards.length - 1} aria-label={`Đưa ${card.source.term} xuống trong ${lesson.title}`} onClick={() => onChange({ ...preview, chapters: preview.chapters.map(c => c.key === lesson.key ? { ...c, cards: reordered(c.cards, index, 1) } : c) })}><ArrowDown size={14} /></button>
                   <div className="relative ml-1"><ArrowRight size={13} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 text-blue-600" />
-                    <select aria-label={`Chuyển ${card.source.term} sang ngày hoặc bài khác trong lộ trình mới`} value="" onChange={e => transfer(card.source.cardId, e.target.value)} className="h-8 w-40 rounded-lg border border-blue-200 bg-blue-50 pl-7 pr-2 text-xs font-medium text-blue-700">
+                    <SelectDropdown aria-label={`Chuyển ${card.source.term} sang ngày hoặc bài khác trong lộ trình mới`} value="" onValueChange={(nextValue) => transfer(card.source.cardId, nextValue)} className="h-8 w-40 rounded-lg border border-blue-200 bg-blue-50 pl-7 pr-2 text-xs font-medium text-blue-700">
                       <option value="" disabled>Chuyển sang…</option>
                       {Array.from({ length: preview.days }, (_, d) => {
                         const targets = preview.chapters.filter(c => c.scheduledDay === d + 1);
@@ -94,7 +95,7 @@ export const RemedialScheduleEditor = ({ preview, onChange, disabled, title, gro
                           {!targets.length && <option value={`new-day:${d + 1}`}>Ngày {d + 1} · Bài mới</option>}
                         </optgroup>;
                       })}
-                    </select>
+                    </SelectDropdown>
                   </div>
                 </div>
               </li>)}

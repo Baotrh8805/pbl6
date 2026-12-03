@@ -6,6 +6,8 @@ import type { SessionCardMode } from "../../types/api.types.ts";
 export const AGAIN_GAP = 3;
 /** Phiên dở trong sessionStorage quá ngần này thì bỏ (§3.7). */
 export const SAVED_SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+/** Một phiên Học sâu của bộ thẻ có thể tiếp tục vào hôm sau trên cùng trình duyệt. */
+export const DECK_SESSION_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 /** Số bước hoàn tác giữ trong một phiên (§3.8); server còn giới hạn 30 phút. */
 export const UNDO_LIMIT = 20;
 /** Số thẻ "hay quên" hiện ở màn tổng kết (§3.5). */
@@ -201,6 +203,8 @@ export const pushUndo = <T>(stack: readonly T[], entry: T, limit: number = UNDO_
 // ---------- Học tiếp sau F5 (§3.7) ----------
 
 export const savedSessionKey = (queueKey: string): string => `study:v1:${queueKey}`;
+export const deckSessionKey = (email: string, queueKey: string): string =>
+    `study:deck:v1:${encodeURIComponent(email.trim().toLowerCase())}:${queueKey}`;
 
 export interface SavedSession {
     ids: string[];
@@ -224,7 +228,8 @@ const isCountMap = (v: unknown): v is Record<string, number> =>
 export const parseSavedSession = (
     raw: string | null,
     validIds: ReadonlySet<string>,
-    now: number
+    now: number,
+    maxAgeMs = SAVED_SESSION_MAX_AGE_MS
 ): SavedSession | null => {
     if (!raw) return null;
     let v: unknown;
@@ -235,7 +240,7 @@ export const parseSavedSession = (
     }
     const s = v as Partial<SavedSession> | null;
     if (!s || typeof s !== "object") return null;
-    if (typeof s.savedAt !== "number" || now - s.savedAt > SAVED_SESSION_MAX_AGE_MS || s.savedAt > now) return null;
+    if (typeof s.savedAt !== "number" || now - s.savedAt > maxAgeMs || s.savedAt > now) return null;
     if (!Array.isArray(s.ids) || !s.ids.every((id) => typeof id === "string")) return null;
     if (typeof s.size !== "number" || !Number.isInteger(s.size) || s.size < 1) return null;
     const st = s.stats as Partial<StudyStats> | undefined;

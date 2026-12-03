@@ -4,6 +4,18 @@ import { useDeckLearningPath } from "@/features/roadmap/useDeckLearningPath";
 /** Mở xác nhận ngay; thông tin lộ trình được tra sau khi nội dung đã hiển thị. */
 export const DeleteDeckMessage = ({ deck }: { deck: Deck }) => {
   const pathLink = useDeckLearningPath(deck);
+  if (deck.deckType === "reference") {
+    return (
+      <div className="flex flex-col gap-2.5 text-sm text-slate-600">
+        <p>
+          Bộ thẻ tham chiếu <strong>"{deck.title}"</strong> sẽ bị xoá khỏi danh sách của bạn.
+        </p>
+        <p className="text-xs text-slate-500">
+          Toàn bộ thẻ từ vựng và tiến độ ôn tập SRS trong các bộ thẻ gốc vẫn được giữ nguyên vẹn.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2.5 text-sm text-slate-600">
       <p>Bộ thẻ <strong>"{deck.title}"</strong> và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn.</p>

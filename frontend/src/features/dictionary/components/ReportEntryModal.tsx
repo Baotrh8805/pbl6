@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -80,10 +81,10 @@ export const ReportEntryModal: React.FC<{ entry: DictEntry; initialField?: DictR
         <form id="dict-report-form" onSubmit={submit} noValidate className="flex flex-col gap-3 text-body-sm">
           <label className="flex flex-col gap-1">
             <span className="font-semibold">Phần bị sai</span>
-            <select
+            <SelectDropdown
               value={field}
-              onChange={(e) => {
-                setField(e.target.value as DictReportField);
+              onValueChange={(nextValue) => {
+                setField(nextValue as DictReportField);
                 setSubKey("");
               }}
               className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2"
@@ -94,22 +95,22 @@ export const ReportEntryModal: React.FC<{ entry: DictEntry; initialField?: DictR
                 .map((f) => (
                   <option key={f} value={f}>{REPORT_FIELD_LABELS[f]}</option>
                 ))}
-            </select>
+            </SelectDropdown>
           </label>
           {sub === "char" && !entry.key.startsWith("k:") && (
             <label className="flex flex-col gap-1">
               <span className="font-semibold">Chữ Hán</span>
-              <select value={effectiveSub} onChange={(e) => setSubKey(e.target.value)} className="rounded-lg border border-outline-variant px-3 py-2" lang="ja">
+              <SelectDropdown value={effectiveSub} onValueChange={(nextValue) => setSubKey(nextValue)} className="rounded-lg border border-outline-variant px-3 py-2" lang="ja">
                 {chars.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              </SelectDropdown>
             </label>
           )}
           {sub === "example" && (
             <label className="flex flex-col gap-1">
               <span className="font-semibold">Câu ví dụ</span>
-              <select value={effectiveSub} onChange={(e) => setSubKey(e.target.value)} className="rounded-lg border border-outline-variant px-3 py-2" lang="ja">
+              <SelectDropdown value={effectiveSub} onValueChange={(nextValue) => setSubKey(nextValue)} className="rounded-lg border border-outline-variant px-3 py-2" lang="ja">
                 {examples.map((x) => <option key={x.id} value={x.id}>{x.jpn.slice(0, 60)}</option>)}
-              </select>
+              </SelectDropdown>
             </label>
           )}
           {field !== "other" && (

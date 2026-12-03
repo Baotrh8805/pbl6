@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -714,9 +715,9 @@ export const AdminUserDetailPage: React.FC = () => {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <select
+                    <SelectDropdown
                       value={roleDraft || user.role}
-                      onChange={(e) => setRoleDraft(e.target.value as Role)}
+                      onValueChange={(nextValue) => setRoleDraft(nextValue as Role)}
                       className={adminFieldClass}
                     >
                       {ASSIGNABLE_ROLES.map((r) => (
@@ -724,7 +725,7 @@ export const AdminUserDetailPage: React.FC = () => {
                           {ROLE_LABELS[r]}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                     <Button
                       variant="outline"
                       size="sm"

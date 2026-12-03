@@ -34,6 +34,8 @@ import {
 } from "@/features/roadmap/roadmapUtils";
 import { GRADES } from "@/features/study/grades";
 import {
+    DECK_SESSION_MAX_AGE_MS,
+    deckSessionKey,
     emptyStats,
     parseSavedSession,
     pushUndo,
@@ -144,11 +146,32 @@ const buildSwipeSession = (ownerKey: string, ids: string[], round = 1, retry?: S
     lastAt: Date.now(),
 });
 
-const readSaved = (key: string): string | null => {
+const readSaved = (key: string, persistent = false): string | null => {
     try {
-        return sessionStorage.getItem(key);
+        return (persistent ? localStorage : sessionStorage).getItem(key);
     } catch {
         return null; // chế độ ẩn danh / chặn lưu trữ: học như không có bản lưu
+    }
+};
+
+const storeStudySession = (key: string, snapshot: string | null, persistentKey: string | null) => {
+    const write = (storage: Storage, storageKey: string, value: string | null) => {
+        if (value === null) storage.removeItem(storageKey);
+        else storage.setItem(storageKey, value);
+    };
+    let tabSnapshot = snapshot;
+    if (persistentKey) {
+        try {
+            write(localStorage, persistentKey, snapshot);
+            tabSnapshot = null; // Bỏ bản cũ trong tab sau khi đã lưu bản theo tài khoản.
+        } catch {
+            // Khi localStorage bị chặn, vẫn thử lưu trong tab.
+        }
+    }
+    try {
+        write(sessionStorage, key, tabSnapshot);
+    } catch {
+        // Lịch SRS đã lưu ở server, kể cả khi trình duyệt chặn lưu hàng đợi.
     }
 };
 
@@ -185,14 +208,13 @@ export const StudyPage: React.FC = () => {
     const [editingCard, setEditingCard] = useState<{ card: Card; deckId: string } | null>(null);
 
     // Hàng đợi gắn với deckId + dải thẻ (hoặc khoá phiên): sang bộ/dải/phiên khác thì chốt lại hàng đợi mới.
-    // openedAt: mốc kiểm hạn 12 giờ của phiên dở trong sessionStorage (lazy init, không gọi Date.now() mỗi lần render).
     const [openedAt] = useState(() => Date.now());
     const [queueState, setQueueState] = useState<QueueState | null>(null);
     const live = queueState?.key === queueKey ? queueState : null;
     const [revealed, setRevealed] = useState(false);
     const [hasFlipped, setHasFlipped] = useState(false);
     const [notice, setNotice] = useState("");
-    const { enqueue, pendingCount, lastError, clearError } = useReviewQueue();
+    const { enqueue, flush, pendingCount, lastError, clearError } = useReviewQueue();
     const saveError = lastError;
     const [practice, setPractice] = useState<Practice>(null);
     const [helpOpen, setHelpOpen] = useState(false);
@@ -270,6 +292,7 @@ export const StudyPage: React.FC = () => {
 
     // E5 – hình thức học (Đọc / Nghe): nếu chọn Lướt thẻ hoặc Dạng bảng thì bỏ qua kỹ năng nghe, mặc định chỉ dùng Đọc.
     const { userEmail } = useAuth();
+    const persistentSessionKey = standaloneDeck && !cram && userEmail ? deckSessionKey(userEmail, queueKey) : null;
     const [audioPref, setAudioPref] = useState(() => parseAudioMode(params.get("mode")) ?? loadLearningSettings(userEmail).audioOnly);
     const audioOnly = !isNonDeepMode && canSpeak && audioPref;
     // Trình duyệt chỉ phát âm sau một cử chỉ của người dùng (autoplay policy) -> cần nút "Bắt đầu nghe" trước thẻ đầu;
@@ -319,10 +342,14 @@ export const StudyPage: React.FC = () => {
         return { key: queueKey, ids, size: ids.length, stats: emptyStats(), undo: [], resumed: false };
     };
 
-    // Hàng đợi chốt 1 lần lúc dữ liệu về: chấm điểm không làm danh sách nhảy loạn. F5 giữa phiên: lấy lại hàng đợi dở
-    // trong sessionStorage (thẻ "Lại" chưa xong vẫn còn, dù server đã dời lịch sang mai).
+    // Khôi phục hàng đợi đã lưu, kể cả thẻ "Lại" chưa xong dù server đã dời lịch ôn.
     if (data && queueState?.key !== queueKey) {
-        const saved = parseSavedSession(readSaved(savedSessionKey(queueKey)), new Set(data.cards.map((c) => c.id)), openedAt);
+        const validIds = new Set(data.cards.map((c) => c.id));
+        const persistent = persistentSessionKey
+            ? parseSavedSession(readSaved(persistentSessionKey, true), validIds, openedAt, DECK_SESSION_MAX_AGE_MS)
+            : null;
+        const tab = parseSavedSession(readSaved(savedSessionKey(queueKey)), validIds, openedAt);
+        const saved = persistent && (!tab || persistent.savedAt >= tab.savedAt) ? persistent : tab;
         setQueueState(
             saved
                 ? { key: queueKey, ids: saved.ids, size: saved.size, stats: saved.stats, undo: [], resumed: true }
@@ -462,24 +489,19 @@ export const StudyPage: React.FC = () => {
         shownAt.current = performance.now();
     }, [current?.id]);
 
-    // Lưu hàng đợi dở sau mỗi lần chấm / hoàn tác để F5 học tiếp; xong phiên hoặc chưa chấm gì thì xoá bản lưu.
+    // Chỉ ghi hoặc xóa bản lưu hàng đợi khi máy chủ đã xác nhận các lượt chấm.
     useEffect(() => {
-        if (!queueState) return;
-        const key = savedSessionKey(queueState.key);
-        const graded = Object.values(queueState.stats.grades).some((n) => n > 0);
-        try {
-            if (queueState.ids.length > 0 && graded) {
-                sessionStorage.setItem(
-                    key,
-                    serializeSession({ ids: queueState.ids, size: queueState.size, stats: queueState.stats, savedAt: Date.now() })
-                );
-            } else {
-                sessionStorage.removeItem(key);
-            }
-        } catch {
-            // Không lưu được (ẩn danh, đầy bộ nhớ): F5 thì bắt đầu lại, tiến độ SRS vẫn đã lưu ở server
-        }
-    }, [queueState]);
+        if (!live || pendingCount > 0 || saveError) return;
+        const graded = Object.values(live.stats.grades).some((n) => n > 0);
+        const snapshot = live.ids.length > 0 && graded
+            ? serializeSession({ ids: live.ids, size: live.size, stats: live.stats, savedAt: live.stats.lastAt })
+            : null;
+        storeStudySession(savedSessionKey(live.key), snapshot, persistentSessionKey);
+    }, [live, pendingCount, persistentSessionKey, saveError]);
+
+    useEffect(() => {
+        clearError();
+    }, [clearError, queueKey]);
 
     const reveal = () => {
         setRevealed(true);
@@ -511,7 +533,6 @@ export const StudyPage: React.FC = () => {
 
         // 1. Phản hồi giao diện ngay lập tức (0ms - Optimistic UI)
         setNotice("");
-        clearError();
         resetCardFlip();
         const entry: UndoEntry = { cardId: current.id, term: current.term, ids: live.ids, stats: live.stats };
         setQueueState((s) =>
@@ -538,6 +559,7 @@ export const StudyPage: React.FC = () => {
             pathId: pathId ?? undefined,
             term: current.term,
         });
+        if (g !== "again" && live.ids.length === 1) flush();
     };
 
     // Hoàn tác lượt chấm cuối (§3.8): hoàn tác tức thì trên UI (0ms) và đưa tác vụ vào hàng đợi ngầm
@@ -553,7 +575,6 @@ export const StudyPage: React.FC = () => {
             return d && d !== s ? { ...d, ids: top.ids, stats: top.stats } : s;
         });
         resetCardFlip();
-        clearError();
         setNotice(`Đã hoàn tác: ${top.term}`);
         setTurn((t) => t + 1);
         shownAt.current = performance.now();
@@ -711,11 +732,8 @@ export const StudyPage: React.FC = () => {
     };
 
     const restart = () => {
-        try {
-            sessionStorage.removeItem(savedSessionKey(queueKey));
-        } catch {
-            // bỏ qua: hàng đợi mới vẫn được dựng bên dưới
-        }
+        storeStudySession(savedSessionKey(queueKey), null, persistentSessionKey);
+        clearError();
         if (data) setQueueState(freshQueue(data));
         resetCardFlip();
         setNotice("");
@@ -846,7 +864,7 @@ export const StudyPage: React.FC = () => {
     // Tự động đánh dấu hoàn thành buổi học trong lớp khi học xong hết thẻ (chỉ áp dụng ở chế độ Học sâu)
     const classroomCompletedRef = useRef(false);
     useEffect(() => {
-        if (!isNonDeepMode && !current && live && live.size > 0 && classroomId && lessonId && !classroomCompletedRef.current) {
+        if (!isNonDeepMode && !current && live && live.size > 0 && !pendingCount && !saveError && classroomId && lessonId && !classroomCompletedRef.current) {
             classroomCompletedRef.current = true;
             void completeClassroomLesson(Number(classroomId), Number(lessonId))
                 .then(() => {
@@ -854,7 +872,7 @@ export const StudyPage: React.FC = () => {
                 })
                 .catch((e) => console.warn("Lỗi lưu tiến độ buổi học:", e));
         }
-    }, [isNonDeepMode, current, live, classroomId, lessonId]);
+    }, [isNonDeepMode, current, live, pendingCount, saveError, classroomId, lessonId]);
 
     if (loading) {
         return (
@@ -969,6 +987,15 @@ export const StudyPage: React.FC = () => {
         </>
     );
 
+    if (!current && !isNonDeepMode && live && live.size > 0 && pendingCount > 0) {
+        return (
+            <section className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 px-gutter text-center">
+                <span className="material-symbols-outlined animate-spin text-blue-600 motion-reduce:animate-none" aria-hidden="true">sync</span>
+                <p role="status" className="text-label-md font-semibold text-slate-800">Đang lưu kết quả học…</p>
+            </section>
+        );
+    }
+
     if (!current && !isTableMode) {
         const fullDeck = Boolean(deck && !session && !range && !pathId && !classroomId);
         // Màn hình Tổng kết riêng của chế độ Lướt thẻ (in-memory, lặp lại các từ chưa thuộc)
@@ -1047,7 +1074,7 @@ export const StudyPage: React.FC = () => {
                 : null;
         return (
             <section className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
-                {live && summary && summary.total > 0 ? (
+                {live && summary && summary.total > 0 && !saveError ? (
                     <HiyokoCelebration kind={selectStudyCelebration(
                         fullDeck && size === deck?.cards.length,
                         Object.keys(live.stats.again).length,
@@ -1055,18 +1082,20 @@ export const StudyPage: React.FC = () => {
                 ) : (
                     <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shadow-xs mb-1">
                         <span className="material-symbols-outlined text-[36px]" aria-hidden="true">
-                            {size === 0 ? "event_busy" : "task_alt"}
+                            {saveError ? "cloud_off" : size === 0 ? "event_busy" : "task_alt"}
                         </span>
                     </div>
                 )}
                 <h1 className="font-headline-sm text-headline-sm font-bold text-slate-900">
-                    {emptySession
-                        ? "Không có thẻ nào trong phiên này"
-                        : size === 0
-                          ? "Chưa có thẻ để học"
-                          : sessionDoneHeading(sessionReq?.kind ?? null)}
+                    {saveError
+                        ? "Tiến độ chưa được lưu đầy đủ"
+                        : emptySession
+                          ? "Không có thẻ nào trong phiên này"
+                          : size === 0
+                            ? "Chưa có thẻ để học"
+                            : sessionDoneHeading(sessionReq?.kind ?? null)}
                 </h1>
-                {summaryMessage && <p className="text-slate-600 max-w-md">{summaryMessage}</p>}
+                {summaryMessage && !saveError && <p className="text-slate-600 max-w-md">{summaryMessage}</p>}
                 {summary && summary.total > 0 ? (
                     <StudySummary
                         summary={summary}
@@ -1251,6 +1280,11 @@ export const StudyPage: React.FC = () => {
                                         sync
                                     </span>
                                     <span>Đang lưu{pendingCount > 1 ? ` (${pendingCount})` : ""}</span>
+                                </span>
+                            ) : saveError ? (
+                                <span className="hidden md:inline-flex items-center gap-1 text-xs text-rose-700 font-medium px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 shrink-0">
+                                    <span className="material-symbols-outlined text-[13px]" aria-hidden="true">cloud_off</span>
+                                    <span>Chưa lưu hết</span>
                                 </span>
                             ) : (
                                 <span

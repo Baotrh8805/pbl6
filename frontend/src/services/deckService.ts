@@ -7,6 +7,7 @@ import type {
     DeckMember,
     DeckVisibility,
     MergeDecksRequest,
+    MergeDuplicateGroup,
     SharePermission,
 } from "../types/api.types.ts";
 
@@ -114,3 +115,9 @@ export const suggestDeckLevel = async (
 /** Ghép nhiều bộ thẻ thành một bộ mới hoặc gộp vào bộ thẻ đã có sẵn. */
 export const mergeDecks = async (req: MergeDecksRequest): Promise<Deck> =>
     (await apiClient.post<Deck>("/decks/merge", req)).data;
+
+export const fetchMergeDuplicates = async (sourceDeckIds: string[], mergeMode: "COPY" | "REFERENCE"): Promise<MergeDuplicateGroup[]> => {
+    const params = new URLSearchParams({ mergeMode });
+    for (const id of sourceDeckIds) params.append("sourceDeckIds", id);
+    return (await apiClient.get<MergeDuplicateGroup[]>("/decks/merge/duplicates", { params })).data;
+};

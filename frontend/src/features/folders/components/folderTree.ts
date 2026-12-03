@@ -63,3 +63,29 @@ export function flattenFolders(nodes: FolderNode[], depth = 0, prefix = ""): Fla
   }
   return list;
 }
+
+// Thu thập ID của một thư mục cùng toàn bộ thư mục con cháu bên trong nó.
+export function collectSubtreeFolderIds(tree: FolderNode[], targetId: string): Set<string> {
+  const ids = new Set<string>([targetId]);
+  const root = findFolder(tree, targetId);
+  if (!root) return ids;
+
+  const walk = (nodes?: FolderNode[]) => {
+    if (!nodes?.length) return;
+    for (const node of nodes) {
+      ids.add(node.id);
+      walk(node.children);
+    }
+  };
+  walk(root.children);
+  return ids;
+}
+
+// Tạo bản đồ tra cứu tên và đường dẫn đầy đủ theo folderId.
+export function buildFolderMap(nodes: FolderNode[]): Map<string, FlatFolder> {
+  const map = new Map<string, FlatFolder>();
+  for (const f of flattenFolders(nodes)) {
+    map.set(f.id, f);
+  }
+  return map;
+}

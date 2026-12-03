@@ -10,6 +10,9 @@ interface CardRowsEditorProps {
   onInsertAfter: (index: number) => void;
   onRemove: (index: number) => void;
   onAdd: () => void;
+  /** Chế độ bộ thẻ tham chiếu: không cho sửa chữ/thêm thẻ mới, chỉ cho phép gỡ khỏi bộ tham chiếu. */
+  referenceMode?: boolean;
+  sourceLabelsByCardId?: Record<string, string>;
 }
 
 const captionClass = "block text-[11px] font-semibold text-outline uppercase tracking-wider mt-1 ml-1";
@@ -23,16 +26,18 @@ const Field: React.FC<{
   value: string;
   placeholder: string;
   className: string;
+  readOnly?: boolean;
   onChange: (value: string) => void;
-}> = ({ id, label, value, placeholder, className, onChange }) => (
+}> = ({ id, label, value, placeholder, className, readOnly = false, onChange }) => (
   <div>
     <input
       id={id}
       type="text"
       value={value}
+      readOnly={readOnly}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className={`${inputBase} ${className}`}
+      className={`${inputBase} ${readOnly ? "opacity-75 cursor-default bg-slate-50" : ""} ${className}`}
     />
     <label htmlFor={id} className={captionClass}>
       {label}
@@ -46,16 +51,18 @@ const TextAreaField: React.FC<{
   label: string;
   value: string;
   placeholder: string;
+  readOnly?: boolean;
   onChange: (value: string) => void;
-}> = ({ id, label, value, placeholder, onChange }) => (
+}> = ({ id, label, value, placeholder, readOnly = false, onChange }) => (
   <div>
     <textarea
       id={id}
       rows={5}
       value={value}
+      readOnly={readOnly}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className={`${inputBase} px-3.5 py-2.5 text-base min-h-[8.5rem] resize-y whitespace-pre-wrap [field-sizing:content]`}
+      className={`${inputBase} ${readOnly ? "opacity-75 cursor-default bg-slate-50" : ""} px-3.5 py-2.5 text-base min-h-[8.5rem] resize-y whitespace-pre-wrap [field-sizing:content]`}
     />
     <label htmlFor={id} className={captionClass}>
       {label}
@@ -70,40 +77,54 @@ export const CardRowsEditor: React.FC<CardRowsEditorProps> = ({
   onInsertAfter,
   onRemove,
   onAdd,
+  referenceMode = false,
+  sourceLabelsByCardId,
 }) => (
   <>
     <div className="space-y-4">
       {cards.map((card, idx) => {
         const idBase = `card-row-${card._key}`;
+        const sourceTitle = card.id && sourceLabelsByCardId ? sourceLabelsByCardId[card.id] : undefined;
         return (
           <div
             key={card._key}
             className="p-5 rounded-2xl bg-surface-container-lowest border border-surface-container-high hover:border-outline/40 shadow-xs transition-all space-y-3 group"
           >
             {/* Số thứ tự & nút thao tác nhanh */}
-            <div className="flex items-center justify-between border-b border-surface-container-high/50 pb-2.5">
-              <span className="font-bold text-sm text-outline px-2.5 py-0.5 rounded-md bg-surface-container-low">
-                {idx + 1}
-              </span>
+            <div className="flex items-center justify-between border-b border-surface-container-high/50 pb-2.5 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-bold text-sm text-outline px-2.5 py-0.5 rounded-md bg-surface-container-low shrink-0">
+                  {idx + 1}
+                </span>
+                {sourceTitle && (
+                  <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-2 py-0.5 rounded-md truncate">
+                    Từ bộ: {sourceTitle}
+                  </span>
+                )}
+              </div>
 
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onInsertAfter(idx)}
-                  className="p-1.5 rounded-lg text-outline hover:text-primary hover:bg-surface-container transition-colors cursor-pointer"
-                  title="Thêm thẻ mới bên dưới"
-                  aria-label={`Thêm thẻ mới bên dưới thẻ ${idx + 1}`}
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>
-                </button>
+              <div className="flex items-center gap-1 shrink-0">
+                {!referenceMode && (
+                  <button
+                    type="button"
+                    onClick={() => onInsertAfter(idx)}
+                    className="p-1.5 rounded-lg text-outline hover:text-primary hover:bg-surface-container transition-colors cursor-pointer"
+                    title="Thêm thẻ mới bên dưới"
+                    aria-label={`Thêm thẻ mới bên dưới thẻ ${idx + 1}`}
+                  >
+                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onRemove(idx)}
                   className="p-1.5 rounded-lg text-outline hover:text-error hover:bg-surface-container transition-colors cursor-pointer"
-                  title="Xóa thẻ này"
-                  aria-label={`Xóa thẻ ${idx + 1}`}
+                  title={referenceMode ? "Gỡ khỏi bộ tham chiếu" : "Xóa thẻ này"}
+                  aria-label={referenceMode ? `Gỡ thẻ ${idx + 1} khỏi bộ tham chiếu` : `Xóa thẻ ${idx + 1}`}
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">delete</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                    {referenceMode ? "link_off" : "delete"}
+                  </span>
                 </button>
               </div>
             </div>
@@ -117,6 +138,7 @@ export const CardRowsEditor: React.FC<CardRowsEditorProps> = ({
                   value={card.term}
                   placeholder="Thuật ngữ / Kanji (bắt buộc)"
                   className="px-3.5 py-2.5 text-base font-semibold font-japanese"
+                  readOnly={referenceMode}
                   onChange={(v) => onChange(idx, "term", v)}
                 />
                 <Field
@@ -125,6 +147,7 @@ export const CardRowsEditor: React.FC<CardRowsEditorProps> = ({
                   value={card.reading || ""}
                   placeholder="Cách đọc Hiragana / Furigana..."
                   className="px-3.5 py-2 text-sm font-japanese"
+                  readOnly={referenceMode}
                   onChange={(v) => onChange(idx, "reading", v)}
                 />
               </div>
@@ -134,6 +157,7 @@ export const CardRowsEditor: React.FC<CardRowsEditorProps> = ({
                 label="Nội dung (định nghĩa, ví dụ, ghi chú)"
                 value={card.meaning}
                 placeholder={"Dòng đầu là định nghĩa chính (bắt buộc).\nCó thể thêm định nghĩa khác, ví dụ, ghi chú ở các dòng sau..."}
+                readOnly={referenceMode}
                 onChange={(v) => onChange(idx, "meaning", v)}
               />
             </div>
@@ -143,15 +167,17 @@ export const CardRowsEditor: React.FC<CardRowsEditorProps> = ({
     </div>
 
     {/* Nút thêm thẻ lớn cuối danh sách */}
-    <div className="pt-2">
-      <button
-        type="button"
-        onClick={onAdd}
-        className="w-full py-5 rounded-2xl border-2 border-dashed border-primary/40 hover:border-primary hover:bg-primary/5 bg-surface-container-lowest text-primary font-headline font-bold text-sm tracking-wider uppercase flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs active:scale-[0.99]"
-      >
-        <span aria-hidden="true" className="material-symbols-outlined text-[24px]">add_circle</span>
-        + Thêm thẻ
-      </button>
-    </div>
+    {!referenceMode && (
+      <div className="pt-2">
+        <button
+          type="button"
+          onClick={onAdd}
+          className="w-full py-5 rounded-2xl border-2 border-dashed border-primary/40 hover:border-primary hover:bg-primary/5 bg-surface-container-lowest text-primary font-headline font-bold text-sm tracking-wider uppercase flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs active:scale-[0.99]"
+        >
+          <span aria-hidden="true" className="material-symbols-outlined text-[24px]">add_circle</span>
+          + Thêm thẻ
+        </button>
+      </div>
+    )}
   </>
 );

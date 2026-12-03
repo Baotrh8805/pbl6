@@ -41,7 +41,8 @@ public class DeckExportService {
     /** Xuất bộ uid xem được (không xem được = 404 như mọi API bộ thẻ). Ngày trong tên tệp theo giờ Việt Nam. */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Export exportFor(Long uid, String deckId, String format, boolean header) {
-        return export(decks.readable(uid, deckId), format, LocalDate.now(VN), header);
+        Deck deck = decks.readable(uid, deckId);
+        return export(deck.getTitle(), decks.resolveCards(uid, deck), format, LocalDate.now(VN), header);
     }
 
     public Export export(Deck deck, String format, LocalDate today) {
@@ -53,7 +54,11 @@ public class DeckExportService {
         List<Flashcard> cards = deck.getCards().stream()
                 .sorted(Comparator.comparing(Flashcard::getPosition, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        String base = slug(deck.getTitle()) + "-" + today;
+        return export(deck.getTitle(), cards, format, today, header);
+    }
+
+    public Export export(String deckTitle, List<Flashcard> cards, String format, LocalDate today, boolean header) {
+        String base = slug(deckTitle) + "-" + today;
         return switch (format == null ? "csv" : format.toLowerCase(Locale.ROOT)) {
             case "csv" -> new Export(csv(cards, header), "text/csv; charset=UTF-8", base + ".csv");
             case "anki" -> new Export(anki(cards).getBytes(StandardCharsets.UTF_8), "text/plain; charset=UTF-8", base + "-anki.txt");

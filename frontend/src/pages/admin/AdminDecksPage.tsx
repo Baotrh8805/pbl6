@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useRef } from "react";
 import gsap from "gsap";
 import { useGsap } from "@/features/admin/useGsap";
@@ -546,41 +547,41 @@ const DecksTab: React.FC<{ q: ReturnType<typeof useAdminQuery> }> = ({ q }) => {
 
         <label className={adminLabelClass}>
           Chế độ hiển thị
-          <select
+          <SelectDropdown
             value={q.get("visibility")}
-            onChange={(e) => q.set({ visibility: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ visibility: nextValue || undefined })}
             className={adminFieldClass}
           >
             <option value="">Tất cả</option>
             <option value="public">Công khai (Public)</option>
             <option value="private">Riêng tư (Private)</option>
-          </select>
+          </SelectDropdown>
         </label>
 
         <label className={adminLabelClass}>
           Gắn cờ Official
-          <select
+          <SelectDropdown
             value={q.get("official")}
-            onChange={(e) => q.set({ official: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ official: nextValue || undefined })}
             className={adminFieldClass}
           >
             <option value="">Tất cả</option>
             <option value="true">Có gắn cờ</option>
             <option value="false">Không</option>
-          </select>
+          </SelectDropdown>
         </label>
 
         <label className={adminLabelClass}>
           Gắn cờ Featured
-          <select
+          <SelectDropdown
             value={q.get("featured")}
-            onChange={(e) => q.set({ featured: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ featured: nextValue || undefined })}
             className={adminFieldClass}
           >
             <option value="">Tất cả</option>
             <option value="true">Có gắn cờ</option>
             <option value="false">Không</option>
-          </select>
+          </SelectDropdown>
         </label>
 
         {q.get("ownerId") && (
@@ -1119,9 +1120,9 @@ const ExtractionsTab: React.FC<{ q: ReturnType<typeof useAdminQuery>; canAct: bo
       <AdminFilterBar onSubmit={(e) => e.preventDefault()}>
         <label className={adminLabelClass}>
           Trạng thái xử lý AI
-          <select
+          <SelectDropdown
             value={q.get("status")}
-            onChange={(e) => q.set({ status: e.target.value || undefined })}
+            onValueChange={(nextValue) => q.set({ status: nextValue || undefined })}
             className={adminFieldClass}
           >
             <option value="">Tất cả trạng thái</option>
@@ -1130,7 +1131,7 @@ const ExtractionsTab: React.FC<{ q: ReturnType<typeof useAdminQuery>; canAct: bo
                 {s}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </label>
         {q.get("userId") && (
           <span className="text-body-sm text-on-surface-variant flex items-center gap-1 bg-surface-container px-2.5 py-1.5 rounded-lg border border-surface-container-high">
