@@ -19,6 +19,7 @@ import {
   type KeyInput,
   type KeyState,
 } from "../../src/features/study/studyUtils.ts";
+import { parseSavedSwipeSession, swipeSessionKey } from "../../src/features/study/swipeSession.ts";
 import { selectQuizCelebration, selectStudyCelebration } from "../../src/lib/celebrations.ts";
 
 type Assert = (cond: boolean, msg: string) => void;
@@ -136,4 +137,17 @@ export function runStudyChecks(assert: Assert) {
     "Thiếu mức chấm trong stats -> null");
   assert(parseSavedSession(serializeSession({ ids: ["a", "b"], size: 1, stats, savedAt: now }), valid, now)?.size === 2,
     "size không nhỏ hơn số thẻ còn lại");
+
+  const swipe = { round: 2, ids: ["d", "c", "removed"], knownIds: ["a"], unknownIds: ["b", "removed"], elapsedMs: 4000, resume: true };
+  const swipeBack = parseSavedSwipeSession(JSON.stringify(swipe), ["a", "b", "c", "d", "added"]);
+  assert(swipeBack?.ids.join("") === "dc" && swipeBack.knownIds.join("") === "a" && swipeBack.unknownIds.join("") === "b" &&
+    swipeBack.round === 2 && swipeBack.elapsedMs === 4000 && swipeBack.resume, "Lướt tiếp đúng thứ tự và giữ kết quả sau khi mở lại");
+  const completedSwipe = parseSavedSwipeSession(JSON.stringify({ ...swipe, ids: [], resume: false }), ["a", "b", "c"]);
+  assert(completedSwipe?.ids.length === 0 && completedSwipe.knownIds.length === 1 && completedSwipe.unknownIds.length === 1 &&
+    !completedSwipe.resume, "Giữ tổng kết vòng lướt, kể cả khi đã chuyển chế độ");
+  assert(parseSavedSwipeSession(JSON.stringify(swipe), ["unrelated"]) === null &&
+    parseSavedSwipeSession("{hỏng", ["a"]) === null, "Bỏ bản lưu không còn thẻ hoặc bị hỏng");
+  assert(swipeSessionKey(" A@example.test ", "deck-a") === swipeSessionKey("a@example.test", "deck-a") &&
+    swipeSessionKey("a@example.test", "deck-a") !== swipeSessionKey("b@example.test", "deck-a") &&
+    swipeSessionKey("a@example.test", "deck-a") !== swipeSessionKey("a@example.test", "deck-b"), "Vòng lướt lưu riêng theo tài khoản và bộ thẻ");
 }

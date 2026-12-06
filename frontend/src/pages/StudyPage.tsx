@@ -49,10 +49,12 @@ import {
     swipeThreshold,
     type StudyStats,
 } from "@/features/study/studyUtils";
+import { parseSavedSwipeSession, saveSwipeSession, swipeSessionKey, type SwipeProgress } from "@/features/study/swipeSession";
 import { useStudySource, type StudyData } from "@/features/study/useStudySource";
 import { useStudyPreferences, type StudyFrontSide, type StudyFlipMode } from "@/features/study/useStudyPreferences";
 import { useSwipe } from "@/features/study/useSwipe";
 import { StudyProgress } from "@/features/study/components/StudyProgress";
+import { StudyTimer } from "@/features/study/components/StudyTimer";
 import { StudySummary } from "@/features/study/components/StudySummary";
 import { SwipeSummary } from "@/features/study/components/SwipeSummary";
 import { HiyokoCelebration } from "@/components/ui/HiyokoCelebration";
@@ -103,6 +105,7 @@ interface QueueState {
     key: string;
     ids: string[];
     size: number;
+    startedAt: number;
     stats: StudyStats;
     undo: UndoEntry[];
     /** Khôi phục từ sessionStorage sau F5 (§3.7). */
@@ -119,15 +122,10 @@ interface SwipeUndoEntry {
     result: "known" | "unknown";
 }
 
-/** Trạng thái phiên "Lướt thẻ" — chỉ lưu tạm trong state bộ nhớ (in-memory), tuyệt đối không ghi DB/Storage. */
-interface SwipeSession {
+interface SwipeSession extends SwipeProgress {
     ownerKey: string;
-    retry?: { sessionKey: string; initialIds: string[] };
-    round: number;
-    ids: string[];
+    retry?: { initialIds: string[] };
     size: number;
-    knownIds: string[];
-    unknownIds: string[];
     undo: SwipeUndoEntry[];
     startedAt: number;
     lastAt: number;
@@ -261,16 +259,45 @@ export const StudyPage: React.FC = () => {
         };
     }, [optionsMenuOpen]);
 
-    // Chế độ học cấp cao: Học sâu (SRS) | Lướt thẻ (in-memory) | Dạng bảng (in-memory)
+    const { userEmail } = useAuth();
+    const swipeOwnerKey = swipeSessionKey(userEmail ?? "", JSON.stringify([queueKey, pathId, classroomId, lessonId]));
+    const swipeStorageKey = userEmail && deckId && !sessionReq ? swipeOwnerKey : null;
+    const swipeAllIds = useMemo(() => {
+        if (!data) return [];
+        return data.session
+            ? data.session.cards.map((c) => c.cardId)
+            : range
+              ? sliceRange(data.cards, range).map((c) => c.id)
+              : data.cards.map((c) => c.id);
+    }, [data, range]);
+
     const [studyModeState, setStudyModeState] = useState<{ ownerKey: string; mode: StudyMode }>({
-        ownerKey: fetchKey,
+        ownerKey: swipeOwnerKey,
         mode: "deep",
     });
     const [swipeSessionState, setSwipeSessionState] = useState<SwipeSession | null>(null);
-    const swipeSession = swipeSessionState?.ownerKey === fetchKey &&
-        (!swipeSessionState.retry || swipeSessionState.retry.sessionKey === queueKey)
-        ? swipeSessionState
-        : null;
+    const [loadedSwipeKey, setLoadedSwipeKey] = useState<string | null>(null);
+    const [swipeSaveStatus, setSwipeSaveStatus] = useState<{ key: string; saved: boolean } | null>(null);
+    const swipeLoaded = !swipeStorageKey || loadedSwipeKey === swipeStorageKey;
+    if (data && swipeStorageKey && !swipeLoaded) {
+        setLoadedSwipeKey(swipeStorageKey);
+        const saved = parseSavedSwipeSession(readSaved(swipeStorageKey, true), swipeAllIds);
+        if (saved) {
+            const { resume, elapsedMs, ...progress } = saved;
+            const now = new Date().getTime();
+            setSwipeSessionState({
+                ...progress,
+                ownerKey: swipeOwnerKey,
+                size: saved.ids.length + saved.knownIds.length + saved.unknownIds.length,
+                undo: [],
+                startedAt: now - elapsedMs,
+                lastAt: now,
+            });
+            if (resume) setStudyModeState({ ownerKey: swipeOwnerKey, mode: "swipe" });
+        }
+    }
+
+    const swipeSession = swipeSessionState?.ownerKey === swipeOwnerKey ? swipeSessionState : null;
     const retrySwipe = swipeSession?.retry;
     const standaloneDeck = Boolean(data?.deck && !range && !pathId && !classroomId);
     const finishedToday = standaloneDeck && !cram && Boolean(live && live.size > 0 && live.ids.length === 0);
@@ -281,7 +308,7 @@ export const StudyPage: React.FC = () => {
     // Khi mở một bộ đã ôn xong, vào thẳng Lướt thẻ. Hàng đợi đang học dở vẫn được tiếp tục.
     const reviewOnlyOnEntry = standaloneDeck && !live?.resumed && Boolean(sourceData?.cards.length) && !hasNewOrDue;
     const deepLocked = reviewOnlyOnEntry || finishedToday;
-    const selectedMode = studyModeState.ownerKey === fetchKey ? studyModeState.mode : "deep";
+    const selectedMode = studyModeState.ownerKey === swipeOwnerKey ? studyModeState.mode : "deep";
     const studyMode = retrySwipe || (reviewOnlyOnEntry && selectedMode === "deep") ? "swipe" : selectedMode;
     const isSwipeMode = studyMode === "swipe";
     const isTableMode = studyMode === "table";
@@ -291,7 +318,6 @@ export const StudyPage: React.FC = () => {
     const [tableResetKey, setTableResetKey] = useState(0);
 
     // E5 – hình thức học (Đọc / Nghe): nếu chọn Lướt thẻ hoặc Dạng bảng thì bỏ qua kỹ năng nghe, mặc định chỉ dùng Đọc.
-    const { userEmail } = useAuth();
     const persistentSessionKey = standaloneDeck && !cram && userEmail ? deckSessionKey(userEmail, queueKey) : null;
     const [audioPref, setAudioPref] = useState(() => parseAudioMode(params.get("mode")) ?? loadLearningSettings(userEmail).audioOnly);
     const audioOnly = !isNonDeepMode && canSpeak && audioPref;
@@ -339,7 +365,7 @@ export const StudyPage: React.FC = () => {
             // Ôn thẻ đã đến hạn trước, sau đó học thẻ mới trong cùng phiên.
             ids.sort((a, b) => Number(!d.reviews[a]) - Number(!d.reviews[b]));
         }
-        return { key: queueKey, ids, size: ids.length, stats: emptyStats(), undo: [], resumed: false };
+        return { key: queueKey, ids, size: ids.length, startedAt: now.getTime(), stats: emptyStats(), undo: [], resumed: false };
     };
 
     // Khôi phục hàng đợi đã lưu, kể cả thẻ "Lại" chưa xong dù server đã dời lịch ôn.
@@ -352,24 +378,38 @@ export const StudyPage: React.FC = () => {
         const saved = persistent && (!tab || persistent.savedAt >= tab.savedAt) ? persistent : tab;
         setQueueState(
             saved
-                ? { key: queueKey, ids: saved.ids, size: saved.size, stats: saved.stats, undo: [], resumed: true }
+                ? {
+                      key: queueKey,
+                      ids: saved.ids,
+                      size: saved.size,
+                      startedAt: saved.stats.startedAt || openedAt,
+                      stats: saved.stats,
+                      undo: [],
+                      resumed: true,
+                  }
                 : freshQueue(data)
         );
     }
 
-    const swipeAllIds = useMemo(() => {
-        if (!data) return [];
-        return data.session
-            ? data.session.cards.map((c) => c.cardId)
-            : range
-              ? sliceRange(data.cards, range).map((c) => c.id)
-              : data.cards.map((c) => c.id);
-    }, [data, range]);
-
-    if (isSwipeMode && !swipeSession && swipeAllIds.length > 0) {
+    if (swipeLoaded && isSwipeMode && !swipeSession && swipeAllIds.length > 0) {
         const ids = isShuffled ? shuffleIds(swipeAllIds) : swipeAllIds;
-        setSwipeSessionState(buildSwipeSession(fetchKey, ids));
+        setSwipeSessionState(buildSwipeSession(swipeOwnerKey, ids));
     }
+
+    useEffect(() => {
+        if (!swipeStorageKey || !swipeLoaded || !swipeSession || swipeSession.retry) return;
+        const { ids, knownIds, unknownIds, round, startedAt, lastAt } = swipeSession;
+        const saved = saveSwipeSession(swipeStorageKey, {
+            ids, knownIds, unknownIds, round,
+            elapsedMs: Math.max(0, lastAt - startedAt),
+            resume: isSwipeMode,
+        });
+        // Hiển thị kết quả ghi thực tế, kể cả khi trình duyệt chặn localStorage.
+        // oxlint-disable-next-line react/set-state-in-effect
+        setSwipeSaveStatus((previous) =>
+            previous?.key === swipeStorageKey && previous.saved === saved ? previous : { key: swipeStorageKey, saved }
+        );
+    }, [swipeStorageKey, swipeLoaded, swipeSession, isSwipeMode]);
 
     const handleSwitchStudyMode = (nextMode: StudyMode) => {
         if (retrySwipe || nextMode === studyMode || (nextMode === "deep" && deepLocked)) return;
@@ -379,18 +419,19 @@ export const StudyPage: React.FC = () => {
             stopAudio();
             if (!swipeSession || swipeSession.size === 0) {
                 const orderedIds = isShuffled && swipeAllIds.length > 1 ? shuffleIds(swipeAllIds) : swipeAllIds;
-                setSwipeSessionState(buildSwipeSession(fetchKey, orderedIds, 1));
+                setSwipeSessionState(buildSwipeSession(swipeOwnerKey, orderedIds));
+            } else if (swipeSession.ids.length > 0) {
+                const now = new Date().getTime();
+                const elapsed = swipeSession.lastAt - swipeSession.startedAt;
+                setSwipeSessionState({ ...swipeSession, startedAt: now - elapsed, lastAt: now });
             }
-            setStudyModeState({ ownerKey: fetchKey, mode: "swipe" });
         } else if (nextMode === "table") {
             stopAudio();
             if (isShuffled && tableShuffledIds === null && swipeAllIds.length > 1) {
                 setTableShuffledIds(shuffleIds(swipeAllIds));
             }
-            setStudyModeState({ ownerKey: fetchKey, mode: "table" });
-        } else {
-            setStudyModeState({ ownerKey: fetchKey, mode: "deep" });
         }
+        setStudyModeState({ ownerKey: swipeOwnerKey, mode: nextMode });
     };
 
     const handleResetTable = () => {
@@ -587,7 +628,7 @@ export const StudyPage: React.FC = () => {
         });
     };
 
-    // ---------- Chế độ Lướt thẻ (In-memory, tuyệt đối không lưu DB / Storage) ----------
+    // ---------- Chế độ Lướt thẻ ----------
     const markSwipe = (result: "known" | "unknown") => {
         if (!current || !swipeSession) return;
         setNotice("");
@@ -595,7 +636,7 @@ export const StudyPage: React.FC = () => {
         const now = Date.now();
         const entry: SwipeUndoEntry = { cardId: current.id, term: current.term, result };
         setSwipeSessionState((prev) => {
-            if (!prev || prev.ownerKey !== fetchKey || prev.ids[0] !== current.id) return prev;
+            if (!prev || prev.ownerKey !== swipeOwnerKey || prev.ids[0] !== current.id) return prev;
             return {
                 ...prev,
                 ids: prev.ids.slice(1),
@@ -612,7 +653,7 @@ export const StudyPage: React.FC = () => {
         if (!swipeSession || swipeSession.undo.length === 0) return;
         const top = swipeSession.undo[swipeSession.undo.length - 1];
         setSwipeSessionState((prev) => {
-            if (!prev || prev.ownerKey !== fetchKey || prev.undo.length === 0) return prev;
+            if (!prev || prev.ownerKey !== swipeOwnerKey || prev.undo.length === 0) return prev;
             const last = prev.undo[prev.undo.length - 1];
             if (last !== top) return prev;
             return {
@@ -634,7 +675,7 @@ export const StudyPage: React.FC = () => {
         const ids = isShuffled && swipeSession.unknownIds.length > 1
             ? shuffleIds(swipeSession.unknownIds)
             : [...swipeSession.unknownIds];
-        setSwipeSessionState(buildSwipeSession(fetchKey, ids, swipeSession.round + 1, retrySwipe));
+        setSwipeSessionState(buildSwipeSession(swipeOwnerKey, ids, swipeSession.round + 1, retrySwipe));
         resetCardFlip();
         setNotice("");
     };
@@ -642,7 +683,7 @@ export const StudyPage: React.FC = () => {
     const restartAllSwipe = () => {
         const initialIds = retrySwipe?.initialIds ?? swipeAllIds;
         const ids = isShuffled && initialIds.length > 1 ? shuffleIds(initialIds) : initialIds;
-        setSwipeSessionState(buildSwipeSession(fetchKey, ids, 1, retrySwipe));
+        setSwipeSessionState(buildSwipeSession(swipeOwnerKey, ids, 1, retrySwipe));
         resetCardFlip();
         setNotice("");
     };
@@ -650,7 +691,7 @@ export const StudyPage: React.FC = () => {
     const startRetrySwipe = (initialIds: string[]) => {
         if (initialIds.length === 0) return;
         const ids = isShuffled && initialIds.length > 1 ? shuffleIds(initialIds) : initialIds;
-        setSwipeSessionState(buildSwipeSession(fetchKey, ids, 1, { sessionKey: queueKey, initialIds }));
+        setSwipeSessionState(buildSwipeSession(swipeOwnerKey, ids, 1, { initialIds }));
         resetCardFlip();
         setNotice("");
         stopAudio();
@@ -696,7 +737,7 @@ export const StudyPage: React.FC = () => {
 
         setNotice("");
         if (isSwipeMode) {
-            setSwipeSessionState((s) => (s && s.ownerKey === fetchKey ? { ...s, ids: newIds } : s));
+            setSwipeSessionState((s) => (s && s.ownerKey === swipeOwnerKey ? { ...s, ids: newIds } : s));
         } else {
             setQueueState((s) => (s ? { ...s, ids: newIds } : s));
         }
@@ -722,7 +763,7 @@ export const StudyPage: React.FC = () => {
         }
         setNotice("");
         if (isSwipeMode) {
-            setSwipeSessionState((s) => (s && s.ownerKey === fetchKey ? { ...s, ids: newIds } : s));
+            setSwipeSessionState((s) => (s && s.ownerKey === swipeOwnerKey ? { ...s, ids: newIds } : s));
         } else {
             setQueueState((s) => (s ? { ...s, ids: newIds } : s));
         }
@@ -937,6 +978,14 @@ export const StudyPage: React.FC = () => {
 
     const deck = data.deck;
     const session = data.session;
+    const swipeSaved = !retrySwipe && swipeStorageKey != null &&
+        swipeSaveStatus?.key === swipeStorageKey && swipeSaveStatus.saved;
+    const swipeSaveLabel = !swipeStorageKey || retrySwipe ? "Lưu tạm" : swipeSaved ? "Đã lưu trên máy này" : "Chưa lưu";
+    const swipeSaveMessage = !swipeStorageKey || retrySwipe
+        ? "Kết quả vòng này được giữ trong phiên hiện tại."
+        : swipeSaved
+          ? "Bạn có thể mở lại vòng này trên cùng trình duyệt sau khi đăng nhập lại."
+          : "Kết quả chưa được lưu trên trình duyệt.";
     const studyTitle = deck?.title || (sessionCard?.chapterTitle ? `Chương: ${sessionCard.chapterTitle}` : session ? "Lộ trình học tập" : "");
     const exitTo = returnTo || (classroomId
         ? `/classrooms/${classroomId}`
@@ -998,7 +1047,7 @@ export const StudyPage: React.FC = () => {
 
     if (!current && !isTableMode) {
         const fullDeck = Boolean(deck && !session && !range && !pathId && !classroomId);
-        // Màn hình Tổng kết riêng của chế độ Lướt thẻ (in-memory, lặp lại các từ chưa thuộc)
+        // Tổng kết vòng Lướt thẻ và học lại các từ chưa thuộc.
         if (isSwipeMode && swipeSession) {
             const swipeDoneAll = swipeSession.unknownIds.length === 0 && swipeSession.knownIds.length > 0;
             const swipeDuration = Math.max(0, swipeSession.lastAt - swipeSession.startedAt);
@@ -1034,6 +1083,7 @@ export const StudyPage: React.FC = () => {
                             durationMs={swipeDuration}
                             knownIds={swipeSession.knownIds}
                             unknownIds={swipeSession.unknownIds}
+                            saveMessage={swipeSaveMessage}
                             cardsById={cardsById}
                             onRetryUnknown={retryUnknownSwipe}
                             onRestartAll={restartAllSwipe}
@@ -1215,6 +1265,7 @@ export const StudyPage: React.FC = () => {
     const dx = swipe.dx;
     const swipeLabel = isSwipeMode ? (dx < 0 ? "Chưa thuộc" : "Thuộc rồi") : (dx < 0 ? "Lại" : "Tốt");
     const swipeStrength = Math.min(1, Math.abs(dx) / swipeThreshold(320));
+    const startedAt = isSwipeMode ? swipeSession?.startedAt : live?.startedAt;
 
     return (
         // Toàn màn hình, không header/sidebar: tập trung khi học.
@@ -1250,7 +1301,7 @@ export const StudyPage: React.FC = () => {
                                 </>
                             )}
 
-                            {/* Trạng thái lưu ngầm hoặc thông báo không lưu của chế độ Lướt thẻ / Dạng bảng */}
+                            {/* Trạng thái lưu của chế độ học hiện tại. */}
                             {isTableMode ? (
                                 <span
                                     className="hidden md:inline-flex items-center gap-1 text-xs text-indigo-700 font-medium px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/70 transition-all shrink-0"
@@ -1264,12 +1315,12 @@ export const StudyPage: React.FC = () => {
                             ) : isSwipeMode ? (
                                 <span
                                     className="hidden md:inline-flex items-center gap-1 text-xs text-indigo-700 font-medium px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/70 transition-all shrink-0"
-                                    title="Chế độ Lướt thẻ chỉ lưu tạm trong phiên hiện tại, không thay đổi lịch ôn tập"
+                                    title={swipeSaveMessage}
                                 >
                                     <span className="material-symbols-outlined text-[13px] text-indigo-600" aria-hidden="true">
                                         swipe
                                     </span>
-                                    <span>Lướt thẻ · Không lưu tiến độ</span>
+                                    <span>Lướt thẻ · {swipeSaveLabel}</span>
                                 </span>
                             ) : pendingCount > 0 ? (
                                 <span
@@ -1299,6 +1350,7 @@ export const StudyPage: React.FC = () => {
                             )}
                         </div>
                         <div className="flex items-center gap-1.5">
+                            {!isTableMode && startedAt !== undefined && <StudyTimer key={startedAt} startedAt={startedAt} />}
                             {isTableMode ? tableResetButton : undoButton}
 
                             {/* Nút Bật/tắt Xáo thẻ (S) */}

@@ -8,6 +8,7 @@ interface SwipeSummaryProps {
     durationMs: number;
     knownIds: readonly string[];
     unknownIds: readonly string[];
+    saveMessage: string;
     cardsById: ReadonlyMap<string, Card>;
     onRetryUnknown: () => void;
     onRestartAll: () => void;
@@ -25,6 +26,7 @@ export const SwipeSummary: React.FC<SwipeSummaryProps> = ({
     durationMs,
     knownIds,
     unknownIds,
+    saveMessage,
     cardsById,
     onRetryUnknown,
     onRestartAll,
@@ -88,7 +90,7 @@ export const SwipeSummary: React.FC<SwipeSummaryProps> = ({
                 )}
             </div>
             <p className="text-[11px] text-slate-500">
-                Chế độ Lướt thẻ chỉ lưu tạm trong phiên hiện tại, không làm thay đổi lịch ôn tập.
+                {saveMessage}
             </p>
         </div>
     );
