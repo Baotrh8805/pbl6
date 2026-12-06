@@ -27,17 +27,14 @@ const CATEGORY_ICONS: Record<string, string> = {
   business: "work",
 };
 
-const saveButtonClass =
-  "py-2 px-3 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-xs font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-xs";
-
-/** Chưa lưu → "Lưu Thẻ" (mở hộp chọn thư mục); đã lưu → "Đã lưu · Mở" tới bản của mình, không cho lưu trùng (A4). */
+/** Chưa lưu → "Bản sao" (mở hộp chọn thư mục để clone); đã lưu → "Đã lưu · Mở" tới bản của mình (A4). */
 const SaveButton: React.FC<{ deck: LibraryDeck; onSave: (deck: LibraryDeck) => void }> = ({ deck, onSave }) => {
   const action = saveActionOf(deck);
   return action.kind === "open" ? (
     <Link
       to={action.href}
       onClick={(e) => e.stopPropagation()}
-      className={saveButtonClass}
+      className="py-2 px-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-xs font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-xs border border-surface-container-high"
     >
       <span aria-hidden="true" className="material-symbols-outlined text-[15px]">bookmark_added</span>
       {action.label}
@@ -49,10 +46,11 @@ const SaveButton: React.FC<{ deck: LibraryDeck; onSave: (deck: LibraryDeck) => v
         e.stopPropagation();
         onSave(deck);
       }}
-      className={saveButtonClass}
+      className="py-2 px-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-xs border border-surface-container-high"
+      title="Tạo bản sao độc lập vào thư mục của bạn để tùy chỉnh riêng"
     >
-      <span aria-hidden="true" className="material-symbols-outlined text-[15px]">bookmark_add</span>
-      Lưu Thẻ
+      <span aria-hidden="true" className="material-symbols-outlined text-[15px]">file_copy</span>
+      Bản sao
     </button>
   );
 };
@@ -97,7 +95,7 @@ export const LibraryDeckCard: React.FC<LibraryDeckCardProps> = ({ deck, onPrevie
             )}
             {deck.official && (
               <span
-                title="Bộ thẻ chính thức chuẩn NihonGen"
+                title="Bộ thẻ chính thức của Hiyoko"
                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-label-sm text-[10px] font-bold bg-primary/10 text-primary"
               >
                 <span aria-hidden="true" className="material-symbols-outlined text-[11px]">verified</span>
@@ -116,9 +114,9 @@ export const LibraryDeckCard: React.FC<LibraryDeckCardProps> = ({ deck, onPrevie
           {deck.title}
         </h3>
 
-        <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 min-h-[2.5rem]">
-          {deck.description || "Chưa có mô tả chi tiết cho bộ thẻ này."}
-        </p>
+        {deck.description?.trim() && (
+          <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">{deck.description}</p>
+        )}
 
         {/* Số liệu */}
         <div className="grid grid-cols-2 gap-2 py-2 px-3 rounded-xl bg-surface-container-low text-on-surface font-body-sm text-xs">
@@ -178,16 +176,14 @@ export const LibraryDeckCard: React.FC<LibraryDeckCardProps> = ({ deck, onPrevie
         </div>
 
         <div className="grid grid-cols-2 gap-2 pt-1">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onPreview(deck);
-            }}
-            className="py-2 px-3 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-xs font-semibold transition-colors text-center cursor-pointer"
+          <Link
+            to={`/decks/${encodeURIComponent(deck.id)}/study`}
+            onClick={(e) => e.stopPropagation()}
+            className="py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-label-md text-xs font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-xs"
           >
-            Chi Tiết
-          </button>
+            <span aria-hidden="true" className="material-symbols-outlined text-[15px]">school</span>
+            Học Ngay
+          </Link>
           <SaveButton deck={deck} onSave={onSave} />
         </div>
       </div>
@@ -253,7 +249,6 @@ export const LibraryDeckGrid: React.FC<LibraryDeckGridProps> = ({
         </span>
         Danh sách bộ thẻ ({total})
       </h2>
-      <span className="text-xs text-on-surface-variant hidden sm:inline">Hiển thị kết quả tinh tuyển</span>
     </div>
 
     {decks.length === 0 ? (

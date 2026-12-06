@@ -5,7 +5,6 @@ import { kunLabel } from "@/lib/kanjiUtils";
 import { HanVietBadge } from "@/features/hanviet/components/HanVietBadge";
 import type { KanjiExample, KanjiInfoCard, Radical } from "@/types/api.types";
 import { ExampleList, SpeakButton } from "./KanjiBits";
-import { KanjiMnemonicSection } from "./KanjiMnemonicSection";
 
 interface KanjiInfoCardViewProps {
   card: KanjiInfoCard;
@@ -15,7 +14,7 @@ interface KanjiInfoCardViewProps {
   onSpeakError: (message: string) => void;
   /** Chuỗi đang tra (?k=): giữ trên link sang tab Bộ thủ để quay lại tab Tra vẫn thấy đủ các chữ. */
   query: string;
-  /** Thu gọn: chỉ còn dòng đầu (chữ, Hán-Việt, nghĩa, âm On / Kun tóm tắt); phần thân ẩn nhưng vẫn giữ trạng thái (mẹo đang viết). */
+  /** Thu gọn: chỉ còn dòng đầu (chữ, Hán-Việt, nghĩa, âm On / Kun tóm tắt). */
   expanded?: boolean;
   onToggle?: () => void;
 }
@@ -62,8 +61,8 @@ const ReadingSection: React.FC<{
   );
 };
 
-// Thẻ một chữ Hán (C5): chữ lớn, Hán-Việt (link bản đồ Hán–Việt), nghĩa, số nét, bộ thủ (link sang tab Bộ thủ), mẹo nhớ
-// (C4: mẹo đã duyệt + mẹo mình đã gửi), âm On / Kun mỗi âm ≤ 3 từ ví dụ JLPT. Hai cột âm trên màn rộng, xếp chồng trên mobile.
+// Thẻ một chữ Hán (C5): chữ lớn, Hán-Việt (link bản đồ Hán–Việt), nghĩa, số nét, bộ thủ (link sang tab Bộ thủ),
+// âm On / Kun mỗi âm ≤ 3 từ ví dụ JLPT. Hai cột âm trên màn rộng, xếp chồng trên mobile.
 // Có onToggle thì thẻ thu gọn / mở rộng được (31/10: tra nhiều chữ một lúc không bị dài quá).
 export const KanjiInfoCardView: React.FC<KanjiInfoCardViewProps> = ({ card, radical, onWrite, onSpeakError, query, expanded = true, onToggle }) => {
   const headingId = useId();
@@ -99,8 +98,7 @@ export const KanjiInfoCardView: React.FC<KanjiInfoCardViewProps> = ({ card, radi
             <span className="text-label-sm text-outline">Chưa có âm Hán-Việt</span>
           )}
           <p className={`text-body-sm text-on-surface-variant break-words ${expanded ? "" : "line-clamp-1"}`}>
-            {card.meaningEn ?? <span className="text-outline">Chưa có nghĩa</span>}
-            {card.meaningEn && <span className="text-outline"> (tiếng Anh)</span>}
+            {card.meaningVi?.trim() || <span className="text-outline">Không tải được nghĩa tiếng Việt.</span>}
           </p>
           {!expanded && readingsSummary && (
             <p lang="ja" className="text-label-sm text-on-surface-variant font-japanese truncate">{readingsSummary}</p>
@@ -150,7 +148,7 @@ export const KanjiInfoCardView: React.FC<KanjiInfoCardViewProps> = ({ card, radi
         )}
       </div>
 
-      {/* Ẩn bằng class, không bằng thuộc tính hidden (class flex của Tailwind thắng [hidden]); vẫn giữ mount để không mất mẹo đang viết. */}
+      {/* Ẩn bằng class vì class flex của Tailwind thắng thuộc tính hidden. */}
       <div id={bodyId} className={`${expanded ? "flex" : "hidden"} flex-col gap-space-sm`}>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => onWrite(card)}>
@@ -159,8 +157,6 @@ export const KanjiInfoCardView: React.FC<KanjiInfoCardViewProps> = ({ card, radi
         </Button>
         <SpeakButton text={card.on[0]?.reading ?? card.kun[0]?.reading ?? ""} label={`Phát âm chữ ${card.kanji}`} onError={onSpeakError} />
       </div>
-
-      <KanjiMnemonicSection kanji={card.kanji} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-space-sm">
         <ReadingSection

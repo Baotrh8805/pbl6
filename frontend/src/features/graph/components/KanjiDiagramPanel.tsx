@@ -128,7 +128,7 @@ export const KanjiDiagramPanel: React.FC<KanjiDiagramPanelProps> = ({ data, extr
       {node && node.type === "word" && <WordCard node={node} data={data} onSelect={onSelect} onRecenter={onRecenter} onAddWord={onAddWord} />}
       {node && node.type !== "word" && !isCenter && <KanjiCard node={node} onRecenter={onRecenter} />}
       {(!node || isCenter) && detail && (
-        <CenterDetail detail={detail} mode={mode} onRecenter={onRecenter} onSelect={onSelect} onMode={onMode} onAddWord={onAddWord} stats={data.stats} />
+        <CenterDetail detail={detail} mode={mode} onRecenter={onRecenter} onSelect={onSelect} onMode={onMode} onAddWord={onAddWord} />
       )}
     </aside>
   );
@@ -168,12 +168,11 @@ const Actions: React.FC<{ ch: string; onRecenter?: (ch: string) => void }> = ({ 
 const CenterDetail: React.FC<{
   detail: KanjiDiagramDetail;
   mode: KanjiDiagramMode;
-  stats: KanjiDiagramResponse["stats"];
   onRecenter: (ch: string) => void;
   onSelect: (id: string) => void;
   onMode: (mode: KanjiDiagramMode) => void;
   onAddWord?: (word: HanVietWordNode) => void;
-}> = ({ detail, mode, stats, onRecenter, onSelect, onMode, onAddWord }) => (
+}> = ({ detail, mode, onRecenter, onSelect, onMode, onAddWord }) => (
   <>
     <div className="flex items-start gap-3">
       <Avatar ch={detail.kanji} fill={NODE_FILL.center} />
@@ -219,9 +218,8 @@ const CenterDetail: React.FC<{
                 type="button"
                 onClick={() => onSelect(`k:${f.part}`)}
                 title={f.meaningVi ?? undefined}
-                className={`flex flex-col items-center px-2 py-1 rounded-lg border cursor-pointer hover:bg-surface-container ${
-                  f.role === "radical" ? "border-[#dc2626]" : f.role === "phon" ? "border-[#16a34a]" : "border-outline-variant"
-                }`}
+                className={`flex flex-col items-center px-2 py-1 rounded-lg border cursor-pointer hover:bg-surface-container ${f.role === "radical" ? "border-[#dc2626]" : f.role === "phon" ? "border-[#16a34a]" : "border-outline-variant"
+                  }`}
               >
                 <span lang="ja" className="font-japanese text-xl font-bold text-on-surface">{f.part}</span>
                 <span className="text-[10px] font-bold text-on-surface-variant">
@@ -242,8 +240,7 @@ const CenterDetail: React.FC<{
       )}
       {detail.phonGuess && (
         <p className="text-[11px] text-outline">
-          KanjiVG chưa đánh dấu phần chỉ âm của chữ này; <span lang="ja" className="font-japanese font-semibold">{detail.phon}</span> được
-          đoán vì trùng âm On với chữ. Coi là gợi ý, không phải kết luận từ điển.
+          Phần chỉ âm <span lang="ja" className="font-japanese font-semibold">{detail.phon}</span> chỉ mang tính gợi ý tham khảo.
         </p>
       )}
     </section>
@@ -258,7 +255,7 @@ const CenterDetail: React.FC<{
         )}
       </div>
       {detail.compounds.length === 0 ? (
-        <p className="text-body-sm text-outline">{stats.jmdict ? "Chưa có từ thông dụng chứa chữ này." : "Chưa dựng từ điển JMdict trên máy này; chỉ còn từ JLPT."}</p>
+        <p className="text-body-sm text-outline">Chưa có từ ghép cho chữ này.</p>
       ) : (
         <WordList words={detail.compounds} onPick={mode === "compounds" ? (w) => onSelect(`w:${w.term}`) : undefined} onAddWord={onAddWord} />
       )}

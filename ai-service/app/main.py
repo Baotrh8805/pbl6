@@ -1,10 +1,11 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from app.core.config import settings
 from app.api import (nlp_router, kanji_dtw_router, ocr_router, audio_praat_router, extract_router, kanji_info_router,
-                     grammar_router, radical_router, mining_router, dict_router, graph_router, moderation_router,
+                     grammar_router, radical_router, mining_router, dict_router, moderation_router,
                      hlr_router)
 
 _log = logging.getLogger(__name__)
@@ -15,9 +16,20 @@ _docs = settings.AI_SERVICE_DOCS or not settings.AI_SERVICE_KEY
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
-    # Local HY-MT loads lazily on the first translation request. Do not preload
-    # the retired M2M100 fallback alongside the primary model.
-    yield
+    from app.translation import local_translation, translate_text
+    try:
+        moderation_router.warmup()
+        if os.getenv("TRANSLATION_PRELOAD", "1") != "0":
+            # Complete loading before readiness; no detached loader can outlive shutdown.
+            local_translation.preload()
+            try:
+                translate_text.analyse("私は学生です。")
+            except Exception:
+                _log.warning("Translation analysis warmup unavailable", exc_info=True)
+        yield
+    finally:
+        local_translation.shutdown()
+
 
 
 app = FastAPI(
@@ -47,7 +59,6 @@ app.include_router(grammar_router.router, prefix=settings.API_V1_STR)      # C7 
 app.include_router(radical_router.router, prefix=settings.API_V1_STR)      # C4 thẻ bộ thủ + mẹo nhớ
 app.include_router(mining_router.router, prefix=settings.API_V1_STR)       # C6 khai thác câu i+1
 app.include_router(dict_router.router, prefix=settings.API_V1_STR)         # Từ điển Nhật–Việt (spec 2026-10-26)
-app.include_router(graph_router.router, prefix=settings.API_V1_STR)        # Đồ thị tri thức Neo4j + GraphRAG (spec 2026-10-27)
 app.include_router(moderation_router.router, prefix=settings.API_V1_STR)   # Kiểm duyệt bình luận ViHSD + ViHOS (spec 2026-10-27 đêm)
 app.include_router(hlr_router.router, prefix=settings.API_V1_STR)          # Mô hình trí nhớ HLR (spec 2026-10-27 đêm)
 

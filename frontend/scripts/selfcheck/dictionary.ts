@@ -48,7 +48,7 @@ export function runDictionaryChecks(assert: (cond: boolean, msg: string) => void
   assert(h.main === "食べる" && h.reading === "たべる", "Từ điển: từ có kanji hiện kèm cách đọc");
   assert(headOf({ key: "w:2", headKanji: null, headKana: "する", reading: "する" }).reading === null, "Từ điển: từ kana không lặp cách đọc");
   assert(primaryMeaning({ meaningVi: "ăn", glossShort: "to eat" })?.lang === "vi", "Từ điển: có nghĩa Việt thì hiện Việt");
-  assert(primaryMeaning({ meaningVi: null, glossShort: "to eat" })?.text === "to eat", "Từ điển: chưa có nghĩa Việt → nghĩa Anh");
+  assert(primaryMeaning({ meaningVi: null, glossShort: "to eat" }) === null, "Từ điển: không biến nghĩa Anh hoặc thông báo lỗi thành nghĩa của thẻ");
   assert(viStateNote("OK") === null && viStateNote("EN_ONLY") === null, "Từ điển: không gắn nhãn khi chỉ là nghĩa Anh (D23)");
   assert((viStateNote("LIMIT", 0, 30) ?? "").includes("0/30"), "Từ điển: hết lượt dịch nói rõ số lượt");
   assert(!(viStateNote("AI_DOWN") ?? "").toLowerCase().includes("máy dịch"), "Từ điển: không nói 'máy dịch'");
@@ -162,7 +162,7 @@ export function runDictionaryChecks(assert: (cond: boolean, msg: string) => void
   assert(!looksLikeSentence("食べる") && !looksLikeSentence("Tôi ăn cơm hôm nay.") && !looksLikeSentence("  "), "Dịch: không gợi ý cho từ đơn / câu Việt / rỗng");
   const tok = { meaning: null, dictVi: "ăn", glossEn: "to eat", posVi: "động từ", particle: false };
   assert(tokenMeaning(tok)?.source === "dict" && tokenMeaning({ ...tok, meaning: "đã ăn" })?.source === "ai", "Dịch: nghĩa AI theo ngữ cảnh đứng trước nghĩa từ điển");
-  assert(tokenMeaning({ ...tok, dictVi: null })?.lang === "en", "Dịch: dự phòng gloss Anh");
+  assert(tokenMeaning({ ...tok, dictVi: null }) === null, "Dịch: không thay nghĩa Việt còn thiếu bằng gloss Anh");
   assert(tokenMeaning({ meaning: null, dictVi: null, glossEn: null, posVi: "trợ từ", particle: true })?.text === "trợ từ", "Dịch: trợ từ không nghĩa hiện từ loại");
   assert(tokenMeaning({ meaning: null, dictVi: null, glossEn: null, posVi: "dấu", particle: false }) === null, "Dịch: không có gì -> null");
   const tl = DICTIONARY_FIELDS.find((f) => f.key === "dictionary_translate_hourly_limit")!;

@@ -30,6 +30,15 @@ public class ClassroomQuizController {
         return ResponseEntity.status(HttpStatus.CREATED).body(quizService.createQuiz(me.getUser(), classroomId, req));
     }
 
+    /** Sinh danh sách câu hỏi dự thảo để giáo viên xem trước và tùy chỉnh trước khi lưu bài thi */
+    @PostMapping("/quizzes/preview-generation")
+    public ResponseEntity<List<CustomQuestionDto>> generateQuizPreview(
+            @AuthenticationPrincipal CustomUserDetails me,
+            @PathVariable Long classroomId,
+            @RequestBody QuizPreviewRequest req) {
+        return ResponseEntity.ok(quizService.generateQuizPreview(me.getUser(), classroomId, req));
+    }
+
     /** Lấy danh sách bài kiểm tra của Lớp học */
     @GetMapping("/quizzes")
     public ResponseEntity<List<ClassroomQuizResponse>> getQuizzes(

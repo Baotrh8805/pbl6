@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { useAsync } from "@/lib/useAsync";
@@ -16,8 +16,34 @@ import {
 } from "@/features/dashboard/lib/dashboardUtils";
 import { DashboardHeader } from "@/features/dashboard/components/DashboardHeader";
 import { DashboardSidebar } from "@/features/dashboard/components/DashboardSidebar";
+import { LearnerCommandPalette } from "@/features/dashboard/components/LearnerCommandPalette";
 import { LearningSettingsModal } from "@/features/dashboard/components/modals/LearningSettingsModal";
 import type { ShellContext } from "./shellContext";
+
+const SIDEBAR_COLLAPSED_KEY = "hiyoko_user_sidebar_collapsed";
+const SIDEBAR_WIDTH_KEY = "hiyoko_user_sidebar_width";
+const SIDEBAR_DEFAULT_WIDTH = 256;
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 360;
+const SIDEBAR_COLLAPSED_WIDTH = 68;
+
+const readStoredBool = (key: string): boolean => {
+    try {
+        return localStorage.getItem(key) === "1";
+    } catch {
+        return false;
+    }
+};
+
+const readStoredWidth = (key: string): number => {
+    try {
+        const raw = Number(localStorage.getItem(key));
+        if (Number.isFinite(raw) && raw >= SIDEBAR_MIN_WIDTH && raw <= SIDEBAR_MAX_WIDTH) return raw;
+    } catch {
+        /* ignore storage errors */
+    }
+    return SIDEBAR_DEFAULT_WIDTH;
+};
 
 const loadStatsSource = async () => {
     const [decks, reviews, quizResults, quizCount, activity] = await Promise.all([
@@ -49,8 +75,85 @@ export const AppLayout: React.FC = () => {
     const settings = settingsState.settings;
 
     const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => readStoredBool(SIDEBAR_COLLAPSED_KEY));
+    const [sidebarWidth, setSidebarWidth] = useState<number>(() => readStoredWidth(SIDEBAR_WIDTH_KEY));
+    const [isResizing, setIsResizing] = useState(false);
+    const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
     const [editMetricsOpen, setEditMetricsOpen] = useState(false);
+    const [paletteOpen, setPaletteOpen] = useState(false);
     const [statsVersion, setStatsVersion] = useState(0);
+
+    // Lắng nghe phím tắt ⌘K / Ctrl+K để bật/tắt tìm kiếm nhanh
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+                e.preventDefault();
+                setPaletteOpen((prev) => !prev);
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, []);
+
+    const toggleSidebarCollapse = useCallback(() => {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            try {
+                localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+            } catch {
+                /* ignore storage errors */
+            }
+            return next;
+        });
+    }, []);
+
+    const resetSidebarWidth = useCallback(() => {
+        setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+        try {
+            localStorage.setItem(SIDEBAR_WIDTH_KEY, String(SIDEBAR_DEFAULT_WIDTH));
+        } catch {
+            /* ignore storage errors */
+        }
+    }, []);
+
+    const handleStartResize = useCallback(
+        (e: React.PointerEvent<HTMLDivElement>) => {
+            e.preventDefault();
+            resizeRef.current = { startX: e.clientX, startWidth: sidebarWidth };
+            setIsResizing(true);
+        },
+        [sidebarWidth]
+    );
+
+    useEffect(() => {
+        if (!isResizing) return;
+        const onMove = (e: PointerEvent) => {
+            if (!resizeRef.current) return;
+            const delta = e.clientX - resizeRef.current.startX;
+            const clamped = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, resizeRef.current.startWidth + delta));
+            setSidebarWidth(clamped);
+        };
+        const onUp = () => {
+            setIsResizing(false);
+            resizeRef.current = null;
+            setSidebarWidth((w) => {
+                try {
+                    localStorage.setItem(SIDEBAR_WIDTH_KEY, String(w));
+                } catch {
+                    /* ignore storage errors */
+                }
+                return w;
+            });
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        return () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+        };
+    }, [isResizing]);
 
     // Thông báo toàn hệ thống (Admin Panel > Cấu hình): tải một lần, nút × chỉ ẩn trong phiên này.
     const announcement = useAsync(fetchAnnouncement, []);
@@ -108,6 +211,7 @@ export const AppLayout: React.FC = () => {
         decks: stats.data?.decks ?? [],
         reviews: stats.data?.reviews ?? {},
         quizResults: stats.data?.quizResults ?? [],
+        activity: stats.data?.activity ?? null,
         statsLoading: stats.loading,
         statsError: stats.error,
         reloadStats: () => setStatsVersion((v) => v + 1),
@@ -126,6 +230,7 @@ export const AppLayout: React.FC = () => {
                 currentLevel={currentLevel}
                 metrics={metrics}
                 onOpenEditMetrics={() => setEditMetricsOpen(true)}
+                onOpenCommandPalette={() => setPaletteOpen(true)}
                 onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
                 onLogout={logout}
             />
@@ -134,12 +239,19 @@ export const AppLayout: React.FC = () => {
                 mobileOpen={mobileSidebarOpen}
                 onCloseMobile={() => setMobileSidebarOpen(false)}
                 metrics={metrics}
-                currentLevel={currentLevel}
-                displayName={displayName}
+                collapsed={sidebarCollapsed}
+                onToggleCollapse={toggleSidebarCollapse}
+                width={sidebarWidth}
+                isResizing={isResizing}
+                onStartResize={handleStartResize}
+                onResetWidth={resetSidebarWidth}
             />
 
-            <div className="md:pl-64">
-                <main className="w-full pt-16 bg-surface min-h-screen px-gutter py-margin">
+            <div
+                style={{ "--sidebar-w": `${sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : sidebarWidth}px` } as React.CSSProperties}
+                className={`pt-16 md:pl-[var(--sidebar-w)] ${isResizing ? "transition-none" : "transition-[padding] duration-200"}`}
+            >
+                <main className="w-full px-gutter pt-4 pb-margin md:pt-6">
                     {announcementText && !announcementHidden && (
                         <div
                             role="status"
@@ -168,6 +280,12 @@ export const AppLayout: React.FC = () => {
                 currentLevel={currentLevel}
                 displayName={displayName}
                 onSave={handleSaveSettings}
+            />
+
+            <LearnerCommandPalette
+                open={paletteOpen}
+                onClose={() => setPaletteOpen(false)}
+                decks={stats.data?.decks ?? []}
             />
         </div>
     );

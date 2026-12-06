@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { deckCreationDestination } from "@/features/decks/deckCreationFeedback";
 import { useDialog } from "@/components/ui/dialogContext";
 import { extractErrorMessage } from "@/services/apiClient";
 import {
@@ -17,6 +18,8 @@ import type { Deck, ExtractionItem, ExtractionItemPatch, ExtractionJob } from "@
 import { StageStepper } from "@/features/extraction/components/StageStepper";
 import { ExtractionStatusBadge } from "@/features/extraction/components/ExtractionStatusBadge";
 import { ExtractedTextPanel } from "@/features/extraction/components/ExtractedTextPanel";
+import { useAuth } from "@/context/useAuth";
+import { canViewExtractionDiagnostics } from "@/features/extraction/extractionUtils";
 import { ExtractionItemsPanel } from "@/features/extraction/components/ExtractionItemsPanel";
 import { CreateDecksModal } from "@/features/extraction/components/CreateDecksModal";
 import { LevelDistributionBar } from "@/features/extraction/components/LevelDistributionBar";
@@ -29,6 +32,7 @@ import {
   SOURCE_TYPE_LABELS,
   UNKNOWN_LEVEL_TONE,
   formatDateTime,
+  hasItemMeaning,
   isActiveStatus,
   levelDistribution,
   overallLevelLabel,
@@ -39,7 +43,7 @@ const POLL_MS = 2000;
 type ResultView = "items" | "iplus1";
 
 const VIEWS: { key: ResultView; label: string; icon: string }[] = [
-  { key: "items", label: "Kết quả bóc tách", icon: "list_alt" },
+  { key: "items", label: "Kết quả quét", icon: "list_alt" },
   { key: "iplus1", label: "Câu ví dụ i+1", icon: "auto_stories" },
 ];
 const viewTabId = (v: ResultView) => `extraction-view-${v}`;
@@ -49,6 +53,8 @@ const viewPanelId = (v: ResultView) => `extraction-view-panel-${v}`;
 const doneKey = (job: ExtractionJob | null) => (job?.status === "DONE" ? (job.finishedAt ?? "done") : null);
 
 export const ExtractionPage: React.FC = () => {
+  const { userProfile } = useAuth();
+  const showDiagnostics = canViewExtractionDiagnostics(userProfile?.role);
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const dialog = useDialog();
@@ -64,6 +70,7 @@ export const ExtractionPage: React.FC = () => {
   const [pollRound, setPollRound] = useState(0);
 
   const [items, setItems] = useState<ExtractionItem[]>([]);
+  const resultItems = useMemo(() => items.filter(item => item.kind === "vocab" && hasItemMeaning(item)), [items]);
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -219,8 +226,8 @@ export const ExtractionPage: React.FC = () => {
 
   const handleDelete = async () => {
     const ok = await dialog.confirm({
-      title: "Xoá kết quả bóc tách?",
-      message: "Văn bản và danh sách từ đã bóc tách sẽ bị xoá. Bộ thẻ đã tạo từ job này vẫn giữ nguyên.",
+      title: "Xoá kết quả quét tài liệu?",
+      message: "Văn bản và danh sách từ đã trích xuất sẽ bị xoá. Bộ thẻ đã tạo từ lượt này vẫn giữ nguyên.",
       confirmLabel: "Xoá",
       tone: "danger",
       action: () => deleteExtraction(id),
@@ -228,24 +235,10 @@ export const ExtractionPage: React.FC = () => {
     if (ok) navigate("/extractions");
   };
 
-  const handleCreated = async (decks: Deck[]) => {
+  const handleCreated = (decks: Deck[]) => {
     setCreateOpen(false);
-    if (decks.length > 1) {
-      await dialog.alert({
-        title: "Đã tạo bộ thẻ",
-        tone: "success",
-        message: (
-          <ul className="list-disc pl-5">
-            {decks.map((d) => (
-              <li key={d.id}>
-                {d.title} ({d.cards.length} thẻ)
-              </li>
-            ))}
-          </ul>
-        ),
-      });
-    }
-    navigate(`/decks/${encodeURIComponent(decks[0].id)}`);
+    const destination = deckCreationDestination(decks);
+    navigate(destination.pathname, { state: destination.state });
   };
 
   if (loadError && !job)
@@ -256,14 +249,14 @@ export const ExtractionPage: React.FC = () => {
         </div>
         <Link to="/extractions" className="text-blue-600 hover:underline font-semibold text-sm inline-flex items-center gap-1">
           <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
-          Danh sách bóc tách
+          Danh sách quét tài liệu
         </Link>
       </div>
     );
 
   if (!job) {
     return (
-      <div className="flex flex-col gap-6 pb-12" aria-busy="true" aria-label="Đang tải kết quả bóc tách">
+      <div className="flex flex-col gap-6 pb-12" aria-busy="true" aria-label="Đang tải kết quả quét tài liệu">
         {/* Back Link Skeleton */}
         <div className="h-4 w-28 rounded bg-slate-200 animate-pulse" />
 
@@ -317,8 +310,7 @@ export const ExtractionPage: React.FC = () => {
   const canReEnrich =
     job.status === "DONE" &&
     job.options.meaningLang === "vi" &&
-    job.stats?.enriched === false &&
-    (job.stats.enrichReason === "quota" || job.stats.enrichReason === "error");
+    items.some(item => item.kind === "vocab" && !item.meaningVi?.trim() && !!item.meaningEn?.trim());
 
   const active = isActiveStatus(job.status);
   const levelDist = job.status === "DONE" ? levelDistribution(job.stats) : null;
@@ -333,7 +325,7 @@ export const ExtractionPage: React.FC = () => {
       <nav aria-label="Đường dẫn">
         <Link to="/extractions" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition-colors">
           <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span>Bóc tách AI</span>
+          <span>Quét tài liệu</span>
         </Link>
       </nav>
 
@@ -455,7 +447,7 @@ export const ExtractionPage: React.FC = () => {
       {active && (
         <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-sm flex items-center gap-3" aria-live="polite">
           <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin shrink-0"></span>
-          <span>Hệ thống AI đang xử lý tài liệu. Bạn có thể rời trang và quay lại sau từ danh sách Bóc tách AI.</span>
+          <span>Đang xử lý tài liệu. Bạn có thể rời trang và quay lại sau từ danh sách Quét tài liệu.</span>
         </div>
       )}
 
@@ -487,7 +479,7 @@ export const ExtractionPage: React.FC = () => {
           {canReEnrich && (
             <div className="flex items-center gap-2">
               <span className="text-slate-500">
-                Chưa dịch được nghĩa tiếng Việt (hết quota hoặc lỗi mạng), thẻ tạm dùng nghĩa tiếng Anh.
+                Một số từ còn nghĩa tiếng Anh. Bạn có thể dịch sang tiếng Việt trước khi tạo bộ thẻ.
               </span>
               <button
                 type="button"
@@ -495,7 +487,7 @@ export const ExtractionPage: React.FC = () => {
                 disabled={busy}
                 className="px-3 py-1 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg font-semibold text-blue-600 shadow-2xs cursor-pointer"
               >
-                Dịch lại nghĩa
+                Dịch nghĩa Anh → Việt
               </button>
             </div>
           )}
@@ -552,16 +544,16 @@ export const ExtractionPage: React.FC = () => {
           role="tabpanel"
           id={viewPanelId("items")}
           aria-labelledby={viewTabId("items")}
-          className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5 items-start"
+          className={showDiagnostics ? "grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5 items-start" : "flex flex-col gap-5"}
         >
-          <ExtractedTextPanel key={job.finishedAt ?? "text"} job={job} onReanalyze={handleReanalyze} />
+          {showDiagnostics && <ExtractedTextPanel key={job.finishedAt ?? "text"} job={job} onReanalyze={handleReanalyze} />}
           {itemsError ? (
             <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
               Không tải được kết quả: {itemsError}
             </div>
           ) : (
             <ExtractionItemsPanel
-              items={items}
+              items={resultItems}
               stats={job.stats}
               onPatch={handlePatch}
               onCreateDecks={() => setCreateOpen(true)}
@@ -572,7 +564,7 @@ export const ExtractionPage: React.FC = () => {
       )}
 
       {createOpen && (
-        <CreateDecksModal isOpen onClose={() => setCreateOpen(false)} job={job} items={items} onCreated={handleCreated} />
+        <CreateDecksModal isOpen onClose={() => setCreateOpen(false)} job={job} items={resultItems} onCreated={handleCreated} />
       )}
     </section>
   );

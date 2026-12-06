@@ -1,5 +1,7 @@
 # Spec: Sơ đồ chữ Hán & từ vựng (`/graph`) — nhận xét kế hoạch gốc và thiết kế nâng cấp
 
+> Mốc cập nhật: commit `068b278` đã gỡ Neo4j, API GraphRAG và job đồng bộ. Xem [kiến trúc hiện tại](../../ARCHITECTURE.md).
+
 Ngày 30/10/2026 · nhánh `Graph` (tách từ `tudien` 694253e) · trạng thái: **đã làm Đợt 1–3 (30/10), chưa kiểm tay trên trình duyệt**.
 Khác với bản thiết kế: payload có thêm `phon_part` / `guess` / `phonGuess` (heuristic chỉ âm bật mặc định với nhãn "chỉ âm?"); cờ health
 là `kanjiParts`; đúp chuột = mở thêm (Shift+Enter đổi tâm); chip gợi ý theo cấp người học thay bằng autocomplete datalist.

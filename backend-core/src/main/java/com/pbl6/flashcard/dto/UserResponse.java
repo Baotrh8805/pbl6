@@ -11,10 +11,11 @@ import java.time.LocalDateTime;
  */
 public record UserResponse(Long id, String email, String fullName, String jlptLevel, Boolean isPremium, Role role,
                            LocalDateTime createdAt, boolean mustChangePassword, java.time.Instant premiumUntil,
-                           boolean emailVerified) {
+                           boolean emailVerified, java.time.Instant commentLockedUntil) {
 
     public static UserResponse of(User u) {
         return new UserResponse(u.getId(), u.getEmail(), u.getFullName(), u.getJlptLevel(), u.getIsPremium(),
-                u.getRole(), u.getCreatedAt(), u.isMustChangePassword(), u.getPremiumUntil(), u.getEmailVerifiedAt() != null);
+                u.getRole(), u.getCreatedAt(), u.isMustChangePassword(), u.getPremiumUntil(), u.getEmailVerifiedAt() != null,
+                u.getCommentLockedUntil());
     }
 }

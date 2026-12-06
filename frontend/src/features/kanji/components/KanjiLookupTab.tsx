@@ -110,13 +110,6 @@ export const KanjiLookupTab: React.FC<KanjiLookupTabProps> = ({ kanji, truncated
         }}
         className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-2.5"
       >
-        <div className="flex items-center gap-2 text-xs text-primary bg-primary/5 px-3 py-2 rounded-xl">
-          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">lightbulb</span>
-          <span>
-            <strong>Bóc tách tự động:</strong> Bạn có thể dán cả đoạn văn hoặc câu tiếng Nhật dài, hệ thống sẽ tự động tách từng Hán tự riêng biệt để tra cứu và luyện viết.
-          </span>
-        </div>
-
         <label htmlFor={inputId} className="text-label-md font-semibold text-on-surface flex items-center justify-between">
           <span>Nhập chữ Hán hoặc đoạn văn cần bóc tách</span>
           <span className="text-label-sm font-normal text-outline">Tối đa {MAX_LOOKUP_KANJI} chữ</span>
@@ -166,7 +159,7 @@ export const KanjiLookupTab: React.FC<KanjiLookupTabProps> = ({ kanji, truncated
           </div>
           <p className="font-headline-sm text-headline-sm font-bold text-on-surface">Tra cứu & Luyện viết chữ Hán</p>
           <p className="text-body-sm text-on-surface-variant max-w-md">
-            Xem âm Hán-Việt, bộ thủ, âm On / Kun, thứ tự nét viết động và mẹo nhớ của cộng đồng. Thử các mẫu sau:
+            Xem âm Hán-Việt, bộ thủ, âm On / Kun và thứ tự nét viết động. Thử các mẫu sau:
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
             {EXAMPLES.map((ex) => (

@@ -67,10 +67,23 @@ export const Modal: React.FC<ModalProps> = ({
       onCancel={(e) => {
         // Esc: để React quyết định đóng (giữ isOpen là nguồn sự thật duy nhất).
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }}
       onClick={(e) => {
-        if (closeOnBackdrop && e.target === dialogRef.current) onClose();
+        // Một dialog con có thể rộng hơn dialog cha. Chỉ xử lý nền của chính dialog này.
+        if (e.target !== e.currentTarget) return;
+        if (!closeOnBackdrop || !dialogRef.current) return;
+        const rect = dialogRef.current.getBoundingClientRect();
+        const isInDialog = (
+          rect.top <= e.clientY &&
+          e.clientY <= rect.top + rect.height &&
+          rect.left <= e.clientX &&
+          e.clientX <= rect.left + rect.width
+        );
+        if (!isInDialog) {
+          onClose();
+        }
       }}
       className={`backdrop:bg-black/50 backdrop:backdrop-blur-xs p-0 rounded-2xl border border-surface-container-high bg-surface-container-lowest shadow-2xl ${SIZES[size]} w-[92vw] max-h-[90vh] text-on-surface m-auto`}
     >

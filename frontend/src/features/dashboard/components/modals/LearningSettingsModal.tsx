@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/Button";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { extractErrorMessage } from "@/services/apiClient";
 import type { LearningSettings } from "../../types/dashboard.types";
-import { getTargetWordsByLevel } from "../../lib/dashboardUtils";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
 import { canSpeak } from "@/lib/speech";
 
@@ -68,35 +67,24 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
 }) => {
   const [level, setLevel] = useState(currentLevel);
   const [dailyGoal, setDailyGoal] = useState(String(settings.dailyGoalWords));
-  const [customTarget, setCustomTarget] = useState(settings.targetWords !== null);
-  const [target, setTarget] = useState(String(settings.targetWords ?? getTargetWordsByLevel(currentLevel)));
   // E5: chỉ có ý nghĩa khi trình duyệt đọc được văn bản; không hỗ trợ thì khoá công tắc và nói rõ.
   const [audioOnly, setAudioOnly] = useState(settings.audioOnly && canSpeak);
   const [error, setError] = useState("");
   const dailyId = useId();
-  const targetId = useId();
-  const autoId = useId();
   const audioId = useId();
   const audioHelpId = useId();
-
-  const autoTarget = getTargetWordsByLevel(level);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const daily = Number(dailyGoal);
-    const targetNum = Number(target);
     if (!Number.isInteger(daily) || daily < 1 || daily > 500) {
       setError("Mục tiêu mỗi ngày phải là số nguyên từ 1 đến 500.");
-      return;
-    }
-    if (customTarget && (!Number.isInteger(targetNum) || targetNum < 1)) {
-      setError("Tổng số từ mục tiêu phải là số nguyên dương.");
       return;
     }
     setError("");
     onSavingChange(true);
     try {
-      await onSave({ dailyGoalWords: daily, targetWords: customTarget ? targetNum : null, audioOnly }, level);
+      await onSave({ dailyGoalWords: daily, targetWords: null, audioOnly }, level);
       onClose();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -150,35 +138,6 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
         />
       </div>
 
-      <div className="space-y-1.5">
-        <label htmlFor={targetId} className={labelClass}>
-          Tổng số từ mục tiêu
-        </label>
-        <input
-          id={targetId}
-          type="number"
-          min={1}
-          inputMode="numeric"
-          disabled={!customTarget}
-          value={customTarget ? target : String(autoTarget)}
-          onChange={(e) => setTarget(e.target.value)}
-          className={fieldClass}
-        />
-        <label htmlFor={autoId} className="flex items-center gap-2 text-body-sm text-on-surface-variant cursor-pointer">
-          <input
-            id={autoId}
-            type="checkbox"
-            checked={!customTarget}
-            onChange={(e) => {
-              setCustomTarget(!e.target.checked);
-              if (!e.target.checked) setTarget(String(autoTarget));
-            }}
-            className="accent-primary"
-          />
-          Tự động theo trình độ ({level}: {autoTarget.toLocaleString()} từ)
-        </label>
-      </div>
-
       {/* E5 – công tắc chế độ chỉ nghe: role="switch" để trình đọc màn hình báo "bật/tắt" thay vì "đã chọn". */}
       <div className="flex items-start justify-between gap-3 p-3 rounded-lg bg-surface-container-low border border-surface-container-high">
         <div className="min-w-0">
@@ -187,8 +146,8 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
           </label>
           <p id={audioHelpId} className="text-xs text-on-surface-variant leading-relaxed mt-0.5">
             {canSpeak
-              ? "Trang Học và Kiểm tra sẽ ẩn chữ, tự đọc từ và cách đọc; lật thẻ mới hiện chữ và nghĩa. Hợp để luyện nghe hoặc học khi không nhìn màn hình. Có thể đổi Nghe / Đọc ngay trong phiên học."
-              : "Trình duyệt này không hỗ trợ đọc văn bản (Web Speech API) nên chưa bật được."}
+              ? "Trang Học và Kiểm tra sẽ ẩn chữ, tự đọc từ; lật thẻ mới hiện chữ và nghĩa."
+              : "Thiết bị hoặc trình duyệt này chưa hỗ trợ phát âm tự động."}
           </p>
         </div>
         <button
@@ -212,11 +171,6 @@ const SettingsForm: React.FC<SettingsFormProps> = ({
           />
         </button>
       </div>
-
-      <p className="text-xs text-outline leading-relaxed">
-        Số từ đã học, số thẻ đến hạn, chuỗi ngày học và độ chính xác Quiz được tính tự động từ lịch sử ôn tập và
-        làm bài của bạn.
-      </p>
     </form>
   );
 };

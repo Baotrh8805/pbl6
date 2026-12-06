@@ -13,5 +13,5 @@ export const fetchKanjiDiagram = async (
     const params: Record<string, string> = { q };
     if (mode) params.mode = mode;
     if (k) params.k = k;
-    return (await apiClient.get<KanjiDiagramResponse>("/nlp/kanji-diagram", { params, signal })).data;
+    return (await apiClient.get<KanjiDiagramResponse>("/nlp/kanji-diagram", { params, signal, timeout: 120_000 })).data;
 };

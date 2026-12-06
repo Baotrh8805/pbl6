@@ -38,6 +38,7 @@ const parseTarget = (raw: unknown): IPlusOneTarget | null => {
         reading: strOrNull(t.reading),
         level: level && LEVELS.includes(level) ? level : null,
         meaningEn: strOrNull(t.meaningEn),
+        meaningVi: strOrNull(t.meaningVi),
         readingSegments: parseSegments(t.readingSegments),
     };
 };

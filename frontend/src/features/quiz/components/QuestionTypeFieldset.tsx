@@ -59,7 +59,7 @@ export const QuestionTypeFieldset: React.FC<QuestionTypeFieldsetProps> = ({
 
     return (
         <fieldset className="flex flex-col gap-2" disabled={disabled} aria-busy={loading || undefined}>
-            <legend className="text-label-md mb-1">Loại câu hỏi</legend>
+            <legend className="text-xs uppercase tracking-wider font-semibold text-slate-500 mb-1.5">Loại câu hỏi</legend>
 
             {loading && (
                 <p className="flex items-center gap-1.5 text-label-sm text-on-surface-variant">
@@ -86,7 +86,7 @@ export const QuestionTypeFieldset: React.FC<QuestionTypeFieldsetProps> = ({
                 </p>
             )}
 
-            <ul className="flex flex-col gap-1.5">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {QUESTION_TYPES.map((type) => {
                     // Chưa có số liệu (đang tải / lỗi): chỉ câu nghĩa chắc chắn chạy được như trước.
                     const reason =
@@ -102,9 +102,9 @@ export const QuestionTypeFieldset: React.FC<QuestionTypeFieldsetProps> = ({
                     const checked = !off && selected.includes(type);
                     const descId = `${baseId}-${type}`;
                     return (
-                        <li key={type}>
+                        <li key={type} className="h-full">
                             <label
-                                className={`flex items-start gap-3 p-3.5 rounded-2xl border transition-all ${
+                                className={`h-full flex items-start gap-3 p-3.5 rounded-2xl border transition-all ${
                                     off
                                         ? "border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed"
                                         : checked
@@ -155,30 +155,32 @@ export const QuestionTypeFieldset: React.FC<QuestionTypeFieldsetProps> = ({
             )}
 
             {canGenerate && status !== "unavailable" && (
-                <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-surface-container-high p-space-sm">
-                    <p className="text-body-sm text-on-surface-variant">
-                        Bạn sửa được bộ thẻ này: dùng AI tìm chữ Hán giống hình và từ đồng âm cho các thẻ để mở thêm loại câu hỏi.
-                    </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-surface-container-high bg-surface-container-lowest/70 px-4 py-3 mt-1">
+                    <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-xs text-on-surface-variant">
+                            Tìm chữ Hán giống hình và từ đồng âm để mở thêm dạng câu hỏi.
+                        </p>
+                        {genMessage && (
+                            <p role={genMessage.ok ? "status" : "alert"} className={`text-label-sm ${genMessage.ok ? "text-secondary" : "text-error"}`}>
+                                {genMessage.text}
+                            </p>
+                        )}
+                    </div>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => void runGenerate()}
                         isLoading={generating}
-                        className="self-start min-h-11"
+                        className="shrink-0 min-h-10 cursor-pointer"
                     >
                         {!generating && (
                             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
                                 auto_awesome
                             </span>
                         )}
-                        {generating ? "Đang sinh câu nhiễu..." : "Sinh câu nhiễu"}
+                        {generating ? "Đang sinh..." : "Sinh câu nhiễu"}
                     </Button>
-                    {genMessage && (
-                        <p role={genMessage.ok ? "status" : "alert"} className={`text-label-sm ${genMessage.ok ? "text-secondary" : "text-error"}`}>
-                            {genMessage.text}
-                        </p>
-                    )}
                 </div>
             )}
         </fieldset>

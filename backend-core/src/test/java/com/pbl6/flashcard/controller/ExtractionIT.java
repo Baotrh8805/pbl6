@@ -40,7 +40,7 @@ class ExtractionIT extends IntegrationTest {
     @BeforeEach
     void stubAi() {
         Mockito.reset(ai);
-        Mockito.when(ai.extractText(any(), any(), any(), any(), any())).thenAnswer(inv -> {
+        Mockito.when(ai.extractText(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
             byte[] data = inv.getArgument(0);
             String text = data != null ? new String(data, StandardCharsets.UTF_8) : inv.getArgument(2);
             // lines như OCR Tesseract trả: một dòng conf thấp để kiểm tra textMeta.lowLines
@@ -105,7 +105,7 @@ class ExtractionIT extends IntegrationTest {
         JsonNode done = awaitTerminal(token, id);
         // Mặc định seed: 0.85 gửi đi và ghi lại trong textMeta; lowLines theo 0.75 như hằng số cũ
         Mockito.verify(ai, Mockito.atLeastOnce()).extractText(isNull(), isNull(), org.mockito.ArgumentMatchers.eq(TEXT),
-                org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.85));
+                org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.85), isNull(), isNull());
         assertEquals(0.85, done.get("textMeta").get("ocrFallbackConfidence").asDouble(), 1e-9);
         assertEquals(1, done.get("textMeta").get("lowLines").size());
 
@@ -121,7 +121,7 @@ class ExtractionIT extends IntegrationTest {
             String id2 = read(postText(token, TEXT, null).andExpect(status().isAccepted())).get("id").asText();
             JsonNode done2 = awaitTerminal(token, id2);
             Mockito.verify(ai, Mockito.atLeastOnce()).extractText(isNull(), isNull(), org.mockito.ArgumentMatchers.eq(TEXT),
-                    org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.6));
+                    org.mockito.ArgumentMatchers.eq("auto"), org.mockito.ArgumentMatchers.eq(0.6), isNull(), isNull());
             assertEquals(0.6, done2.get("textMeta").get("ocrFallbackConfidence").asDouble(), 1e-9);
 
             // Cấu hình hỏng (sửa tay DB) không làm hỏng lượt bóc tách: về mặc định
@@ -172,7 +172,7 @@ class ExtractionIT extends IntegrationTest {
         assertEquals(0.42, lowLines.get(0).get("conf").asDouble(), 1e-9);
 
         JsonNode items = read(call(get("/api/extractions/" + id + "/items"), token, null).andExpect(status().isOk()));
-        assertEquals(4, items.size());
+        assertEquals(3, items.size());
         JsonNode kanji = items.get(0);
         assertEquals("漢字", kanji.get("term").asText());
         assertEquals("chữ Hán", kanji.get("meaningVi").asText()); // từ bước enrich
@@ -180,11 +180,11 @@ class ExtractionIT extends IntegrationTest {
         assertTrue(items.get(1).get("meaningVi").isNull()); // enrich bỏ qua -> giữ nghĩa EN
         assertTrue(items.get(2).get("level").isNull());
         assertTrue(items.get(1).get("selected").asBoolean());
-        assertFalse(items.get(2).get("selected").asBoolean()); // ai-service đánh dấu suspect -> bỏ chọn sẵn
+        assertTrue(items.get(2).get("selected").asBoolean()); // mọi mục mới được chọn mặc định
 
         // Lọc theo cấp "unknown" và theo loại
         assertEquals(1, read(call(get("/api/extractions/" + id + "/items").param("level", "unknown"), token, null)).size());
-        assertEquals(1, read(call(get("/api/extractions/" + id + "/items").param("kind", "grammar"), token, null)).size());
+        assertEquals(0, read(call(get("/api/extractions/" + id + "/items").param("kind", "grammar"), token, null)).size());
 
         // Bỏ chọn từ chưa rõ cấp, sửa nghĩa + cấp của 勉強
         String unknownId = items.get(2).get("id").asText();
@@ -193,16 +193,15 @@ class ExtractionIT extends IntegrationTest {
                 Map.of("id", unknownId, "selected", false),
                 Map.of("id", benkyoId, "meaningVi", "học", "level", "N4")))
                 .andExpect(status().isOk()));
-        assertEquals(4, patched.size());
+        assertEquals(3, patched.size());
         assertFalse(patched.get(2).get("selected").asBoolean());
         assertEquals("N4", patched.get(1).get("level").asText());
         assertEquals("user", patched.get(1).get("levelSources").get(0).asText());
 
         JsonNode decks = read(call(post("/api/extractions/" + id + "/decks"), token, Map.of(
-                "vocab", Map.of("title", "Từ vựng bài 1"),
-                "grammar", Map.of("title", "Ngữ pháp bài 1")))
+                "vocab", Map.of("title", "Từ vựng bài 1")))
                 .andExpect(status().isCreated()));
-        assertEquals(2, decks.size());
+        assertEquals(1, decks.size());
         JsonNode vocab = decks.get(0);
         assertEquals("goi", vocab.get("category").asText());
         assertEquals("N4", vocab.get("level").asText()); // cấp phổ biến nhất trong thẻ được chọn
@@ -215,11 +214,9 @@ class ExtractionIT extends IntegrationTest {
         assertEquals("vocab", kanjiCard.get("kind").asText());
         assertEquals("HÁN TỰ", kanjiCard.get("hanViet").asText());
         assertEquals("かん", kanjiCard.get("readingSegments").get(0).get("kana").asText());
-        assertEquals("bunpou", decks.get(1).get("category").asText());
-        assertEquals("grammar", decks.get(1).get("cards").get(0).get("kind").asText());
 
         JsonNode after = read(call(get("/api/extractions/" + id), token, null));
-        assertEquals(2, after.get("deckIds").size());
+        assertEquals(1, after.get("deckIds").size());
         assertFalse(after.has("extractedText"));
 
         // Bộ thẻ sinh ra nằm trong "Bộ thẻ của tôi" và giữ metadata khi sửa (PUT không gửi level/segments)
@@ -261,7 +258,7 @@ class ExtractionIT extends IntegrationTest {
         assertEquals("DONE", done.get("status").asText());
         assertTrue(done.get("errorMessage") == null || done.get("errorMessage").isNull());
         // stubAi() đã reset mock trước khi chạy lại: chạy lại chỉ gọi ANALYZE, không gọi lại bước TEXT
-        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any());
+        Mockito.verify(ai, Mockito.never()).extractText(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -287,6 +284,21 @@ class ExtractionIT extends IntegrationTest {
         assertEquals("txt", job.get("sourceType").asText());
         assertEquals("bai1.txt", job.get("sourceName").asText());
         assertEquals("DONE", awaitTerminal(token, job.get("id").asText()).get("status").asText());
+    }
+
+    @Test
+    void upload_accepts_exactly_twenty_mebibytes_and_rejects_one_byte_more() throws Exception {
+        String token = newUser();
+        Mockito.doReturn(new AiDtos.TextResult(TEXT,
+                Map.of("engine", "text", "sourceType", "text", "pages", 1), List.of())).when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
+        byte[] exact = new byte[20 * 1024 * 1024];
+        java.util.Arrays.fill(exact, (byte)' ');
+        byte[] prefix = TEXT.getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(prefix,0,exact,0,prefix.length);
+        JsonNode job=read(call(multipart("/api/extractions").file(new MockMultipartFile("file","twenty.txt","text/plain",exact)),token,null).andExpect(status().isAccepted()));
+        awaitTerminal(token,job.path("id").asText());
+        call(multipart("/api/extractions").file(new MockMultipartFile("file","too-large.txt","text/plain",new byte[exact.length+1])),token,null)
+                .andExpect(status().isPayloadTooLarge());
     }
 
     @Test
@@ -410,7 +422,7 @@ class ExtractionIT extends IntegrationTest {
     void overloaded_failure_is_marked_and_not_counted_in_daily_limit() throws Exception {
         String token = newUser();
         Mockito.doThrow(new AiServiceClient.AiServiceException("Dịch vụ AI đang quá tải, hãy thử lại sau vài phút.", 503, null, true))
-                .when(ai).extractText(any(), any(), any(), any(), any());
+                .when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
         setFreeLimit("2");
         try {
             for (int i = 0; i < 2; i++) {
@@ -435,7 +447,7 @@ class ExtractionIT extends IntegrationTest {
     void plain_503_counts_toward_daily_limit() throws Exception {
         String token = newUser();
         Mockito.doThrow(new AiServiceClient.AiServiceException("OCR engine unavailable: chưa cài Tesseract", 503, null))
-                .when(ai).extractText(any(), any(), any(), any(), any());
+                .when(ai).extractText(any(), any(), any(), any(), any(), any(), any());
         setFreeLimit("2");
         try {
             for (int i = 0; i < 2; i++) {

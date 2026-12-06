@@ -15,12 +15,15 @@ import { CreateFolderModal } from "@/features/dashboard/components/modals/Create
 import { QuickAiUploadModal } from "@/features/dashboard/components/modals/QuickAiUploadModal";
 import { TodayPathWidget } from "@/features/dashboard/components/TodayPathWidget";
 import { NextStepsCard } from "@/features/insights/components/NextStepsCard";
+import { HiyokoCelebration } from "@/components/ui/HiyokoCelebration";
 
 export const DashboardPage: React.FC = () => {
   const {
     metrics,
     decks,
     reviews,
+    quizResults,
+    activity,
     statsLoading,
     statsError,
     reloadStats,
@@ -39,6 +42,7 @@ export const DashboardPage: React.FC = () => {
   // Thư mục thật từ API: xem chi tiết và cây phân cấp đầy đủ ở /folders
   const foldersState = useAsync(fetchFolders, [refreshIndex]);
   const foldersCount = (foldersState.data ?? []).length;
+  const totalDeckCards = decks.reduce((sum, deck) => sum + deck.cards.length, 0);
 
   return (
     <div className="flex flex-col w-full gap-6 pb-12">
@@ -61,19 +65,28 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* 1. Header & 4 Bento KPI Vital Cards: Động lực và mục tiêu cấp độ JLPT */}
+      {/* 1. Header & 3 Bento KPI Vital Cards: Động lực và chi tiết tiến độ học tập */}
       <LearningKpiGrid
         displayName={displayName}
         currentLevel={currentLevel}
         metrics={metrics}
         loading={statsLoading}
         onOpenEditMetrics={openEditMetrics}
+        activity={activity}
+        quizResults={quizResults}
+        decks={decks}
+        reviews={reviews}
       />
+
+      {!statsLoading && !statsError && metrics.studiedToday && metrics.currentStreak > 0 && (
+        <HiyokoCelebration kind="study-streak" days={metrics.currentStreak} />
+      )}
 
       {/* 2. Unified Daily Mission Hero: 1 Điểm chạm duy nhất để bắt đầu phiên học hôm nay */}
       <DailyMissionHero
         metrics={metrics}
         currentLevel={currentLevel}
+        totalCards={totalDeckCards}
         loading={statsLoading}
       />
 
@@ -133,7 +146,7 @@ export const DashboardPage: React.FC = () => {
         />
       )}
 
-      {/* Modal bóc tách tài liệu AI */}
+      {/* Modal Quét tài liệu */}
       <QuickAiUploadModal isOpen={uploadModalOpen} onClose={() => setUploadModalOpen(false)} />
     </div>
   );

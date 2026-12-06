@@ -170,24 +170,20 @@ export const QuizRoomPage: React.FC = () => {
                 {/* 1. Top Header & Action Buttons */}
                 <div className="flex flex-col xl:flex-row items-start xl:items-end justify-between gap-4 pb-1 border-b border-slate-200/80 mb-6">
                     <div className="max-w-2xl space-y-2">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            <span>AI EXAM ENGINE 3.4 • ADAPTIVE SRS ACTIVE</span>
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ai-soft border border-ai-border text-ai text-xs font-semibold">
+                            <span aria-hidden="true" className="material-symbols-outlined text-[14px]">auto_awesome</span>
+                            <span>Ôn tập thích ứng SRS</span>
                         </div>
                         <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-                            Trung Tâm Luyện Thi Quiz &amp; Trắc Nghiệm AI
+                            Phòng thi Quiz
                         </h1>
-                        <p className="text-sm md:text-base text-slate-600">
-                            Luyện tập trắc nghiệm thông minh theo chuẩn đề thi JLPT N5–N1, tự động sinh từ giáo trình và
-                            bộ thẻ của bạn với đồng hồ đếm ngược tiêu chuẩn.
-                        </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
                         {decks[0] && (
                             <Link
                                 to={`/decks/${decks[0].id}/quiz`}
-                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition-all font-semibold text-xs shadow-xs active:scale-95 cursor-pointer"
+                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary text-white hover:bg-[#047857] transition-all font-semibold text-xs shadow-xs active:scale-95 cursor-pointer"
                             >
                                 <span className="material-symbols-outlined text-[18px]">flash_on</span>
                                 <span>Luyện Thi Cấp Tốc</span>
@@ -387,16 +383,16 @@ export const QuizRoomPage: React.FC = () => {
                                             <h3 className="text-base font-bold text-slate-900 line-clamp-1">
                                                 {deck.title}
                                             </h3>
-                                            <p className="text-xs text-slate-600 line-clamp-2">
-                                                {deck.description ?? `${deck.cards.length} thẻ từ vựng trong bộ`}
-                                            </p>
+                                            {deck.description?.trim() && (
+                                                <p className="text-xs text-slate-600 line-clamp-2">{deck.description}</p>
+                                            )}
                                         </div>
 
                                         <div className="flex flex-col gap-2 pt-3 border-t border-slate-100">
                                             <div className="flex items-center gap-2">
                                                 <Link
                                                     to={`/decks/${deck.id}/quiz`}
-                                                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-secondary hover:bg-[#047857] text-white font-semibold text-xs shadow-xs transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                                                 >
                                                     <span aria-hidden="true" className="material-symbols-outlined text-[18px]">quiz</span>
                                                     Vào thi ngay

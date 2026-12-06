@@ -82,7 +82,7 @@ export const DictEntryView: React.FC<{
   });
 
   const toc = [
-    { id: "dict-sec-senses", label: "Nghĩa JMdict", show: senses.length > 0 },
+    { id: "dict-sec-senses", label: "Từ loại", show: senses.length > 0 },
     { id: "dict-sec-examples", label: "Ví dụ", show: examples.length > 0 },
     { id: "dict-sec-mine", label: "Tài liệu của bạn", show: userExamples.length > 0 },
     { id: "dict-sec-kanji", label: "Chữ Hán", show: kanjiChars.length > 0 },
@@ -223,7 +223,6 @@ export const DictEntryView: React.FC<{
           <p className="text-body-sm text-on-surface-variant">Chưa có nghĩa cho mục này.</p>
         )}
         {note && <p className="text-xs text-on-surface-variant">{note}</p>}
-        {kanjiEntry && entry.meaningEn && meaning?.lang === "vi" && <p lang="en" className="text-body-sm text-on-surface-variant">{entry.meaningEn}</p>}
       </section>
 
       {toc.length > 1 && (
@@ -263,17 +262,17 @@ export const DictEntryView: React.FC<{
           )}
           <p className="sm:col-span-2 text-xs">
             <Link to={`/dictionary?tab=kanji&k=${encodeURIComponent(entry.key.slice(2))}`} className="text-primary font-semibold hover:underline">
-              Xem thẻ chữ Hán đầy đủ, mẹo nhớ và luyện viết →
+              Xem thẻ chữ Hán đầy đủ và luyện viết →
             </Link>
           </p>
         </section>
       ) : null}
 
       {senses.length > 0 && (
-        <section id="dict-sec-senses" aria-label="Nghĩa tiếng Anh theo từ loại" className={section}>
-          <SectionTitle icon="list_alt" count={senses.length}>Nghĩa tiếng Anh (JMdict)</SectionTitle>
+        <section id="dict-sec-senses" aria-label="Từ loại" className={section}>
+          <SectionTitle icon="list_alt">Từ loại</SectionTitle>
           <ol className="flex flex-col gap-2">
-            {(showAllEn ? senseRows : senseRows.slice(0, 4)).map(({ s, pos }, i) => {
+            {(showAllEn ? senseRows : senseRows.slice(0, 4)).map(({ pos }, i) => {
               return (
                 <li key={i} className="flex flex-col gap-1">
                   {showPos[i] && (
@@ -283,22 +282,13 @@ export const DictEntryView: React.FC<{
                       ))}
                     </span>
                   )}
-                  <span className="flex gap-2">
-                    <span className="w-5 shrink-0 text-right text-on-surface-variant tabular-nums">{i + 1}.</span>
-                    <span>
-                      <span lang="en" className="text-on-surface">{(s.gloss ?? []).join("; ")}</span>
-                      {(s.misc ?? []).length > 0 && (
-                        <span className="text-xs italic text-on-surface-variant ml-1">({(s.misc ?? []).map((m, j) => posLabel(m, s.miscText?.[j])).join(", ")})</span>
-                      )}
-                    </span>
-                  </span>
                 </li>
               );
             })}
           </ol>
           {senses.length > 4 && (
             <button type="button" onClick={() => setShowAllEn((v) => !v)} className="self-start text-xs font-semibold text-primary hover:underline cursor-pointer">
-              {showAllEn ? "Thu gọn" : `Xem thêm ${senses.length - 4} nghĩa`}
+              {showAllEn ? "Thu gọn" : `Xem thêm ${senses.length - 4} nhóm từ loại`}
             </button>
           )}
         </section>
@@ -312,7 +302,7 @@ export const DictEntryView: React.FC<{
               <li key={x.id} className="group flex gap-2 rounded-xl border border-surface-container-high px-3 py-2.5 hover:border-outline-variant transition-colors">
                 <div className="flex-1 min-w-0">
                   <p className="text-body-md text-on-surface"><TokenizedSentence text={x.jpn} onOpen={onOpen} /></p>
-                  {x.vi ? <p className="mt-0.5 text-on-surface-variant">{x.vi}</p> : x.eng && <p lang="en" className="mt-0.5 text-on-surface-variant">{x.eng}</p>}
+                  <p className="mt-0.5 text-on-surface-variant">{x.vi || "Chưa có bản dịch tiếng Việt."}</p>
                 </div>
                 {canSpeak && (
                   <button type="button" onClick={() => speak(x.jpn)} aria-label="Nghe câu" title="Nghe câu" className={`${iconBtn} w-8 h-8 shrink-0`}>
@@ -359,7 +349,7 @@ export const DictEntryView: React.FC<{
       {kanjiChars.length > 0 && (
         <section id="dict-sec-kanji" aria-label="Chữ Hán trong từ" className={section}>
           <SectionTitle icon="draw">Chữ Hán trong từ</SectionTitle>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             {kanjiChars.map((c) => (
               <button
                 key={c.char}
@@ -370,7 +360,7 @@ export const DictEntryView: React.FC<{
                 <span lang="ja" className="font-japanese w-12 h-12 shrink-0 inline-flex items-center justify-center rounded-lg bg-surface-container-low text-[30px] leading-none font-bold text-primary">{c.char}</span>
                 <span className="flex flex-col min-w-0">
                   {c.hanViet && <span className="text-xs font-semibold uppercase tracking-wide text-tertiary">{c.hanViet}</span>}
-                  <span className="text-body-sm text-on-surface-variant line-clamp-2">{c.meaningVi || c.meaningEn}</span>
+                  <span className="text-body-sm text-on-surface-variant whitespace-normal break-words">{c.meaningVi?.trim() || "Không tải được nghĩa tiếng Việt."}</span>
                 </span>
                 <span aria-hidden="true" className="material-symbols-outlined ml-auto text-[18px] text-outline group-hover:text-primary">chevron_right</span>
               </button>
@@ -382,12 +372,12 @@ export const DictEntryView: React.FC<{
       {exampleWords.length > 0 && (
         <section id="dict-sec-words" aria-label="Từ chứa chữ" className={section}>
           <SectionTitle icon="menu_book" count={exampleWords.length}>Từ chứa chữ này</SectionTitle>
-          <ul className="grid sm:grid-cols-2 gap-1.5">
+          <ul className="grid sm:grid-cols-2 xl:grid-cols-4 gap-1.5">
             {exampleWords.map((w) => (
               <li key={w.key}>
                 <button type="button" onClick={() => onOpen(w.key)} className="w-full text-left rounded-xl px-3 py-2 hover:bg-surface-container cursor-pointer">
                   <span lang="ja" className="font-japanese font-semibold">{w.headKanji}</span> <span lang="ja" className="font-japanese text-on-surface-variant">{w.reading}</span>
-                  <span className="block text-xs text-on-surface-variant truncate">{w.meaningVi || w.glossShort}</span>
+                  <span className="block text-xs text-on-surface-variant truncate">{w.meaningVi?.trim() || "Không tải được nghĩa tiếng Việt."}</span>
                 </button>
               </li>
             ))}

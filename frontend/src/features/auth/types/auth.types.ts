@@ -32,6 +32,8 @@ export interface UserProfile {
   premiumUntil?: string | null;
   /** Đợt 2 (A1): đã bấm link xác thực email; backend cũ không gửi trường này. */
   emailVerified?: boolean;
+  /** V38: mốc thời gian hết bị khoá tính năng bình luận / đánh giá (ISO string); null nếu bình thường. */
+  commentLockedUntil?: string | null;
 }
 
 /** POST /auth/verify-email -> 200 {message, email}: email để điền sẵn ở trang đăng nhập. */

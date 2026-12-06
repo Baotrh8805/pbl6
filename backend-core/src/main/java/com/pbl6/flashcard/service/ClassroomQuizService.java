@@ -32,10 +32,12 @@ public class ClassroomQuizService {
     private final ClassroomQuizAttemptRepository attemptRepo;
     private final ClassroomQuizSubmissionRepository submissionRepo;
     private final FlashcardRepository flashcardRepo;
+    private final DeckService deckService;
     private final UserRepository userRepo;
     private final ObjectMapper objectMapper;
     private final Random random = new Random();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public ClassroomQuizService(ClassroomRepository classroomRepo,
                                 ClassroomMemberRepository memberRepo,
                                 ClassroomLessonRepository lessonRepo,
@@ -44,6 +46,7 @@ public class ClassroomQuizService {
                                 ClassroomQuizAttemptRepository attemptRepo,
                                 ClassroomQuizSubmissionRepository submissionRepo,
                                 FlashcardRepository flashcardRepo,
+                                DeckService deckService,
                                 UserRepository userRepo,
                                 ObjectMapper objectMapper) {
         this.classroomRepo = classroomRepo;
@@ -54,8 +57,129 @@ public class ClassroomQuizService {
         this.attemptRepo = attemptRepo;
         this.submissionRepo = submissionRepo;
         this.flashcardRepo = flashcardRepo;
+        this.deckService = deckService;
         this.userRepo = userRepo;
         this.objectMapper = objectMapper;
+    }
+
+    private List<Flashcard> loadDeckCards(String deckId) {
+        return deckService != null ? deckService.resolveCardsByDeckId(deckId) : flashcardRepo.findByDeck_IdOrderByPositionAsc(deckId);
+    }
+
+    /** Thu thập thẻ flashcard của một buổi học cụ thể (tính cả dải thẻ nếu tiêu đề có ghi) */
+    private List<Flashcard> collectCardsForLesson(ClassroomLesson lesson) {
+        if (lesson == null || lesson.getDeckIds() == null || lesson.getDeckIds().isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Flashcard> cards = new ArrayList<>();
+        for (String deckId : lesson.getDeckIds()) {
+            cards.addAll(loadDeckCards(deckId));
+        }
+        if (cards.isEmpty()) {
+            return Collections.emptyList();
+        }
+        // Trích xuất range từ tiêu đề bài học nếu có (VD: Thẻ 1 - 20)
+        if (lesson.getTitle() != null) {
+            Matcher m = RANGE_PATTERN.matcher(lesson.getTitle());
+            if (m.find()) {
+                int start = Integer.parseInt(m.group(1));
+                int end = Integer.parseInt(m.group(2));
+                int fromIndex = Math.max(0, start - 1);
+                int toIndex = Math.min(cards.size(), end);
+                if (fromIndex < toIndex) {
+                    return new ArrayList<>(cards.subList(fromIndex, toIndex));
+                }
+            }
+        }
+        return cards;
+    }
+
+    /** Thu thập và lọc trùng kho câu hỏi của bài kiểm tra dựa theo phạm vi (Scope) */
+    public List<Flashcard> collectQuestionPool(ClassroomQuiz quiz) {
+        List<Flashcard> rawCards = new ArrayList<>();
+        String scope = quiz.getScopeType() != null && !quiz.getScopeType().isBlank()
+                ? quiz.getScopeType().trim().toUpperCase()
+                : (quiz.getLessonId() != null ? "LESSON_ONLY" : "CLASSROOM_ALL");
+
+        if ("LESSON_ONLY".equals(scope)) {
+            if (quiz.getLessonId() != null) {
+                ClassroomLesson lesson = lessonRepo.findById(quiz.getLessonId()).orElse(null);
+                if (lesson != null) {
+                    List<String> dIds = quiz.getDeckIds() != null && !quiz.getDeckIds().isEmpty()
+                            ? quiz.getDeckIds()
+                            : (lesson.getDeckIds() != null ? lesson.getDeckIds() : Collections.emptyList());
+                    List<Flashcard> lessonDeckCards = new ArrayList<>();
+                    for (String dId : dIds) {
+                        lessonDeckCards.addAll(loadDeckCards(dId));
+                    }
+
+                    String effectiveRange = quiz.getCardRange() != null && !quiz.getCardRange().isBlank()
+                            ? quiz.getCardRange()
+                            : (lesson.getTitle() != null ? lesson.getTitle() : null);
+
+                    if (effectiveRange != null) {
+                        Matcher m = RANGE_PATTERN.matcher(effectiveRange);
+                        if (m.find()) {
+                            int start = Integer.parseInt(m.group(1));
+                            int end = Integer.parseInt(m.group(2));
+                            int fromIndex = Math.max(0, start - 1);
+                            int toIndex = Math.min(lessonDeckCards.size(), end);
+                            if (fromIndex < toIndex) {
+                                rawCards.addAll(lessonDeckCards.subList(fromIndex, toIndex));
+                            } else {
+                                rawCards.addAll(lessonDeckCards);
+                            }
+                        } else {
+                            rawCards.addAll(lessonDeckCards);
+                        }
+                    } else {
+                        rawCards.addAll(lessonDeckCards);
+                    }
+                }
+            } else if (quiz.getDeckIds() != null) {
+                for (String deckId : quiz.getDeckIds()) {
+                    rawCards.addAll(loadDeckCards(deckId));
+                }
+            }
+        } else if ("CUMULATIVE_UP_TO_LESSON".equals(scope)) {
+            if (quiz.getLessonId() != null) {
+                ClassroomLesson currentLesson = lessonRepo.findById(quiz.getLessonId()).orElse(null);
+                if (currentLesson != null) {
+                    List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(quiz.getClassroomId());
+                    for (ClassroomLesson l : allLessons) {
+                        if (l.getOrderIndex() != null && currentLesson.getOrderIndex() != null
+                                && l.getOrderIndex() <= currentLesson.getOrderIndex()) {
+                            rawCards.addAll(collectCardsForLesson(l));
+                        }
+                    }
+                }
+            }
+        } else {
+            // CLASSROOM_ALL: Toàn bộ bài học trong lớp + Extra Decks nếu có
+            List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(quiz.getClassroomId());
+            for (ClassroomLesson l : allLessons) {
+                rawCards.addAll(collectCardsForLesson(l));
+            }
+            if (quiz.getExtraDeckIds() != null) {
+                for (String extraDeckId : quiz.getExtraDeckIds()) {
+                    rawCards.addAll(loadDeckCards(extraDeckId));
+                }
+            }
+            if (rawCards.isEmpty() && quiz.getDeckIds() != null) {
+                for (String deckId : quiz.getDeckIds()) {
+                    rawCards.addAll(loadDeckCards(deckId));
+                }
+            }
+        }
+
+        // Lọc trùng lặp thẻ theo thuật ngữ (term)
+        Map<String, Flashcard> deduplicated = new LinkedHashMap<>();
+        for (Flashcard c : rawCards) {
+            if (c == null) continue;
+            String key = c.getTerm() != null ? c.getTerm().trim().toLowerCase() : c.getId();
+            deduplicated.putIfAbsent(key, c);
+        }
+        return new ArrayList<>(deduplicated.values());
     }
 
     /** Tạo bài kiểm tra riêng cho Lớp học (Chỉ giáo viên/chủ lớp) */
@@ -63,59 +187,342 @@ public class ClassroomQuizService {
     public ClassroomQuizResponse createQuiz(User user, Long classroomId, CreateClassroomQuizRequest req) {
         Classroom classroom = getOwnedClassroom(user, classroomId);
 
+        String sourceType = req.sourceType() != null && !req.sourceType().isBlank()
+                ? req.sourceType().trim().toUpperCase()
+                : "DECK";
+
+        String scopeType = req.scopeType() != null && !req.scopeType().isBlank()
+                ? req.scopeType().trim().toUpperCase()
+                : (req.lessonId() != null ? "LESSON_ONLY" : "CLASSROOM_ALL");
+
         ClassroomQuiz quiz = new ClassroomQuiz();
         quiz.setClassroomId(classroom.getId());
+        quiz.setSourceType(sourceType);
         quiz.setTitle(req.title().trim());
         quiz.setDescription(req.description());
         quiz.setDurationMinutes(req.durationMinutes() != null && req.durationMinutes() > 0 ? req.durationMinutes() : 15);
-        quiz.setQuestionCount(req.questionCount() != null && req.questionCount() > 0 ? req.questionCount() : 30);
+        quiz.setShuffleOptions(req.shuffleOptions() != null ? req.shuffleOptions() : true);
+        quiz.setShuffleQuestions(req.shuffleQuestions() != null ? req.shuffleQuestions() : true);
+
+        if ("MANUAL".equals(sourceType)) {
+            // Tự soạn đề thủ công: không bắt buộc gán buổi học hay bộ thẻ
+            if (req.questions() == null || req.questions().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài kiểm tra tự soạn cần ít nhất một câu hỏi.");
+            }
+
+            if (req.lessonId() != null) {
+                ClassroomLesson lesson = lessonRepo.findById(req.lessonId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy buổi học."));
+                if (!lesson.getClassroomId().equals(classroom.getId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi học không thuộc lớp này.");
+                }
+                quiz.setLessonId(lesson.getId());
+                lesson.setHasQuiz(true);
+                lesson.setQuizDurationMinutes(quiz.getDurationMinutes());
+                lessonRepo.save(lesson);
+            }
+
+            if (req.requiredLessonId() != null) {
+                ClassroomLesson reqLesson = lessonRepo.findById(req.requiredLessonId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy buổi học yêu cầu."));
+                if (!reqLesson.getClassroomId().equals(classroom.getId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi học yêu cầu không thuộc lớp này.");
+                }
+                quiz.setRequiredLessonId(reqLesson.getId());
+            }
+
+            quiz.setScopeType("MANUAL");
+            quiz.setDeckIds(Collections.emptyList());
+            quiz.setExtraDeckIds(Collections.emptyList());
+            quiz.setQuestionCount(req.questions().size());
+            try {
+                quiz.setQuestionsJson(objectMapper.writeValueAsString(req.questions()));
+            } catch (Exception e) {
+                log.error("Lỗi serialize questions", e);
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu danh sách câu hỏi.");
+            }
+        } else {
+            // Tạo từ buổi học / bộ thẻ
+            quiz.setScopeType(scopeType);
+
+            List<String> deckIds = new ArrayList<>();
+            if (req.deckIds() != null && !req.deckIds().isEmpty()) {
+                deckIds.addAll(req.deckIds());
+            }
+
+            String cardRange = req.cardRange();
+
+            if (req.lessonId() != null) {
+                ClassroomLesson lesson = lessonRepo.findById(req.lessonId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy buổi học."));
+                if (!lesson.getClassroomId().equals(classroom.getId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi học không thuộc lớp này.");
+                }
+                quiz.setLessonId(lesson.getId());
+
+                // Nếu request có truyền deckIds và buổi học hiện tại chưa có bộ thẻ, tự động gán luôn cho buổi học
+                if (req.deckIds() != null && !req.deckIds().isEmpty()) {
+                    if (lesson.getDeckIds() == null || lesson.getDeckIds().isEmpty()) {
+                        lesson.setDeckIds(new ArrayList<>(req.deckIds()));
+                        lessonRepo.save(lesson);
+                    }
+                }
+
+                if ("LESSON_ONLY".equals(scopeType)) {
+                    if (deckIds.isEmpty() && lesson.getDeckIds() != null && !lesson.getDeckIds().isEmpty()) {
+                        deckIds.addAll(lesson.getDeckIds());
+                    }
+
+                    // Fallback thông minh: Nếu buổi học chưa có bộ thẻ, kiểm tra xem có buổi khác trong lớp đã gán bộ thẻ không
+                    if (deckIds.isEmpty()) {
+                        List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroom.getId());
+                        for (ClassroomLesson l : allLessons) {
+                            if (l.getDeckIds() != null && !l.getDeckIds().isEmpty()) {
+                                deckIds.addAll(l.getDeckIds());
+                                lesson.setDeckIds(new ArrayList<>(l.getDeckIds()));
+                                lessonRepo.save(lesson);
+                                break;
+                            }
+                        }
+                    }
+
+                    if ((cardRange == null || cardRange.isBlank()) && lesson.getTitle() != null) {
+                        Matcher m = RANGE_PATTERN.matcher(lesson.getTitle());
+                        if (m.find()) {
+                            cardRange = m.group(1) + "-" + m.group(2);
+                        }
+                    }
+                } else if ("CUMULATIVE_UP_TO_LESSON".equals(scopeType)) {
+                    List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroom.getId());
+                    for (ClassroomLesson l : allLessons) {
+                        if (l.getOrderIndex() != null && lesson.getOrderIndex() != null
+                                && l.getOrderIndex() <= lesson.getOrderIndex() && l.getDeckIds() != null) {
+                            for (String did : l.getDeckIds()) {
+                                if (!deckIds.contains(did)) deckIds.add(did);
+                            }
+                        }
+                    }
+                    if (deckIds.isEmpty()) {
+                        for (ClassroomLesson l : allLessons) {
+                            if (l.getDeckIds() != null && !l.getDeckIds().isEmpty()) {
+                                for (String did : l.getDeckIds()) {
+                                    if (!deckIds.contains(did)) deckIds.add(did);
+                                }
+                            }
+                        }
+                    }
+                    cardRange = null;
+                }
+
+                // Cập nhật thông tin hasQuiz cho buổi học
+                lesson.setHasQuiz(true);
+                lesson.setQuizDurationMinutes(quiz.getDurationMinutes());
+                lessonRepo.save(lesson);
+            } else {
+                // General classroom quiz
+                if (req.requiredLessonId() != null) {
+                    ClassroomLesson reqLesson = lessonRepo.findById(req.requiredLessonId())
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy buổi học yêu cầu."));
+                    if (!reqLesson.getClassroomId().equals(classroom.getId())) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi học yêu cầu không thuộc lớp này.");
+                    }
+                    quiz.setRequiredLessonId(reqLesson.getId());
+                }
+
+                if (req.extraDeckIds() != null && !req.extraDeckIds().isEmpty()) {
+                    quiz.setExtraDeckIds(new ArrayList<>(req.extraDeckIds()));
+                }
+
+                // Thu thập deckIds từ tất cả các bài học của lớp
+                List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroom.getId());
+                for (ClassroomLesson l : allLessons) {
+                    if (l.getDeckIds() != null) {
+                        for (String did : l.getDeckIds()) {
+                            if (!deckIds.contains(did)) deckIds.add(did);
+                        }
+                    }
+                }
+                if (req.extraDeckIds() != null) {
+                    for (String edid : req.extraDeckIds()) {
+                        if (!deckIds.contains(edid)) deckIds.add(edid);
+                    }
+                }
+            }
+
+            quiz.setDeckIds(deckIds);
+            quiz.setCardRange(cardRange != null && !cardRange.isBlank() ? cardRange.trim() : null);
+
+            if (req.questions() != null && !req.questions().isEmpty()) {
+                // Giáo viên đã duyệt và tùy chỉnh đề thi trước khi lưu
+                quiz.setQuestionCount(req.questions().size());
+                try {
+                    quiz.setQuestionsJson(objectMapper.writeValueAsString(req.questions()));
+                } catch (Exception e) {
+                    log.error("Lỗi serialize questions", e);
+                    throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu danh sách câu hỏi.");
+                }
+            } else {
+                // Kiểm tra kho câu hỏi theo cách cũ nếu không gửi questions
+                List<Flashcard> pool = collectQuestionPool(quiz);
+                if (pool.isEmpty()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Không tìm thấy thẻ học nào để tạo đề thi. Vui lòng đảm bảo các buổi học đã được gán bộ thẻ nguồn.");
+                }
+
+                int requestedQuestions = req.questionCount() != null && req.questionCount() > 0 ? req.questionCount() : 30;
+                quiz.setQuestionCount(Math.min(requestedQuestions, pool.size()));
+                quiz.setQuestionsJson("[]");
+            }
+        }
+
+        quiz.setIsPublished(true);
+        quiz.setCreatedAt(Instant.now());
+        quiz.setUpdatedAt(Instant.now());
+        quiz = quizRepo.save(quiz);
+
+        String reqLessonTitle = null;
+        if (quiz.getRequiredLessonId() != null) {
+            reqLessonTitle = lessonRepo.findById(quiz.getRequiredLessonId()).map(ClassroomLesson::getTitle).orElse(null);
+        }
+
+        return toQuizResponse(quiz, null, 0L, false, reqLessonTitle);
+    }
+
+    /** Sinh danh sách câu hỏi xem trước để giáo viên duyệt và tùy chỉnh trước khi lưu bài thi */
+    @Transactional(readOnly = true)
+    public List<CustomQuestionDto> generateQuizPreview(User user, Long classroomId, QuizPreviewRequest req) {
+        getOwnedClassroom(user, classroomId);
+
+        String scopeType = req.scopeType() != null && !req.scopeType().isBlank()
+                ? req.scopeType().trim().toUpperCase()
+                : (req.lessonId() != null ? "LESSON_ONLY" : "CLASSROOM_ALL");
+
+        ClassroomQuiz dummyQuiz = new ClassroomQuiz();
+        dummyQuiz.setClassroomId(classroomId);
+        dummyQuiz.setLessonId(req.lessonId());
+        dummyQuiz.setScopeType(scopeType);
+        dummyQuiz.setCardRange(req.cardRange());
+        dummyQuiz.setExtraDeckIds(req.extraDeckIds() != null ? req.extraDeckIds() : Collections.emptyList());
 
         List<String> deckIds = new ArrayList<>();
         if (req.deckIds() != null && !req.deckIds().isEmpty()) {
             deckIds.addAll(req.deckIds());
         }
 
-        String cardRange = req.cardRange();
-
         if (req.lessonId() != null) {
             ClassroomLesson lesson = lessonRepo.findById(req.lessonId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy buổi học."));
-            if (!lesson.getClassroomId().equals(classroom.getId())) {
+            if (!lesson.getClassroomId().equals(classroomId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi học không thuộc lớp này.");
             }
-            quiz.setLessonId(lesson.getId());
-
-            // Nếu chưa chọn bộ thẻ, kế thừa bộ thẻ của buổi học
-            if (deckIds.isEmpty() && lesson.getDeckIds() != null) {
-                deckIds.addAll(lesson.getDeckIds());
-            }
-
-            // Nếu chưa nhập cardRange, thử trích xuất từ tiêu đề buổi học (ví dụ: Buổi 1: Từ vựng (Thẻ 1 - 41))
-            if ((cardRange == null || cardRange.isBlank()) && lesson.getTitle() != null) {
-                Matcher m = RANGE_PATTERN.matcher(lesson.getTitle());
-                if (m.find()) {
-                    cardRange = m.group(1) + "-" + m.group(2);
+            if ("LESSON_ONLY".equals(scopeType)) {
+                if (deckIds.isEmpty() && lesson.getDeckIds() != null && !lesson.getDeckIds().isEmpty()) {
+                    deckIds.addAll(lesson.getDeckIds());
+                }
+                if (deckIds.isEmpty()) {
+                    List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroomId);
+                    for (ClassroomLesson l : allLessons) {
+                        if (l.getDeckIds() != null && !l.getDeckIds().isEmpty()) {
+                            deckIds.addAll(l.getDeckIds());
+                            break;
+                        }
+                    }
+                }
+            } else if ("CUMULATIVE_UP_TO_LESSON".equals(scopeType)) {
+                List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroomId);
+                for (ClassroomLesson l : allLessons) {
+                    if (l.getOrderIndex() != null && lesson.getOrderIndex() != null
+                            && l.getOrderIndex() <= lesson.getOrderIndex() && l.getDeckIds() != null) {
+                        for (String did : l.getDeckIds()) {
+                            if (!deckIds.contains(did)) deckIds.add(did);
+                        }
+                    }
                 }
             }
-
-            // Cập nhật thông tin hasQuiz cho buổi học
-            lesson.setHasQuiz(true);
-            lesson.setQuizDurationMinutes(quiz.getDurationMinutes());
-            lessonRepo.save(lesson);
+        } else {
+            List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroomId);
+            for (ClassroomLesson l : allLessons) {
+                if (l.getDeckIds() != null) {
+                    for (String did : l.getDeckIds()) {
+                        if (!deckIds.contains(did)) deckIds.add(did);
+                    }
+                }
+            }
+            if (req.extraDeckIds() != null) {
+                for (String edid : req.extraDeckIds()) {
+                    if (!deckIds.contains(edid)) deckIds.add(edid);
+                }
+            }
         }
 
-        if (deckIds.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn ít nhất 1 bộ thẻ nguồn để tạo bài kiểm tra.");
+        dummyQuiz.setDeckIds(deckIds);
+
+        List<Flashcard> pool = collectQuestionPool(dummyQuiz);
+        if (pool.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không tìm thấy thẻ học nào theo cấu hình đã chọn. Vui lòng đảm bảo các buổi học đã được gán bộ thẻ nguồn.");
         }
 
-        quiz.setDeckIds(deckIds);
-        quiz.setCardRange(cardRange != null && !cardRange.isBlank() ? cardRange.trim() : null);
-        quiz.setIsPublished(true);
-        quiz.setCreatedAt(Instant.now());
-        quiz.setUpdatedAt(Instant.now());
-        quiz = quizRepo.save(quiz);
+        int requestedQuestions = req.questionCount() != null && req.questionCount() > 0 ? req.questionCount() : 10;
+        int targetCount = Math.min(requestedQuestions, pool.size());
+        Collections.shuffle(pool, random);
+        List<Flashcard> selectedCards = pool.subList(0, targetCount);
 
-        return toQuizResponse(quiz, null, 0L);
+        List<String> allMeanings = pool.stream()
+                .map(c -> QuizService.headline(c.getMeaning()))
+                .filter(m -> m != null && !m.isBlank())
+                .distinct()
+                .collect(Collectors.toList());
+
+        if (allMeanings.size() < 4) {
+            List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroomId);
+            for (ClassroomLesson l : allLessons) {
+                if (l.getDeckIds() != null) {
+                    for (String dId : l.getDeckIds()) {
+                        for (Flashcard c : loadDeckCards(dId)) {
+                            String m = QuizService.headline(c.getMeaning());
+                            if (m != null && !m.isBlank() && !allMeanings.contains(m)) {
+                                allMeanings.add(m);
+                                if (allMeanings.size() >= 10) break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        List<CustomQuestionDto> previewList = new ArrayList<>();
+        for (int i = 0; i < selectedCards.size(); i++) {
+            Flashcard card = selectedCards.get(i);
+            String correct = QuizService.headline(card.getMeaning());
+            String explanation = QuizService.explanation(card.getMeaning());
+
+            List<String> distractors = new ArrayList<>(allMeanings);
+            distractors.remove(correct);
+            Collections.shuffle(distractors, random);
+
+            List<String> options = new ArrayList<>();
+            options.add(correct);
+            int distractorCount = Math.min(3, distractors.size());
+            for (int d = 0; d < distractorCount; d++) {
+                options.add(distractors.get(d));
+            }
+            Collections.shuffle(options, random);
+
+            previewList.add(new CustomQuestionDto(
+                    "q_" + (i + 1) + "_" + UUID.randomUUID().toString().substring(0, 6),
+                    card.getId(),
+                    "SINGLE_CHOICE",
+                    card.getTerm(),
+                    card.getReading(),
+                    options,
+                    Math.max(0, options.indexOf(correct)),
+                    explanation,
+                    10
+            ));
+        }
+
+        return previewList;
     }
 
     /** Lấy danh sách bài kiểm tra của Lớp học */
@@ -127,6 +534,9 @@ public class ClassroomQuizService {
         if (quizzes.isEmpty()) {
             return Collections.emptyList();
         }
+
+        Classroom classroom = classroomRepo.findById(classroomId).orElse(null);
+        boolean isOwner = classroom != null && classroom.getOwnerId().equals(user.getId());
 
         List<Long> quizIds = quizzes.stream().map(ClassroomQuiz::getId).toList();
 
@@ -146,9 +556,41 @@ public class ClassroomQuizService {
             myScores.putIfAbsent(s.getQuizId(), s.getScore());
         }
 
-        return quizzes.stream()
-                .map(q -> toQuizResponse(q, myScores.get(q.getId()), submissionCounts.getOrDefault(q.getId(), 0L)))
-                .toList();
+        // Bản đồ tiến độ các buổi học của user để kiểm tra prerequisite
+        Set<Long> reqLessonIds = quizzes.stream()
+                .map(ClassroomQuiz::getRequiredLessonId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, Boolean> completedLessonsMap = new HashMap<>();
+        Map<Long, String> lessonTitlesMap = new HashMap<>();
+        if (!reqLessonIds.isEmpty()) {
+            List<ClassroomLesson> reqLessons = lessonRepo.findAllById(reqLessonIds);
+            for (ClassroomLesson l : reqLessons) {
+                lessonTitlesMap.put(l.getId(), l.getTitle());
+            }
+            List<ClassroomLessonProgress> progressList = progressRepo.findByLessonIdInAndUserId(new ArrayList<>(reqLessonIds), user.getId());
+            for (ClassroomLessonProgress p : progressList) {
+                if (Boolean.TRUE.equals(p.getIsCompleted())) {
+                    completedLessonsMap.put(p.getLessonId(), true);
+                }
+            }
+        }
+
+        return quizzes.stream().map(q -> {
+            boolean isLocked = false;
+            String reqTitle = null;
+            if (q.getRequiredLessonId() != null) {
+                reqTitle = lessonTitlesMap.get(q.getRequiredLessonId());
+                if (!isOwner) {
+                    boolean completed = completedLessonsMap.getOrDefault(q.getRequiredLessonId(), false);
+                    if (!completed) {
+                        isLocked = true;
+                    }
+                }
+            }
+            return toQuizResponse(q, myScores.get(q.getId()), submissionCounts.getOrDefault(q.getId(), 0L), isLocked, reqTitle);
+        }).toList();
     }
 
     /** Bắt đầu làm bài kiểm tra (Sinh đề ngẫu nhiên theo số câu và phạm vi thẻ) */
@@ -162,86 +604,145 @@ public class ClassroomQuizService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài kiểm tra không thuộc lớp này.");
         }
 
+        Classroom classroom = classroomRepo.findById(classroomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lớp học."));
+        boolean isOwner = classroom.getOwnerId().equals(user.getId());
+
+        // Kiểm tra điều kiện tiên quyết (Prerequisite check)
+        if (!isOwner && quiz.getRequiredLessonId() != null) {
+            Optional<ClassroomLessonProgress> pOpt = progressRepo.findByLessonIdAndUserId(quiz.getRequiredLessonId(), user.getId());
+            if (pOpt.isEmpty() || !Boolean.TRUE.equals(pOpt.get().getIsCompleted())) {
+                String reqTitle = lessonRepo.findById(quiz.getRequiredLessonId()).map(ClassroomLesson::getTitle).orElse("buổi học yêu cầu");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Bạn cần hoàn thành " + reqTitle + " trước khi làm bài kiểm tra này.");
+            }
+        }
+
         // Xóa attempt cũ nếu có
         attemptRepo.deleteByQuizIdAndUserId(quiz.getId(), user.getId());
 
-        // Thu thập các thẻ flashcard từ các deck nguồn
-        List<Flashcard> allCards = new ArrayList<>();
-        if (quiz.getDeckIds() != null) {
-            for (String deckId : quiz.getDeckIds()) {
-                allCards.addAll(flashcardRepo.findByDeck_IdOrderByPositionAsc(deckId));
+        // Kiểm tra xem đề thi đã có questionsJson được lưu cố định chưa
+        List<CustomQuestionDto> savedQuestions = null;
+        if (quiz.getQuestionsJson() != null && !quiz.getQuestionsJson().isBlank() && !quiz.getQuestionsJson().trim().equals("[]")) {
+            try {
+                savedQuestions = objectMapper.readValue(quiz.getQuestionsJson(), new TypeReference<List<CustomQuestionDto>>() {});
+            } catch (Exception e) {
+                log.warn("Không thể parse questionsJson của quiz {}, sẽ fallback bốc thẻ", quiz.getId(), e);
             }
         }
-
-        if (allCards.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bộ thẻ nguồn không có thẻ flashcard nào.");
-        }
-
-        // Lọc theo cardRange nếu có (ví dụ "1-41")
-        List<Flashcard> questionPool = new ArrayList<>(allCards);
-        if (quiz.getCardRange() != null && !quiz.getCardRange().isBlank()) {
-            Matcher m = RANGE_PATTERN.matcher(quiz.getCardRange());
-            if (m.find()) {
-                int start = Integer.parseInt(m.group(1));
-                int end = Integer.parseInt(m.group(2));
-                int fromIndex = Math.max(0, start - 1);
-                int toIndex = Math.min(allCards.size(), end);
-                if (fromIndex < toIndex) {
-                    questionPool = new ArrayList<>(allCards.subList(fromIndex, toIndex));
-                }
-            }
-        }
-
-        // Bốc ngẫu nhiên số lượng câu hỏi
-        int targetCount = Math.min(quiz.getQuestionCount(), questionPool.size());
-        Collections.shuffle(questionPool, random);
-        List<Flashcard> selectedCards = questionPool.subList(0, targetCount);
-
-        // Tập hợp tất cả các nghĩa để làm đáp án nhiễu (distractors)
-        List<String> allMeanings = allCards.stream()
-                .map(c -> QuizService.headline(c.getMeaning()))
-                .filter(m -> m != null && !m.isBlank())
-                .distinct()
-                .collect(Collectors.toList());
 
         List<QuizInternalItem> internalItems = new ArrayList<>();
         List<QuestionItemDto> clientQuestions = new ArrayList<>();
 
-        for (int i = 0; i < selectedCards.size(); i++) {
-            Flashcard card = selectedCards.get(i);
-            String correct = QuizService.headline(card.getMeaning());
-            String explanation = QuizService.explanation(card.getMeaning());
-
-            // Lấy 3 đáp án nhiễu khác với đáp án đúng
-            List<String> distractors = new ArrayList<>(allMeanings);
-            distractors.remove(correct);
-            Collections.shuffle(distractors, random);
-
-            List<String> options = new ArrayList<>();
-            options.add(correct);
-            int distractorCount = Math.min(3, distractors.size());
-            for (int d = 0; d < distractorCount; d++) {
-                options.add(distractors.get(d));
+        if (savedQuestions != null && !savedQuestions.isEmpty()) {
+            List<CustomQuestionDto> questionsToUse = new ArrayList<>(savedQuestions);
+            if (Boolean.TRUE.equals(quiz.getShuffleQuestions())) {
+                Collections.shuffle(questionsToUse, random);
             }
-            Collections.shuffle(options, random);
 
-            internalItems.add(new QuizInternalItem(
-                    i,
-                    card.getId(),
-                    card.getTerm(),
-                    card.getReading(),
-                    options,
-                    correct,
-                    explanation
-            ));
+            for (int i = 0; i < questionsToUse.size(); i++) {
+                CustomQuestionDto q = questionsToUse.get(i);
+                List<String> options = new ArrayList<>(q.options() != null ? q.options() : Collections.emptyList());
+                int correctIdx = q.correctIndex() != null && q.correctIndex() >= 0 && q.correctIndex() < options.size()
+                        ? q.correctIndex()
+                        : 0;
+                String correctStr = !options.isEmpty() ? options.get(correctIdx) : "";
 
-            clientQuestions.add(new QuestionItemDto(
-                    i,
-                    card.getId(),
-                    card.getTerm(),
-                    card.getReading(),
-                    options
-            ));
+                if (Boolean.TRUE.equals(quiz.getShuffleOptions()) && options.size() > 1) {
+                    Collections.shuffle(options, random);
+                }
+
+                internalItems.add(new QuizInternalItem(
+                        i,
+                        q.cardId(),
+                        q.prompt(),
+                        q.reading(),
+                        options,
+                        correctStr,
+                        q.explanation()
+                ));
+
+                clientQuestions.add(new QuestionItemDto(
+                        i,
+                        q.cardId(),
+                        q.prompt(),
+                        q.reading(),
+                        options
+                ));
+            }
+        } else {
+            // Thu thập kho thẻ câu hỏi (fallback cho đề thi cũ)
+            List<Flashcard> questionPool = collectQuestionPool(quiz);
+            if (questionPool.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kho thẻ của bài kiểm tra chưa có câu hỏi nào.");
+            }
+
+            // Bốc ngẫu nhiên số lượng câu hỏi
+            int targetCount = Math.min(quiz.getQuestionCount(), questionPool.size());
+            Collections.shuffle(questionPool, random);
+            List<Flashcard> selectedCards = questionPool.subList(0, targetCount);
+
+            // Tập hợp tất cả các nghĩa để làm đáp án nhiễu (distractors)
+            List<String> allMeanings = questionPool.stream()
+                    .map(c -> QuizService.headline(c.getMeaning()))
+                    .filter(m -> m != null && !m.isBlank())
+                    .distinct()
+                    .collect(Collectors.toList());
+
+            // Nếu số nghĩa trong pool chưa đủ 4, bổ sung nghĩa từ các thẻ khác trong lớp
+            if (allMeanings.size() < 4) {
+                List<ClassroomLesson> allLessons = lessonRepo.findByClassroomIdOrderByOrderIndexAsc(classroomId);
+                for (ClassroomLesson l : allLessons) {
+                    if (l.getDeckIds() != null) {
+                        for (String dId : l.getDeckIds()) {
+                            for (Flashcard c : loadDeckCards(dId)) {
+                                String m = QuizService.headline(c.getMeaning());
+                                if (m != null && !m.isBlank() && !allMeanings.contains(m)) {
+                                    allMeanings.add(m);
+                                    if (allMeanings.size() >= 10) break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < selectedCards.size(); i++) {
+                Flashcard card = selectedCards.get(i);
+                String correct = QuizService.headline(card.getMeaning());
+                String explanation = QuizService.explanation(card.getMeaning());
+
+                // Lấy 3 đáp án nhiễu khác với đáp án đúng
+                List<String> distractors = new ArrayList<>(allMeanings);
+                distractors.remove(correct);
+                Collections.shuffle(distractors, random);
+
+                List<String> options = new ArrayList<>();
+                options.add(correct);
+                int distractorCount = Math.min(3, distractors.size());
+                for (int d = 0; d < distractorCount; d++) {
+                    options.add(distractors.get(d));
+                }
+                Collections.shuffle(options, random);
+
+                internalItems.add(new QuizInternalItem(
+                        i,
+                        card.getId(),
+                        card.getTerm(),
+                        card.getReading(),
+                        options,
+                        correct,
+                        explanation
+                ));
+
+                clientQuestions.add(new QuestionItemDto(
+                        i,
+                        card.getId(),
+                        card.getTerm(),
+                        card.getReading(),
+                        options
+                ));
+            }
         }
 
         UUID attemptId = UUID.randomUUID();
@@ -511,10 +1012,21 @@ public class ClassroomQuizService {
         }
     }
 
-    private ClassroomQuizResponse toQuizResponse(ClassroomQuiz q, Integer myLatestScore, Long submissionCount) {
+    private ClassroomQuizResponse toQuizResponse(ClassroomQuiz q, Integer myLatestScore, Long submissionCount,
+                                                 Boolean isLockedForUser, String requiredLessonTitle) {
         String lessonTitle = null;
         if (q.getLessonId() != null) {
             lessonTitle = lessonRepo.findById(q.getLessonId()).map(ClassroomLesson::getTitle).orElse(null);
+        }
+        if (requiredLessonTitle == null && q.getRequiredLessonId() != null) {
+            requiredLessonTitle = lessonRepo.findById(q.getRequiredLessonId()).map(ClassroomLesson::getTitle).orElse(null);
+        }
+
+        List<CustomQuestionDto> questions = null;
+        if (q.getQuestionsJson() != null && !q.getQuestionsJson().isBlank() && !q.getQuestionsJson().trim().equals("[]")) {
+            try {
+                questions = objectMapper.readValue(q.getQuestionsJson(), new TypeReference<List<CustomQuestionDto>>() {});
+            } catch (Exception ignored) {}
         }
 
         return new ClassroomQuizResponse(
@@ -531,7 +1043,16 @@ public class ClassroomQuizService {
                 q.getIsPublished(),
                 q.getCreatedAt(),
                 myLatestScore,
-                submissionCount
+                submissionCount,
+                q.getScopeType(),
+                q.getRequiredLessonId(),
+                requiredLessonTitle,
+                isLockedForUser != null ? isLockedForUser : false,
+                q.getExtraDeckIds() != null ? new ArrayList<>(q.getExtraDeckIds()) : Collections.emptyList(),
+                q.getSourceType() != null ? q.getSourceType() : "DECK",
+                q.getShuffleOptions() != null ? q.getShuffleOptions() : true,
+                q.getShuffleQuestions() != null ? q.getShuffleQuestions() : true,
+                questions
         );
     }
 

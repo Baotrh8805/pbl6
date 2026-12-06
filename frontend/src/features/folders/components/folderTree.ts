@@ -28,20 +28,6 @@ export function getBreadcrumbs(tree: FolderNode[], targetId: string): FolderNode
   return search(tree, []) || [];
 }
 
-// Lọc theo từ khoá (tiêu đề/mô tả) và trình độ.
-export function matchesFilter(
-  item: { title: string; description?: string | null; level?: string | null },
-  q: string,
-  level: string
-): boolean {
-  const matchSearch =
-    !q ||
-    item.title.toLowerCase().includes(q.toLowerCase()) ||
-    (item.description ?? "").toLowerCase().includes(q.toLowerCase());
-  const matchLevel = !level || item.level === level;
-  return matchSearch && matchLevel;
-}
-
 export type FolderMetrics = Record<string, { decks: number; cards: number }>;
 
 // Đếm số bộ thẻ / số thẻ theo từng thư mục.
@@ -76,4 +62,30 @@ export function flattenFolders(nodes: FolderNode[], depth = 0, prefix = ""): Fla
     if (node.children?.length) list.push(...flattenFolders(node.children, depth + 1, path));
   }
   return list;
+}
+
+// Thu thập ID của một thư mục cùng toàn bộ thư mục con cháu bên trong nó.
+export function collectSubtreeFolderIds(tree: FolderNode[], targetId: string): Set<string> {
+  const ids = new Set<string>([targetId]);
+  const root = findFolder(tree, targetId);
+  if (!root) return ids;
+
+  const walk = (nodes?: FolderNode[]) => {
+    if (!nodes?.length) return;
+    for (const node of nodes) {
+      ids.add(node.id);
+      walk(node.children);
+    }
+  };
+  walk(root.children);
+  return ids;
+}
+
+// Tạo bản đồ tra cứu tên và đường dẫn đầy đủ theo folderId.
+export function buildFolderMap(nodes: FolderNode[]): Map<string, FlatFolder> {
+  const map = new Map<string, FlatFolder>();
+  for (const f of flattenFolders(nodes)) {
+    map.set(f.id, f);
+  }
+  return map;
 }

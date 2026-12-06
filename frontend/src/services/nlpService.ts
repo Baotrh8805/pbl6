@@ -12,7 +12,7 @@ export const HAN_VIET_GRAPH_LIMIT = 100;
 export const fetchHanVietGraph = async (reading: string, level?: string, limit = HAN_VIET_GRAPH_LIMIT): Promise<HanVietGraph> => {
     const params: Record<string, string | number> = { reading, limit: Math.min(100, Math.max(1, Math.round(limit))) };
     if (level) params.level = level;
-    return parseHanVietGraph((await apiClient.get("/nlp/han-viet-graph", { params })).data);
+    return parseHanVietGraph((await apiClient.get("/nlp/han-viet-graph", { params, timeout: 120_000 })).data);
 };
 
 /** GET /nlp/han-viet-suggest?q=&limit= -> các âm bắt đầu bằng `q` kèm số chữ Hán và vài chữ ví dụ. */

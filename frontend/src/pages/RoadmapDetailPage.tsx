@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { PathChapterRepair } from "@/features/roadmap/components/PathChapterRepair";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useDialog } from "@/components/ui/dialogContext";
 import { dayKey } from "@/lib/learningStats";
 import { runOnce } from "@/lib/inFlight";
@@ -30,6 +32,7 @@ import { PathDraftEditor, type ActivateValues } from "@/features/roadmap/compone
 import { PathActiveView } from "@/features/roadmap/components/PathActiveView";
 import { PathSettingsDrawer } from "@/features/roadmap/components/PathSettingsDrawer";
 import { PathEffectPanel } from "@/features/roadmap/components/PathEffectPanel";
+import { MovePathCardsModal } from "@/features/roadmap/components/MovePathCardsModal";
 import {
   OVERFLOW_WARNING,
   chapterQuizReplaceNotice,
@@ -79,6 +82,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
   const [decksPending, setDecksPending] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [moveCardsOpen, setMoveCardsOpen] = useState(false);
   // Mốc (ms) tới đó vòng poll vẫn chạy dù lộ trình không "bận" — dùng sau "Dịch lại nghĩa".
   const pollExtraUntil = useRef(0);
   // LP-13: thao tác ghi đang chạy theo loại (kích hoạt, gộp chương, cân lại...). Nút có disabled theo state, nhưng state chỉ
@@ -203,6 +207,18 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
       // GET /{id} -> tải thêm một lần để biểu đồ khối lượng hiện ngay.
       void refreshPath();
     } catch (e) {
+      // Activation may have committed before a gateway/connection failure. Read back before offering a retry.
+      try {
+        const saved = await fetchLearningPath(id);
+        if (saved.status === "ACTIVE") {
+          refreshSeq.current++;
+          setPath(saved);
+          setActionError(null);
+          setNotice("Lộ trình đã được tạo thành công.");
+          reloadStats();
+          return;
+        }
+      } catch { /* Keep the original error when the server is still unavailable. */ }
       setActionError(extractErrorMessage(e));
     } finally {
       setActivating(false);
@@ -414,7 +430,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
         </Link>
       </div>
     );
-  if (!path) return <p className="text-on-surface-variant py-space-lg">Đang tải...</p>;
+  if (!path) return <RoadmapDetailSkeleton />;
 
   const processing = isPathProcessing(path.status);
   const busy = activating || busyAction !== null;
@@ -481,6 +497,9 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
       )}
 
       {processing && <PathProcessingPanel path={path} />}
+      {(path.status === "DRAFT" || path.status === "ACTIVE") && <PathChapterRepair path={path} onRepaired={next => {
+        refreshSeq.current++; setPath(next); reloadStats(); void refreshPath();
+      }} />}
 
       {path.status === "FAILED" && (
         <PathFailedPanel
@@ -493,6 +512,13 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
           error={actionError}
         />
       )}
+
+
+      {moveCardsOpen && <MovePathCardsModal path={path} onClose={() => setMoveCardsOpen(false)} onMoved={(next) => {
+        ++refreshSeq.current;
+        setPath(next);
+        reloadStats();
+      }} />}
 
       {path.status === "DRAFT" && (
         <PathDraftEditor
@@ -515,6 +541,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
       {path.status === "ACTIVE" && (
         <>
           <PathActiveView
+            onChanged={() => { void refreshPath(); reloadStats(); }}
             path={path}
             decks={decks}
             reviews={reviews}
@@ -556,5 +583,92 @@ function reviewSignature(reviews: Record<string, { reps: number }>): number {
   for (const r of Object.values(reviews)) n += r.reps + 1;
   return n;
 }
+
+const RoadmapDetailSkeleton: React.FC = () => (
+  <section
+    className="flex flex-col gap-space-lg pb-space-xl"
+    aria-busy="true"
+    aria-label="Đang tải lộ trình học tập"
+  >
+    {/* Breadcrumb */}
+    <Skeleton className="h-4 w-32" />
+
+    {/* Header */}
+    <header className="flex flex-col gap-space-sm p-space-md bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-6 w-24 rounded-full" />
+          </div>
+          <Skeleton className="mt-2 h-7 w-2/3 max-w-md" />
+        </div>
+        <Skeleton className="h-9 w-20 rounded-xl shrink-0" />
+      </div>
+    </header>
+
+    {/* Progress Summary Card */}
+    <div className="p-space-md bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xs flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-5 w-44" />
+          <Skeleton className="h-3.5 w-60 bg-slate-100" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-9 w-28 rounded-xl" />
+          <Skeleton className="h-9 w-28 rounded-xl" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex justify-between">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3.5 w-12" />
+          </div>
+          <Skeleton className="h-2.5 w-full rounded-full bg-slate-100" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="flex justify-between">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3.5 w-12" />
+          </div>
+          <Skeleton className="h-2.5 w-full rounded-full bg-slate-100" />
+        </div>
+      </div>
+    </div>
+
+    {/* Today Session / Main Panel */}
+    <div className="p-space-md bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xs flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-9 w-32 rounded-xl" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="p-3 rounded-xl border border-slate-200/80 flex flex-col gap-2">
+            <Skeleton className="h-3.5 w-20 bg-slate-100" />
+            <Skeleton className="h-6 w-14" />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Chapters List */}
+    <div className="flex flex-col gap-3">
+      <Skeleton className="h-5 w-36" />
+      {Array.from({ length: 3 }).map((_, i) => (
+        <div
+          key={i}
+          className="p-space-md bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xs flex items-center justify-between gap-4"
+        >
+          <div className="flex flex-col gap-2 flex-1 min-w-0">
+            <Skeleton className="h-5 w-1/2 max-w-xs" />
+            <Skeleton className="h-3.5 w-1/3 max-w-48 bg-slate-100" />
+          </div>
+          <Skeleton className="h-9 w-24 rounded-xl shrink-0" />
+        </div>
+      ))}
+    </div>
+  </section>
+);
 
 export default RoadmapDetailPage;

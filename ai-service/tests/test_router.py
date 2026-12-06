@@ -75,7 +75,8 @@ def test_image_returns_503_when_tesseract_unavailable(monkeypatch):
     monkeypatch.setattr(gemini, "available", lambda: False)
     r = client.post("/api/extract/text", files={"file": ("scan.png", _png(), "image/png")})
     assert r.status_code == 503
-    assert r.json()["detail"].startswith("OCR engine unavailable")
+    assert "OCR tiếng Nhật" in r.json()["detail"]
+    assert "jpn" in r.json()["detail"]
     assert "code" not in r.json()   # lỗi cài đặt, không phải AI quá tải -> backend vẫn tính lượt
     # route OCR cũ cũng dùng chung engine
     r = client.post("/api/ocr/process-image", files={"file": ("scan.png", _png(), "image/png")},
@@ -230,6 +231,17 @@ def test_enrich_without_key(monkeypatch):
     assert r.json() == {"enriched": False, "items": [], "reason": "no_api_key"}
 
 
+def test_openapi_contract_for_backend_extraction_client():
+    spec = app.openapi()
+    endpoints = spec["paths"]
+    assert "multipart/form-data" in endpoints["/api/extract/text"]["post"]["requestBody"]["content"]
+    for path in ("/api/extract/analyze", "/api/extract/enrich"):
+        assert "application/json" in endpoints[path]["post"]["requestBody"]["content"]
+    schemas = spec["components"]["schemas"]
+    assert {"text", "blocks", "options"} <= schemas["AnalyzeRequest"]["properties"].keys()
+    assert {"items", "targetLang"} <= schemas["EnrichRequest"]["properties"].keys()
+
+
 def test_health():
     r = client.get("/api/extract/health")
     assert r.status_code == 200
@@ -237,9 +249,12 @@ def test_health():
     assert set(body) == {"sudachi", "jmdict", "jlpt", "unihan", "grammar", "tesseract", "gemini", "geminiModel", "geminiModels",
                          "radicals", "kradfile", "kanjivg", "pitch", "kanjiParts", "distractors",
                          "kanjiStrokes", "hanVietGraph", "kanjiCards", "conjugation", "conflicts",
-                         "radicalCards", "mining", "dictWords", "dictExamples", "dictFts", "dictOverridesVersion", "graph",
+                         "radicalCards", "mining", "dictWords", "dictExamples", "dictFts", "dictOverridesVersion",
+                         "translationModelFiles", "translationRuntime",
                          # kiểm duyệt bình luận + HLR (spec 2026-10-27 đêm)
                          "moderation", "moderationSpans", "hlr"}
+    assert isinstance(body["translationModelFiles"], bool)
+    assert isinstance(body["translationRuntime"]["nativeAvailable"], bool)
     assert body["hlr"] is True           # JSON trọng số HLR đã commit
     assert isinstance(body["moderation"], bool) and isinstance(body["moderationSpans"], bool)
     assert body["conflicts"] is True     # F2: danh sách JLPT đã commit là đủ để so cách đọc / nghĩa / cấp

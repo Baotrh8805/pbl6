@@ -6,7 +6,7 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthLayout
       title="Chào mừng trở lại!"
-      subtitle="Đăng nhập để tiếp tục hành trình học tiếng Nhật thông minh."
+      subtitle="Đăng nhập vào tài khoản Hiyoko."
     >
       <LoginForm />
     </AuthLayout>

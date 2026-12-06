@@ -63,6 +63,14 @@ public class DictionaryAiClient {
         return ai.getJson("tìm mục từ điển", "/api/dict/key", null, query);
     }
 
+    public JsonNode classifications(List<Map<String, Object>> items) {
+        return ai.postJson("phân loại từ điển", "/api/dict/classifications", Map.of("items", items));
+    }
+
+    public JsonNode vietnameseMeanings(List<Map<String, Object>> items) {
+        return ai.postJson("bổ sung nghĩa tiếng Việt", "/api/dict/meanings-vi", Map.of("items", items));
+    }
+
     /** {tokens: [{surface, lemma, reading, key}]}. */
     /** Vẽ chữ Hán để tra: {strokes: [[{x, y}]]} → {candidates: [{char, score}]}; thiếu dữ liệu nét → 503 handwritingUnavailable. */
     public JsonNode handwriting(List<List<Map<String, Double>>> strokes) {

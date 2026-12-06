@@ -8,6 +8,8 @@ Không có Tesseract → OcrUnavailable (router trả 503).
 from __future__ import annotations
 
 import os
+from pathlib import Path
+import shutil
 
 import io
 import re
@@ -57,14 +59,22 @@ _languages: Optional[set[str]] = None
 # --- Tesseract ---------------------------------------------------------------
 
 def _configure() -> None:
-    if settings.TESSERACT_CMD:
-        import pytesseract
-
-        cmd = settings.TESSERACT_CMD
+    import pytesseract
+    cmd = settings.TESSERACT_CMD or shutil.which("tesseract")
+    if not cmd and os.name == "nt":
+        installed = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Tesseract-OCR" / "tesseract.exe"
+        if installed.is_file():
+            cmd = str(installed)
+    if cmd:
         # Người dùng hay dán đường dẫn thư mục cài đặt thay vì file .exe -> tự bổ sung
         if os.path.isdir(cmd):
             cmd = os.path.join(cmd, "tesseract.exe" if os.name == "nt" else "tesseract")
         pytesseract.pytesseract.tesseract_cmd = cmd
+    local_data = Path(__file__).resolve().parents[3] / "models" / "tessdata"
+    if settings.TESSDATA_PREFIX:
+        os.environ["TESSDATA_PREFIX"] = settings.TESSDATA_PREFIX
+    elif not os.environ.get("TESSDATA_PREFIX") and (local_data / "jpn.traineddata").is_file():
+        os.environ["TESSDATA_PREFIX"] = str(local_data)
 
 
 def languages() -> set[str]:
@@ -486,7 +496,7 @@ def read_image(data: bytes, ocr_mode: str = "auto", page: int = 1,
             # Gemini là engine duy nhất (không có bản Tesseract để hạ cấp) -> không áp ngân sách chung của tài liệu: PDF nhiều
             # trang không được FAILED "quá tải" chỉ vì trang cuối bắt đầu muộn (review 21/10); OCR_PROFILE vẫn 30 s / 1 lần
             return _gemini_only(data, mode, page, gemini_model)
-        raise OcrUnavailable("OCR engine unavailable: chưa cài Tesseract (jpn, jpn_vert) và không có GEMINI_API_KEY")
+        raise OcrUnavailable("Chưa có OCR tiếng Nhật sẵn sàng. Cần Tesseract với dữ liệu jpn/jpn_vert; dịch vụ OCR dự phòng cũng chưa được cấu hình.")
     img, mime = _preprocess(data)
 
     def run(im):

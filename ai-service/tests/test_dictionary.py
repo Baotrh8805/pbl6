@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.extract import dictionary, example_vi, gemini, han_viet, jmdict, kanji_meanings, local_translation, offline_mt, overrides, pipeline
+from app.extract import dictionary, example_vi, gemini, han_viet, jmdict, kanji_meanings, overrides, pipeline
+from app.translation import local_translation, offline_mt
 
 FIXTURE = Path(__file__).parent / "fixtures" / "jmdict_mini.json"
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build_dicts.py"
@@ -348,6 +349,20 @@ def test_router_unavailable_503(tmp_path, monkeypatch):
         _reset_caches()
 
 
+def test_reference_meanings_work_without_gemini_and_never_send_examples(client, monkeypatch):
+    from app.extract import vietnamese_gloss
+    monkeypatch.setattr(gemini, "available", lambda: False)
+    seen = []
+    def translate(glosses):
+        seen.extend(glosses)
+        return ["do dự, chần chừ"]
+    monkeypatch.setattr(vietnamese_gloss, "translate_batch", translate)
+    response = client.post("/api/dict/meanings-vi", json={"items": [{"ref": "k:躊", "forms": "躊", "glossEn": "hesitate, falter", "examples": [{"id": "1", "jpn": "個人の文章"}]}]})
+    assert response.status_code == 200
+    assert response.json()["items"] == [{"ref": "k:躊", "meaningVi": "do dự, chần chừ", "examples": []}]
+    assert seen == ["hesitate, falter"]
+
+
 def test_router_translate_without_key_is_503(client, monkeypatch):
     monkeypatch.setattr(gemini, "available", lambda: False)
     r = client.post("/api/dict/translate", json={"items": [{"ref": "w:1", "forms": "食べる"}]})
@@ -419,7 +434,7 @@ def test_router_translate_text_always_local_both_directions(client, monkeypatch)
     assert r["readingAgrees"] is None and r["tokens"]
 
 
-@pytest.mark.parametrize("reason", ["input_too_long", "timeout", "output_truncated", "invalid_output"])
+@pytest.mark.parametrize("reason", ["input_too_long", "timeout", "output_truncated", "invalid_output", "busy"])
 def test_router_translate_text_does_not_fallback(client, monkeypatch, reason):
     def failed(*a, **k):
         raise local_translation.TranslationError(reason)
@@ -441,7 +456,7 @@ def test_router_translate_text_unexpected_failure(client, monkeypatch):
 
 
 def test_translation_remains_usable_when_sentence_analysis_fails(client, monkeypatch):
-    from app.extract import translate_text
+    from app.translation import translate_text
     def broken(*a, **k):
         raise RuntimeError("Sudachi unavailable")
     monkeypatch.setattr(translate_text, "analyse", broken)

@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -25,22 +26,22 @@ const ACTIONS: Record<string, string> = {
   COMMENT_DELETED: "Đã xoá bình luận",
   DISMISSED: "Từ chối",
 };
-const PAGE_SIZE = 20;
 const time = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "");
 
 // Báo cáo từ điển trong trang Báo cáo (K5): báo lỗi mục từ (trường + đề xuất) và báo cáo bình luận. Xử lý nhanh tại hàng, hoặc
 // mở ngăn sửa để xem bản hiện tại cạnh đề xuất.
 export const DictReportsPanel: React.FC = () => {
   const dialog = useDialog();
-  const q = useAdminQuery({ status: "OPEN" });
+  const q = useAdminQuery({ status: "OPEN", size: "10" });
+  const pageSize = q.size || 10;
   const status = (STATUSES.some((s) => s.key === q.get("status")) ? q.get("status") : "OPEN") as (typeof STATUSES)[number]["key"];
   const kind = q.get("kind") as "ENTRY" | "COMMENT" | "";
   const [reload, setReload] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [dismissing, setDismissing] = useState<DictReport | null>(null);
   const { data, loading, error } = useAsync(
-    () => fetchDictReports({ kind, status, page: q.page, size: PAGE_SIZE }),
-    [q.key],
+    () => fetchDictReports({ kind, status, page: q.page, size: pageSize }),
+    [q.key, pageSize],
     reload
   );
 
@@ -68,16 +69,16 @@ export const DictReportsPanel: React.FC = () => {
             </Link>
           ))}
         </nav>
-        <select
+        <SelectDropdown
           aria-label="Loại báo cáo"
           value={kind}
-          onChange={(e) => q.set({ kind: e.target.value || undefined })}
+          onValueChange={(nextValue) => q.set({ kind: nextValue || undefined })}
           className="rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-body-sm"
         >
           <option value="">Mục từ + bình luận</option>
           <option value="ENTRY">Báo lỗi mục từ</option>
           <option value="COMMENT">Báo cáo bình luận</option>
-        </select>
+        </SelectDropdown>
       </div>
       {error && <p role="alert" className="text-error text-body-sm">{error}</p>}
       {loading && !data && <p className="text-body-sm text-on-surface-variant">Đang tải…</p>}
@@ -129,7 +130,17 @@ export const DictReportsPanel: React.FC = () => {
           </li>
         ))}
       </ul>
-      {data && <Pager page={q.page} size={PAGE_SIZE} total={data.total} onPage={q.setPage} />}
+      {data && (
+        <Pager
+          page={data.page}
+          size={data.size}
+          total={data.total}
+          onPage={q.setPage}
+          onSizeChange={q.setSize}
+          sizeOptions={[10, 20, 50]}
+          itemLabel="báo cáo"
+        />
+      )}
       {open && <DictEntryEditor entryKey={open} onClose={() => setOpen(null)} onChanged={() => setReload((n) => n + 1)} />}
       {dismissing && (
         <DismissModal

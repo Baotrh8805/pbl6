@@ -9,7 +9,7 @@ import pytest
 
 from app.core.config import settings
 from app.extract import gemini
-from app.extract import translate_text as tt
+from app.translation import translate_text as tt
 
 
 # ----------------------------------------------------------------------------- hướng dịch + phân tích câu
@@ -162,7 +162,7 @@ def test_translate_text_ja_vi_prompt_schema_and_parse(fake_client):
     cfg = call["config"]
     assert cfg.response_mime_type == "application/json" and cfg.temperature == 0.2
     assert cfg.response_schema["required"] == ["translation", "literal", "alternatives", "notes", "words"]
-    assert cfg.http_options.timeout == gemini.TEXT_PROFILE.timeout_ms, "hồ sơ tương tác 12 s, không phải 60 s mặc định"
+    assert 0 < cfg.http_options.timeout <= gemini.TEXT_PROFILE.timeout_ms, "timeout tối đa 12 s, có thể giảm theo ngân sách còn lại"
 
 
 def test_translate_text_vi_ja_prompt_and_schema(fake_client):

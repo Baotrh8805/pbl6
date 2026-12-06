@@ -1,0 +1,57 @@
+NihonGen AI
+notifications
+1
+local_fire_department
+0 Ngày
+N5 - Nhập Môn
+arrow_drop_down
+Giáo viên minh họa
+Target JLPT N5
+GH
+BẢN THÂN & HỌC TẬP
+Cá nhân
+dashboard
+Tổng Quan
+style
+Bộ Thẻ Của Tôi
+8 mới
+folder
+Thư Mục Học
+document_scanner
+Bóc Tách AI
+LUYỆN THI & THỬ THÁCH
+Luyện thi
+alt_route
+Lộ Trình Học Tập
+school
+Lớp Học
+quiz
+Phòng Thi Quiz
+CỘNG ĐỒNG & KHÁM PHÁ
+Cộng đồng
+auto_stories
+Thư Viện Cộng Đồng
+10 bộ
+menu_book
+Từ Điển
+account_tree
+Sơ Đồ Chữ Hán
+G
+Giáo viên minh họa
+Trang cá nhân • N5
+chevron_right
+AI DOCUMENT PIPELINE
+OCR & Trích xuất thông minh
+Bóc tách AI
+
+Tải tài liệu PDF, ảnh chụp giáo trình hoặc dán văn bản để tự động trích xuất từ vựng, Kanji, ngữ pháp và phân loại theo cấp độ JLPT.
+
+upload_file
+Bóc tách tài liệu mới
+document_scanner
+
+Bạn chưa bóc tách tài liệu nào.
+
+Tải lên tài liệu giáo trình, hợp đồng tiếng Nhật hoặc đề thi để AI tự động trích xuất flashcard.
+
+Bắt đầu bóc tách ngay

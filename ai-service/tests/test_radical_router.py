@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.api import radical_router
 from app.core.config import settings
-from app.extract import gemini, han_viet, han_viet_graph, kanji_cards, kanjidata, radicals
+from app.extract import dictionary, gemini, han_viet, han_viet_graph, kanji_cards, kanjidata, radicals
 from app.extract.jlpt import classifier
 
 app = FastAPI()
@@ -32,6 +32,7 @@ FREQ = {"海外": 5.0, "航海": 3.0}
 
 @pytest.fixture
 def data(tmp_path, monkeypatch):
+    monkeypatch.setattr(dictionary, "key_for", lambda term, _: "w:1201260" if term == "海外" else None)
     (tmp_path / "rs.csv").write_text(RS_CSV, encoding="utf-8")
     (tmp_path / "radicals.csv").write_text(TABLE, encoding="utf-8")
     monkeypatch.setattr(kanjidata, "RS_FILE", tmp_path / "rs.csv")
@@ -79,9 +80,9 @@ def test_cards_contract_gemini_and_template_mix(data, fake_gemini):
     assert umi["mnemonicVi"] == "Bộ Thủy là nước, biển HẢI mênh mông." and umi["mnemonicSource"] == "gemini"
     # ví dụ ≤ 3, mỗi từ một lần: đúng cấp N3 trước (thông dụng trước: 海外 > 航海), rồi dễ → khó
     assert umi["examples"] == [
-        {"term": "海外", "reading": "かいがい", "meaning": "abroad", "level": "N3"},
-        {"term": "航海", "reading": "こうかい", "meaning": "voyage", "level": "N3"},
-        {"term": "海", "reading": "うみ", "meaning": "sea", "level": "N5"},
+        {"term": "海外", "reading": "かいがい", "meaning": "abroad", "level": "N3", "key": "w:1201260"},
+        {"term": "航海", "reading": "こうかい", "meaning": "voyage", "level": "N3", "key": "w:jlpt:航海|こうかい"},
+        {"term": "海", "reading": "うみ", "meaning": "sea", "level": "N5", "key": "w:jlpt:海|うみ"},
     ]
     # 火: Gemini không trả → template nhắc bộ và âm
     assert hi["mnemonicSource"] == "template" and "Hỏa" in hi["mnemonicVi"] and "HỎA" in hi["mnemonicVi"]

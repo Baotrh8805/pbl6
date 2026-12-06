@@ -389,6 +389,8 @@ public class FolderService {
         response.setMetadata(folder.getMetadata());
         response.setParentId(folder.getParent() == null ? null : folder.getParent().getId());
         response.setAccess(access);
+        response.setCreatedAt(folder.getCreatedAt());
+        response.setUpdatedAt(folder.getUpdatedAt());
         return response;
     }
 }

@@ -83,7 +83,10 @@ public class DeckShareLinkService {
      */
     @Transactional
     public ShareLink rotate(Long uid, String deckId, String password) {
-        owned(uid, deckId);
+        Deck deck = owned(uid, deckId);
+        if (deck.isReference()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể tạo liên kết chia sẻ cho bộ thẻ tham chiếu.");
+        }
         String pw = password == null ? "" : password.strip();
         if (!pw.isEmpty() && (pw.length() < PASSWORD_MIN || pw.length() > PASSWORD_MAX)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,

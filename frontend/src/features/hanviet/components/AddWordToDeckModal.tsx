@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +9,9 @@ import { findCardByTerm, sortDecksByLevel } from "@/lib/deckUtils";
 import { wordToCardDto } from "@/lib/hanVietUtils";
 import type { Card, Deck, HanVietWordNode } from "@/types/api.types";
 import { LevelChip } from "./HanVietBits";
+import { fetchFolders } from "@/services/folderService";
+import { useAsync } from "@/lib/useAsync";
+import { flattenFolders } from "@/features/folders/components/folderTree";
 
 export interface AddWordToDeckModalProps {
   /** null = đóng. */
@@ -35,10 +39,19 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
   const sorted = sortDecksByLevel(decks);
   const dto = wordToCardDto(word);
   const term = dto?.term ?? word.label;
-  // Mặc định chọn bộ đầu tiên CHƯA có từ này (backend không chặn thẻ trùng nên máy khách tự kiểm).
-  const [deckId, setDeckId] = useState(
-    () => (sorted.find((d) => !findCardByTerm(d.cards, term)) ?? sorted[0])?.id ?? ""
-  );
+  // Chọn trực tiếp từ danh sách nhóm theo thư mục, hoặc lọc bằng tên.
+  const [deckId, setDeckId] = useState("");
+  const [query, setQuery] = useState("");
+  const { data: folders, loading: foldersLoading, error: foldersError } = useAsync(fetchFolders, []);
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+  const search = normalize(query.trim());
+  const folderPaths = new Map(flattenFolders(folders ?? []).map((f) => [f.id, f.path]));
+  const visibleDecks = sorted.filter((deck) => !search || normalize(deck.title).includes(search));
+  const groupedDecks = new Map<string, Deck[]>();
+  for (const deck of visibleDecks) {
+    const folder = folderPaths.get(deck.folderId ?? "") ?? "Thư mục gốc";
+    groupedDecks.set(folder, [...(groupedDecks.get(folder) ?? []), deck]);
+  }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<Deck | null>(null);
@@ -79,7 +92,7 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
       title="Thêm vào bộ thẻ"
       subtitle={word.label}
       icon="playlist_add"
-      size="md"
+      size="lg"
       closeOnBackdrop={!saving}
       footer={
         added ? (
@@ -117,7 +130,7 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
           Đã thêm <strong lang="ja">{word.label}</strong> vào bộ thẻ «{added.title}». Thẻ mới sẽ xuất hiện ở lượt học tới.
         </p>
       ) : (
-        <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+        <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 min-w-0" noValidate>
           {error && (
             <p role="alert" className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-body-sm">
               {error}
@@ -154,30 +167,52 @@ const AddWordDialog: React.FC<AddWordToDeckModalProps & { word: HanVietWordNode 
               rồi quay lại đây.
             </p>
           ) : (
-            <fieldset className="flex flex-col gap-1.5">
+            <fieldset className="flex flex-col gap-1.5 min-w-0 w-full" disabled={saving}>
               <legend className="text-xs font-semibold font-headline text-on-surface tracking-wide mb-1.5">Chọn bộ thẻ</legend>
-              <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-0.5">
-                {sorted.map((d) => (
-                  <label key={d.id} className={optionClass(deckId === d.id)}>
-                    <input
-                      type="radio"
-                      name="hv-target-deck"
-                      value={d.id}
-                      checked={deckId === d.id}
-                      onChange={() => setDeckId(d.id)}
-                      className="sr-only"
-                    />
-                    <span className="truncate">{d.title}</span>
-                    <span className="shrink-0 flex items-center gap-1.5 text-[11px] text-outline">
-                      {dupIn(d) && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold">Đã có</span>
-                      )}
-                      {d.cards.length} thẻ
-                      <LevelChip level={d.level} />
-                    </span>
-                  </label>
+              <SelectDropdown
+                aria-label="Danh sách bộ thẻ"
+                value={deckId}
+                onValueChange={(nextValue) => setDeckId(nextValue)}
+                className="w-full min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              >
+                <option value="">Chọn bộ thẻ trong danh sách…</option>
+                {[...groupedDecks].map(([folder, group]) => (
+                  <optgroup key={folder} label={folder}>
+                    {group.map((deck) => <option key={deck.id} value={deck.id}>{deck.title} · {deck.cards.length} thẻ{deck.level ? ` · ${deck.level}` : ""}</option>)}
+                  </optgroup>
                 ))}
-              </div>
+              </SelectDropdown>
+              <label className="mt-2 text-xs text-on-surface-variant" htmlFor={`${formId}-search`}>Hoặc tìm nhanh theo tên</label>
+              <input
+                id={`${formId}-search`}
+                type="search"
+                aria-label="Tìm bộ thẻ theo tên"
+                placeholder="Tìm tên bộ thẻ (không bắt buộc)…"
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); setDeckId(""); }}
+                className="w-full min-w-0 rounded-lg border border-outline-variant px-3 py-2 text-sm bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+              {foldersLoading && <p className="text-xs text-outline">Đang tải tên thư mục…</p>}
+              {foldersError && <p className="text-xs text-outline">Chưa tải được tên thư mục; vẫn chọn được tất cả bộ thẻ trong danh sách.</p>}
+              {search && (
+                <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto overflow-x-hidden min-w-0 pr-0.5">
+                  <p className="text-xs text-outline">{visibleDecks.length} bộ thẻ phù hợp</p>
+                  {visibleDecks.map((deck) => (
+                    <label key={deck.id} className={optionClass(deckId === deck.id)}>
+                      <input type="radio" name="hv-target-deck" value={deck.id} checked={deckId === deck.id}
+                        onChange={() => setDeckId(deck.id)} className="sr-only" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words">{deck.title}</span>
+                        <span className="block text-[11px] text-outline font-normal">{folderPaths.get(deck.folderId ?? "") ?? "Thư mục gốc"}</span>
+                      </span>
+                      <span className="shrink-0 flex items-center gap-1.5 text-[11px] text-outline">
+                        {dupIn(deck) && <span className="text-amber-700">Đã có</span>}
+                        {deck.cards.length} thẻ <LevelChip level={deck.level} />
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
             </fieldset>
           )}
 

@@ -82,7 +82,7 @@ export function parseHanVietGraph(raw: unknown): HanVietGraph {
                 ...base,
                 type: "word",
                 reading: str(n.reading),
-                meaning: str(n.meaning),
+                meaning: strOrNull(n.meaningVi) ?? "",
                 level: levelOrNull(n.level),
                 hanViet: str(n.hanViet),
             });

@@ -37,6 +37,17 @@ def _vihsd() -> vihsd.Vihsd:
     return m
 
 
+def warmup() -> None:
+    """Load tokenizer and classifiers before accepting the first timed moderation request."""
+    try:
+        m = _vihsd()
+        m.predict_proba(preprocess.to_sequence(preprocess.preprocess("Học chữ Hán mỗi ngày")))
+        if vihos.enabled() and vihos.files_present():
+            vihos.get()
+    except Exception:
+        _log.warning("Kiểm duyệt chưa sẵn sàng khi khởi động", exc_info=True)
+
+
 def check_one(m: vihsd.Vihsd, text: str, want_spans: bool) -> dict:
     cleaned = preprocess.preprocess(text)
     if cleaned:

@@ -1,110 +1,138 @@
-// Chạy ai-service (FastAPI :8000), backend (Spring Boot :8080), đợi backend lên rồi chạy frontend (Vite :5173). Dùng: npm run dev
-import { spawn, execSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import net from "node:net";
-import path from "node:path";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
+import { cancelled, portFrom, processFailure, requireFreePorts, waitForHttp, withProcesses } from "./scripts/local-process.mjs";
 
-const isWin = process.platform === "win32";
+const runFile = promisify(execFile);
+const restoredContainer = "pbl6-postgres-mynihongo";
 
-// Tiến trình mồ côi từ lần chạy trước (đóng terminal, VSCode kill...) vẫn giữ port
-// -> Spring Boot chết ngay với "Port 8080 was already in use". Dọn trước khi start.
-function freePort(port) {
-    try {
-        const out = execSync(
-            isWin
-                ? `netstat -ano | findstr /C:":${port} " | findstr LISTENING`
-                : `lsof -ti tcp:${port} -s tcp:LISTEN`,
-            { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
-        );
-        const pids = new Set(
-            isWin
-                ? out.trim().split(/\r?\n/).map((l) => l.trim().split(/\s+/).pop())
-                : out.trim().split(/\r?\n/)
-        );
-        for (const pid of pids) {
-            if (!/^\d+$/.test(pid) || pid === "0") continue;
-            console.log(`[dev] giải phóng cổng ${port} (PID ${pid})`);
-            execSync(isWin ? `taskkill /PID ${pid} /T /F` : `kill -9 ${pid}`, { stdio: "ignore" });
-        }
-    } catch {
-        // Không có gì nghe ở port này -> netstat/lsof trả rỗng, exit code khác 0. Bỏ qua.
-    }
-}
-
-// BE_PORT phải khớp proxy trong frontend/vite.config.ts (mặc định 8080).
-// 8081 là cổng các lần chạy tay trước đây hay dùng -> dọn luôn để không còn instance thứ hai
-// cùng chạy migration/seed trên một DB.
-const bePort = process.env.BE_PORT ?? "8080";
-for (const port of new Set([bePort, "8081", "5173", "8000"])) freePort(port);
-
-const procs = [];
-let closing = false;
-
-// optional: tiến trình phụ (ai-service) thoát thì chỉ báo, không tắt BE/FE
-function start(tag, cmd, cwd, optional = false) {
-    // shell: true vì trên Windows mvn/npm là file .cmd, spawn trực tiếp sẽ EINVAL
-    const p = spawn(cmd, { cwd, shell: true, stdio: ["ignore", "pipe", "pipe"] });
-    const print = (chunk) => {
-        for (const line of chunk.toString().split(/\r?\n/)) {
-            if (line.trim()) console.log(`[${tag}] ${line}`);
+async function startLocalDatabase(start, signal) {
+    const dockerOutput = async (args) => {
+        try {
+            return (await runFile("docker", args, { signal })).stdout.trim();
+        } catch (error) {
+            signal.throwIfAborted();
+            throw new Error(error.stderr?.trim() || "Không chạy được Docker. Hãy mở Docker Desktop.");
         }
     };
-    p.stdout.on("data", print);
-    p.stderr.on("data", print);
-    p.on("error", (e) => console.error(`[${tag}] không chạy được "${cmd}": ${e.message}`));
-    p.on("exit", (code) => {
-        console.log(`[${tag}] thoát với code ${code}`);
-        if (!optional) shutdown();
-    });
-    procs.push(p);
-    return p;
+    const restored = await dockerOutput([
+        "container", "ls", "-a", "--filter", `name=^/${restoredContainer}$`, "--format", "{{.Names}}",
+    ]);
+    if (restored === restoredContainer) {
+        const info = JSON.parse(await dockerOutput(["container", "inspect", "--format", "{{json .}}", restoredContainer]));
+        const port = info.HostConfig.PortBindings?.["5432/tcp"]?.[0]?.HostPort;
+        const settings = Object.fromEntries(info.Config.Env.map((item) => {
+            const equals = item.indexOf("=");
+            return [item.slice(0, equals), item.slice(equals + 1)];
+        }));
+        const { POSTGRES_DB: database, POSTGRES_USER: username, POSTGRES_PASSWORD: password } = settings;
+        if (!port || !database || !username || password === undefined) {
+            throw new Error(`Thiếu cấu hình kết nối PostgreSQL trong container ${restoredContainer}.`);
+        }
+        await dockerOutput(["start", restoredContainer]);
+        for (let attempt = 0; attempt < 45; attempt++) {
+            try {
+                await runFile("docker", [
+                    "exec", restoredContainer, "pg_isready", "-h", "127.0.0.1", "-U", username, "-d", database,
+                ], { signal, timeout: 2000 });
+                console.log(`[dev] PostgreSQL local: ${database} tại 127.0.0.1:${port}`);
+                return { port, database, username, password };
+            } catch {
+                signal.throwIfAborted();
+                await delay(1000, undefined, { signal });
+            }
+        }
+        throw new Error(`PostgreSQL trong ${restoredContainer} chưa sẵn sàng.`);
+    }
+
+    const db = start("PostgreSQL", "docker", ["compose", "up", "-d", "--wait", "--wait-timeout", "45", "postgres"]);
+    const result = await Promise.race([db.done, cancelled(signal)]);
+    signal.throwIfAborted();
+    if (result.code !== 0) throw processFailure(db);
+    console.log("[dev] PostgreSQL local: pbl6_db tại 127.0.0.1:5432");
+    return { port: 5432, database: "pbl6_db", username: "postgres", password: "password123" };
 }
 
-// Cổng đã nhận kết nối = Spring Boot khởi động xong (Tomcat mở cổng sau khi context sẵn sàng).
-const isPortOpen = (port) =>
-    new Promise((resolve) => {
-        const socket = net.connect({ port: Number(port), host: "localhost" });
-        socket.once("connect", () => {
-            socket.destroy();
-            resolve(true);
-        });
-        socket.once("error", () => resolve(false));
-    });
-
-// Một tiến trình chết -> tắt tiến trình còn lại, không để mồ côi cổng 8080/5173
-function shutdown() {
-    if (closing) return;
-    closing = true;
-    for (const p of procs) {
-        if (p.exitCode === null) {
-            // Windows: SIGTERM không kết thúc cây tiến trình con của mvn/npm
-            if (isWin) spawn("taskkill", ["/pid", String(p.pid), "/T", "/F"], { stdio: "ignore" });
-            else p.kill("SIGTERM");
+await withProcesses(async (start, signal) => {
+    const [mode = "--auto", ...extra] = process.argv.slice(2);
+    if (extra.length || !["--auto", "--local", "--full"].includes(mode)) {
+        throw new Error("Dùng npm run dev, npm run dev:local hoặc npm run dev:full.");
+    }
+    const backendPort = portFrom("BE_PORT", 8080);
+    const frontendPort = portFrom("FE_PORT", 5173);
+    const aiPort = portFrom("AI_PORT", 8000);
+    const python = resolve("ai-service", "venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+    const local = mode !== "--auto";
+    const useAi = mode === "--full" || (!local && existsSync(python));
+    if (useAi && !existsSync(python)) throw new Error("Thiếu ai-service/venv. Cài theo README trước khi chạy dev:full.");
+    if (!existsSync("frontend/node_modules/vite")) throw new Error("Thiếu dependency frontend. Chạy npm ci --prefix frontend.");
+    if (!local && !existsSync("backend-core/src/main/resources/application-local.properties")
+            && !process.env.SPRING_CONFIG_IMPORT && !process.env.SPRING_APPLICATION_JSON) {
+        if (!process.env.JWT_SECRET) throw new Error("Thiếu JWT_SECRET. Cấu hình backend hoặc dùng npm run dev:local.");
+        if (!process.env.DB_URL && !process.env.SPRING_DATASOURCE_URL) {
+            throw new Error("Thiếu DB_URL. Cấu hình backend hoặc dùng npm run dev:local.");
         }
     }
-}
+    await requireFreePorts(useAi ? [backendPort, frontendPort, aiPort] : [backendPort, frontendPort]);
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+    const env = {
+        ...process.env,
+        BE_PORT: String(backendPort),
+        FE_PORT: String(frontendPort),
+        CORS_ALLOWED_ORIGINS: process.env.CORS_ALLOWED_ORIGINS
+            ?? ["localhost", "127.0.0.1", "[::1]"].map((host) => `http://${host}:${frontendPort}`).join(","),
+    };
+    if (local) {
+        delete env.SPRING_FLYWAY_URL;
+        const { port, database, username, password } = await startLocalDatabase(start, signal);
+        Object.assign(env, {
+            SPRING_CONFIG_IMPORT: "optional:classpath:pbl6-local-runner.properties",
+            SPRING_DATASOURCE_URL: `jdbc:postgresql://127.0.0.1:${port}/${encodeURIComponent(database)}`,
+            SPRING_DATASOURCE_USERNAME: username,
+            SPRING_DATASOURCE_PASSWORD: password,
+            APP_MIGRATION_URL: "",
+            APP_AI_SERVICE_URL: "http://127.0.0.1:0",
+            JWT_SECRET: env.JWT_SECRET || randomBytes(64).toString("hex"),
+            APP_AUTH_EMAIL_VERIFICATION_FORCED_OFF: "true",
+            FRONTEND_URL: `http://localhost:${frontendPort}`,
+        });
+        if (!process.env.JWT_SECRET) console.log("[dev] Dùng JWT_SECRET tạm thời cho lần chạy local này.");
+    }
 
-// ai-service: dùng python trong venv nếu đã tạo (README bước 2), không có thì nhắc và vẫn chạy BE/FE
-// (tính năng bóc tách tài liệu sẽ báo "Không kết nối được dịch vụ AI" cho tới khi ai-service lên).
-const venvPython = path.join("ai-service", "venv", isWin ? "Scripts/python.exe" : "bin/python");
-if (existsSync(venvPython)) {
-    start("AI", `"${path.resolve(venvPython)}" -X utf8 -m uvicorn app.main:app --port 8000`, "ai-service", true);
-} else {
-    console.log("[dev] chưa có ai-service/venv -> bỏ qua ai-service (xem README bước 2)");
-}
+    const workers = [];
+    if (useAi) {
+        if (local || (process.env.AI_PORT && !env.AI_SERVICE_URL && !env.APP_AI_SERVICE_URL)) {
+            env.APP_AI_SERVICE_URL = `http://127.0.0.1:${aiPort}`;
+        }
+        const ai = start("AI service", python, ["-X", "utf8", "-m", "uvicorn", "app.main:app", "--port", String(aiPort)], {
+            cwd: "ai-service", env, ownedTree: true,
+        });
+        if (mode === "--full") {
+            await waitForHttp(ai.label, `http://127.0.0.1:${aiPort}/`, (status) => status === 200, ai, signal, 240_000);
+            workers.push(ai);
+        } else {
+            ai.done.then(() => {
+                if (!signal.aborted) console.warn(`[dev] ${processFailure(ai).message}`);
+            });
+        }
+    } else {
+        console.log("[dev] Chạy chế độ không khởi động AI service.");
+    }
 
-start("BE", `mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=${bePort}`, "backend-core");
-
-// Chờ backend rồi mới bật Vite: nếu bật cùng lúc, tab trình duyệt đang mở reload và gọi /api
-// khi Spring Boot còn đang khởi động -> hàng loạt "http proxy error ... ECONNREFUSED".
-console.log(`[dev] chờ backend mở cổng ${bePort}...`);
-while (!closing && !(await isPortOpen(bePort))) {
-    await new Promise((r) => setTimeout(r, 1000));
-}
-if (!closing) {
-    console.log(`[dev] backend sẵn sàng -> khởi động frontend`);
-    start("FE", "npm run dev", "frontend");
-}
+    const backend = start("Backend", "mvn", ["spring-boot:run", `-Dspring-boot.run.arguments=--server.port=${backendPort}`], {
+        cwd: "backend-core", env, ownedTree: true,
+    });
+    await waitForHttp(backend.label, `http://localhost:${backendPort}/api/auth/me`, (status) => status === 401, backend, signal);
+    const frontend = start("Frontend", "npm", ["run", "dev", "--", "--strictPort"], { cwd: "frontend", env, ownedTree: true });
+    await waitForHttp(frontend.label, `http://localhost:${frontendPort}/`, (status) => status === 200, frontend, signal);
+    console.log(`[dev] Sẵn sàng tại http://localhost:${frontendPort}`);
+    const active = [backend, frontend, ...workers];
+    const exited = await Promise.race([
+        ...active.map((proc) => proc.done.then(() => proc)),
+        cancelled(signal),
+    ]);
+    if (exited) throw processFailure(exited);
+});

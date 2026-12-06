@@ -83,11 +83,13 @@ public class InsightService {
     private final LearningPathService learningPaths;
     private final com.pbl6.flashcard.service.hlr.RecallService recall;
     private final ZoneId zone;
+    private final RemedialTracking tracking;
+    private final WeaknessMetadata metadata;
 
     public InsightService(ReviewRepository reviews, FlashcardRepository flashcards, DeckRepository decks,
                           LearningPathRepository paths, UserRepository users, DeckService deckService,
                           QuizAttemptService quizAttempts, SettingsService settings, LearningPathService learningPaths,
-                          com.pbl6.flashcard.service.hlr.RecallService recall,
+                          com.pbl6.flashcard.service.hlr.RecallService recall, RemedialTracking tracking, WeaknessMetadata metadata,
                           @Value("${app.learning-path.zone:Asia/Ho_Chi_Minh}") String zone) {
         this.reviews = reviews;
         this.flashcards = flashcards;
@@ -100,6 +102,8 @@ public class InsightService {
         this.learningPaths = learningPaths;
         this.recall = recall;
         this.zone = ZoneId.of(zone);
+        this.tracking = tracking;
+        this.metadata = metadata;
     }
 
     /** Ngày "hôm nay" theo máy khách (?date=) hoặc theo múi giờ cấu hình (như LearningPathService). */
@@ -112,7 +116,8 @@ public class InsightService {
     /** Điểm yếu trong days ngày; suggestedDays = số ngày gợi ý cho lộ trình bổ khuyết dựng từ 150 thẻ yếu nhất (kẹp 3..30). */
     @Transactional(readOnly = true)
     public WeaknessResponse weaknesses(Long uid, int days) {
-        List<WeakCard> cards = weakCards(uid, days, Instant.now());
+        Analysis analysis = analyze(uid, days, Instant.now());
+        List<WeakCard> cards = analysis.cards();
         String userLevel = users.findById(uid).map(User::getJlptLevel).orElse(null);
         // Gợi ý số ngày cho lộ trình bổ khuyết nên tính trên đúng những thẻ nó sẽ lấy (150 thẻ yếu nhất), không phải cả danh sách
         List<WeakCard> taken = cards.subList(0, Math.min(cards.size(), LearningPathService.REMEDIAL_MAX_CARDS));
@@ -125,7 +130,7 @@ public class InsightService {
         int suggested = Math.min(LearningPathService.REMEDIAL_MAX_DAYS, Math.max(LearningPathService.REMEDIAL_MIN_DAYS,
                 LearningPathScheduler.suggestDays(ins, settings.getInt(SettingsService.KEY_LP_DAILY_CAP))));
         return new WeaknessResponse(cards.size(), cards, groups(cards), cards.size() >= LearningPathService.REMEDIAL_MIN_CARDS,
-                suggested);
+                suggested, analysis.paths(), analysis.pending());
     }
 
     /**
@@ -134,7 +139,7 @@ public class InsightService {
      * trước, rồi số "again" giảm dần, rồi term, rồi id. days là cửa sổ của "ma sát" và "sai quiz"; "hay quên" theo lần "again" luôn
      * lấy 14 ngày (không quá days).
      */
-    List<WeakCard> weakCards(Long uid, int days, Instant now) {
+    private List<WeakCard> rawWeakCards(Long uid, int days, Instant now) {
         int window = Math.max(1, days);
         Instant since = now.minus(window, ChronoUnit.DAYS);
         Instant lapseSince = now.minus(Math.min(LAPSE_DAYS, window), ChronoUnit.DAYS);
@@ -182,7 +187,55 @@ public class InsightService {
         out.sort(Comparator.comparingInt((WeakCard c) -> c.reasons().size()).reversed()
                 .thenComparing(Comparator.comparingInt(WeakCard::againCount).reversed())
                 .thenComparing(WeakCard::term).thenComparing(WeakCard::cardId));
-        return out.size() > MAX_CARDS ? List.copyOf(out.subList(0, MAX_CARDS)) : out;
+        return out;
+    }
+
+    List<WeakCard> weakCards(Long uid, int days, Instant now) { return analyze(uid, days, now).cards(); }
+    private record Analysis(List<WeakCard> cards,List<WeakCard> pending,List<WeaknessResponse.PendingPath> paths) {}
+
+    private Analysis analyze(Long uid,int days,Instant now) {
+        var raw=rawWeakCards(uid,days,now);
+        var families=tracking.families(uid);
+        var assignments=tracking.assignments(uid);
+        var evidence=tracking.evidence(uid,now.minus(Math.min(LAPSE_DAYS,Math.max(1,days)),ChronoUnit.DAYS),now.minus(Math.max(1,days),ChronoUnit.DAYS),zone.getId());
+        Set<String> ids=new LinkedHashSet<>(assignments.keySet());
+        Map<String,WeakCard> base=new HashMap<>();
+        Map<String,Integer> wrong=new HashMap<>();
+        quizAttempts.wrongAnswerCounts(uid,now.minus(Math.max(1,days),ChronoUnit.DAYS)).forEach((id,n) -> wrong.merge(families.getOrDefault(id,id),n,Integer::sum));
+        wrong.forEach((id,n) -> { if(n>=QUIZ_MIN_WRONG) ids.add(id); });
+        for(var c:raw) { String root=families.getOrDefault(c.cardId(),c.cardId()); ids.add(root); if(root.equals(c.cardId())) base.put(root,c); else base.putIfAbsent(root,c); }
+        evidence.forEach((root,e) -> { if(e.again()>=LAPSE_MIN_AGAIN || e.ease()!=null && e.ease()<LOW_EASE || RemedialTracking.repeated(e,assignments.get(root))) ids.add(root); });
+        if(ids.isEmpty()) return new Analysis(List.of(),List.of(),List.of());
+        List<Flashcard> sources=viewable(uid,ids);
+        var classes=metadata.classify(sources);
+        Double personal=reviews.personalMedianReactionMs(uid,now.minus(Math.max(1,days),ChronoUnit.DAYS));
+        List<WeakCard> actionable=new ArrayList<>(),pending=new ArrayList<>();
+        for(var f:sources) {
+            var e=evidence.get(f.getId()); var a=assignments.get(f.getId()); var old=base.get(f.getId());
+            boolean recovered=RemedialTracking.recovered(e), repeated=RemedialTracking.repeated(e,a);
+            List<String> reasons=new ArrayList<>();
+            int again=e==null ? old==null?0:old.againCount() : e.again();
+            Double ease=e==null ? old==null?null:old.ease() : e.ease();
+            Integer interval=e==null ? old==null?null:old.intervalDays() : e.interval();
+            if(!recovered && (again>=LAPSE_MIN_AGAIN || repeated)) reasons.add(repeated?"very_lapses":"lapses");
+            if(ease!=null && ease<LOW_EASE || !recovered && a!=null && old!=null && old.reasons().contains("low_ease")) reasons.add("low_ease");
+            Integer median=e!=null && e.samples()>=SLOW_MIN_SAMPLES && e.median()!=null?(int)Math.round(e.median()):null;
+            if(median!=null && median>slowLimit(personal)) reasons.add("slow");
+            int quiz=wrong.getOrDefault(f.getId(),0);
+            if(quiz>=QUIZ_MIN_WRONG && !recovered) reasons.add("quiz_wrong");
+            Double p=old!=null && (e==null || old.cardId().equals(e.latestCard()))?old.recall():null;
+            if(p!=null && p<0.7) reasons.add("low_recall");
+            if(reasons.isEmpty()) continue;
+            var m=classes.get(f.getId());
+            var card=new WeakCard(f.getId(),f.getDeck().getId(),f.getDeck().getTitle(),f.getTerm(),f.getReading(),f.getMeaning(),
+                    m.level(),f.getKind(),reasons,again,ease,interval,median,quiz,p,m.types(),a==null?null:a.pathId().toString(),a==null?null:a.title());
+            // Assigned words stay out of the actionable list until an actual renewed failure occurs.
+            if(a!=null && !repeated) pending.add(card); else actionable.add(card);
+        }
+        actionable.sort(Comparator.comparing((WeakCard c)->!c.reasons().contains("very_lapses")).thenComparing(Comparator.comparingInt(WeakCard::againCount).reversed()).thenComparing(WeakCard::term).thenComparing(WeakCard::cardId));
+        Set<String> needed=new HashSet<>(); actionable.forEach(c->needed.add(c.cardId())); pending.forEach(c->needed.add(c.cardId()));
+        var currentAssignments=new LinkedHashMap<>(assignments); currentAssignments.keySet().retainAll(needed);
+        return new Analysis(actionable,pending,tracking.pendingPaths(currentAssignments,evidence,LocalDate.ofInstant(now,zone)));
     }
 
     /** Ngưỡng "chậm": max(4 000 ms, 2 × trung vị cá nhân); chưa có trung vị cá nhân thì chỉ còn sàn 4 000 ms. */
@@ -217,9 +270,15 @@ public class InsightService {
         Map<String, int[]> count = new HashMap<>();
         Map<String, String> title = new HashMap<>();
         for (WeakCard c : cards) {
-            String key = groupKey(c, by);
-            count.computeIfAbsent(key, k -> new int[1])[0]++;
-            if ("deck".equals(by)) title.putIfAbsent(key, c.deckTitle());
+            Set<String> keys=new LinkedHashSet<>();
+            if("kanji".equals(by)) c.term().codePoints().filter(cp -> Character.UnicodeScript.of(cp)==Character.UnicodeScript.HAN).forEach(cp -> keys.add(new String(Character.toChars(cp))));
+            else if("kind".equals(by) && c.types()!=null && !c.types().isEmpty()) keys.addAll(c.types());
+            else keys.add(groupKey(c,by));
+            if(keys.isEmpty()) keys.add(OTHER);
+            for(String key:keys) {
+                count.computeIfAbsent(key, k -> new int[1])[0]++;
+                if ("deck".equals(by)) title.putIfAbsent(key, c.deckTitle());
+            }
         }
         List<Group> out = new ArrayList<>();
         count.forEach((k, n) -> out.add(new Group(k, title.get(k), n[0])));
@@ -235,7 +294,7 @@ public class InsightService {
     static String groupKey(WeakCard c, String by) {
         return switch (by) {
             case "level" -> c.level() != null ? c.level() : OTHER;
-            case "kind" -> Flashcard.KIND_GRAMMAR.equals(c.kind()) ? Flashcard.KIND_GRAMMAR : Flashcard.KIND_VOCAB;
+            case "kind" -> WeaknessMetadata.primaryType(c.kind(), c.types());
             case "kanji" -> {
                 String k = firstKanji(c.term());
                 yield k != null ? k : OTHER;
@@ -372,6 +431,40 @@ public class InsightService {
     /** §3.8: thẻ yếu trong 30 ngày → {@link LearningPathService#remedial}; cùng một giao dịch để lịch khớp danh sách vừa tính. */
     @Transactional
     public LearningPathResponse remedial(Long uid, LearningPathRequests.Remedial req, LocalDate date) {
-        return learningPaths.remedial(uid, req, weakCards(uid, DEFAULT_DAYS, Instant.now()), date);
+        tracking.lockUser(uid);
+        var picked=selectedRemedial(uid,req);
+        Set<UUID> merge=new HashSet<>(req.mergePathIds()==null?List.of():req.mergePathIds());
+        tracking.transfer(uid,picked.stream().map(WeakCard::cardId).collect(java.util.stream.Collectors.toSet()),merge);
+        return learningPaths.remedial(uid, req, picked, date);
+    }
+
+    @Transactional(readOnly = true)
+    public com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse previewRemedial(Long uid, LearningPathRequests.Remedial req, LocalDate date) {
+        return learningPaths.previewRemedial(uid,req,selectedRemedial(uid,req),date);
+    }
+
+    private List<WeakCard> selectedRemedial(Long uid, LearningPathRequests.Remedial req) {
+        User user=users.findById(uid).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND,"Không tìm thấy tài khoản."));
+        if(!"deck".equals(req.groupBy()) && (!Boolean.TRUE.equals(user.getIsPremium()) || user.getPremiumUntil()!=null && !user.getPremiumUntil().isAfter(Instant.now())))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Chỉ tài khoản Pro còn hiệu lực được gom theo cấp, loại thẻ hoặc chữ Hán. Tài khoản miễn phí dùng Theo bộ thẻ gốc.");
+        var analysis=analyze(uid,DEFAULT_DAYS,Instant.now());
+        Map<String,WeakCard> eligible=new LinkedHashMap<>();
+        analysis.cards().forEach(c->eligible.put(c.cardId(),c));
+        Set<UUID> merge=new HashSet<>(req.mergePathIds()==null?List.of():req.mergePathIds());
+        analysis.pending().stream().filter(c->c.remedialPathId()!=null && merge.contains(UUID.fromString(c.remedialPathId()))).forEach(c->eligible.put(c.cardId(),c));
+        List<WeakCard> selected;
+        if(req.cardIds()==null) selected=new ArrayList<>(eligible.values());
+        else {
+            selected=new ArrayList<>();
+            for(String cardId:new LinkedHashSet<>(req.cardIds())) {
+                WeakCard card=eligible.get(cardId);
+                if(card==null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Có từ không còn cần củng cố hoặc đã được xếp lịch. Hãy tải lại danh sách.");
+                selected.add(card);
+            }
+        }
+        if(selected.size()<LearningPathService.REMEDIAL_MIN_CARDS) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Chọn ít nhất 1 từ để tạo lộ trình.");
+        List<WeakCard> picked=selected.subList(0,Math.min(selected.size(),LearningPathService.REMEDIAL_MAX_CARDS));
+        RemedialPlan.chapters(picked,req);
+        return List.copyOf(picked);
     }
 }

@@ -36,6 +36,8 @@ export const TodaySessionPanel: React.FC<TodaySessionPanelProps> = ({ path, stat
   const sizeOf = (t: LearningPathTask) => t.count ?? Math.max(t.toPos - t.fromPos + 1, 0);
   const total = todaySessionSize(counts, cap, state);
   const heading = todayHeading(state, dayIndex, path.totalDays, date, path.startDate);
+  const plannedToday = path.days?.find(d => d.dayIndex === dayIndex);
+  const reviewOnly = !!plannedToday && plannedToday.tasks.length === 0;
   // Học hết thẻ mới của hôm nay (Mới 0) thì dòng này nói "đã học xong", không còn như việc đang chờ.
   const tasksLine =
     state === "during" ? todayNewTasksLine(tasks.map((t) => `${titleOf(t)} (${sizeOf(t)} thẻ)`), counts.newCount) : null;
@@ -87,6 +89,7 @@ export const TodaySessionPanel: React.FC<TodaySessionPanelProps> = ({ path, stat
       </dl>
 
       {tasksLine && <p className="text-xs text-slate-600 font-medium">{tasksLine}</p>}
+      {path.sourceType === "remedial" && state === "during" && reviewOnly && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900"><strong>Hôm nay dành cho ôn tập.</strong> Không có từ mới theo lịch. {counts.dueCount > 0 ? `Có ${counts.dueCount} từ đến hạn cần ôn.` : "Hiện chưa có từ đến hạn; lịch ôn sẽ cập nhật theo kết quả học của bạn."}{counts.behindCount > 0 ? ` Bạn cũng còn ${counts.behindCount} từ mới cần học bù.` : ""}</p>}
       {state === "rest" && counts.dueCount > 0 && (
         <p className="text-xs text-slate-600 font-medium">Vẫn có {counts.dueCount} thẻ đến hạn nếu muốn ôn.</p>
       )}

@@ -6,6 +6,8 @@ import type {
     DeckDto,
     DeckMember,
     DeckVisibility,
+    MergeDecksRequest,
+    MergeDuplicateGroup,
     SharePermission,
 } from "../types/api.types.ts";
 
@@ -61,6 +63,15 @@ export const moveDeckToFolder = async (deck: Deck, targetFolderId: string | null
 export const cloneDeck = async (deckId: string, folderId?: string | null): Promise<Deck> =>
     (await apiClient.post<Deck>(`${deckUrl(deckId)}/clone`, { folderId: folderId || null })).data;
 
+/** Ghi danh học trực tiếp bộ thẻ công khai dưới dạng lối tắt tham chiếu (VIEWER). Không nhân bản thẻ. */
+export const enrollDeck = async (deckId: string): Promise<Deck> =>
+    (await apiClient.post<Deck>(`${deckUrl(deckId)}/enroll`)).data;
+
+/** Bỏ theo dõi / gỡ bộ thẻ cộng đồng khỏi danh sách học. */
+export const unenrollDeck = async (deckId: string): Promise<void> => {
+    await apiClient.delete(`${deckUrl(deckId)}/enroll`);
+};
+
 /** Đổi chế độ hiển thị / chủ đề (chỉ chủ bộ thẻ). Không gửi cards -> thẻ và lịch sử ôn giữ nguyên. */
 export const updateDeckPublishing = async (
     deck: Deck,
@@ -100,3 +111,13 @@ export const suggestDeckLevel = async (
     readings?: string[]
 ): Promise<SuggestLevelResult> =>
     (await apiClient.post<SuggestLevelResult>("/decks/suggest-level", { title, terms, readings })).data;
+
+/** Ghép nhiều bộ thẻ thành một bộ mới hoặc gộp vào bộ thẻ đã có sẵn. */
+export const mergeDecks = async (req: MergeDecksRequest): Promise<Deck> =>
+    (await apiClient.post<Deck>("/decks/merge", req)).data;
+
+export const fetchMergeDuplicates = async (sourceDeckIds: string[], mergeMode: "COPY" | "REFERENCE"): Promise<MergeDuplicateGroup[]> => {
+    const params = new URLSearchParams({ mergeMode });
+    for (const id of sourceDeckIds) params.append("sourceDeckIds", id);
+    return (await apiClient.get<MergeDuplicateGroup[]>("/decks/merge/duplicates", { params })).data;
+};

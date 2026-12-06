@@ -83,15 +83,19 @@ export const FoldersEmptyState: React.FC<{ isFiltered: boolean; onCreate: () => 
       <h3 className="font-headline font-bold text-base text-primary">
         {isFiltered ? "Không tìm thấy thư mục phù hợp" : "Bạn chưa tạo thư mục nào"}
       </h3>
-      <p className="text-xs text-on-surface-variant max-w-sm mt-1">
-        Tạo thư mục đầu tiên để phân nhóm các bộ thẻ.
-      </p>
+      {!isFiltered && (
+        <p className="text-xs text-on-surface-variant max-w-sm mt-1">
+          Tạo thư mục đầu tiên để phân nhóm các bộ thẻ.
+        </p>
+      )}
     </div>
-    <Button variant="primary" size="md" onClick={onCreate} className="cursor-pointer mt-2">
-      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-        add
-      </span>
-      Tạo Thư Mục Đầu Tiên
-    </Button>
+    {!isFiltered && (
+      <Button variant="primary" size="md" onClick={onCreate} className="cursor-pointer mt-2">
+        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+          add
+        </span>
+        Tạo Thư Mục Đầu Tiên
+      </Button>
+    )}
   </div>
 );

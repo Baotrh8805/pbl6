@@ -50,12 +50,15 @@ public class ExtractionWorker {
 
     /** Nghĩa tiếng Việt đã có trong từ điển (spec 2026-10-26 §9.3): dùng trước khi gọi Gemini, ghi lại sau khi dịch. */
     private final com.pbl6.flashcard.service.dictionary.DictionaryStore dictionary;
+    private final com.pbl6.flashcard.service.dictionary.VietnameseMeaningService vietnamese;
 
     public ExtractionWorker(ExtractionJobRepository jobs, ExtractionItemRepository items, AiServiceClient ai,
                             PlatformTransactionManager txManager, ApplicationEventPublisher events,
                             KnowledgeSourceService knowledge, SettingsService settings,
-                            com.pbl6.flashcard.service.dictionary.DictionaryStore dictionary, InstanceId instance) {
+                            com.pbl6.flashcard.service.dictionary.DictionaryStore dictionary, InstanceId instance,
+                            com.pbl6.flashcard.service.dictionary.VietnameseMeaningService vietnamese) {
         this.dictionary = dictionary;
+        this.vietnamese=vietnamese;
         this.instance = instance;
         this.events = events;
         this.knowledge = knowledge;
@@ -69,10 +72,11 @@ public class ExtractionWorker {
     /**
      * Job mới: từ bước TEXT. data != null = file; text != null = văn bản dán. ocrFallbackConfidence = cấu hình
      * ocr_fallback_confidence lúc gửi (null = để ai-service dùng mặc định của nó).
+     * startPage, endPage = phạm vi trang PDF (tuỳ chọn).
      */
     @Async(AsyncConfig.EXTRACTION_EXECUTOR)
     public void runFromText(UUID jobId, byte[] data, String filename, String text, String ocrMode,
-                            Double ocrFallbackConfidence) {
+                            Double ocrFallbackConfidence, Integer startPage, Integer endPage) {
         try {
             update(jobId, j -> {
                 j.setStatus(ExtractionJob.RUNNING);
@@ -82,7 +86,7 @@ public class ExtractionWorker {
                 j.setErrorMessage(null);
                 j.setFailureKind(null);
             });
-            TextResult tr = ai.extractText(data, filename, text, ocrMode, ocrFallbackConfidence);
+            TextResult tr = ai.extractText(data, filename, text, ocrMode, ocrFallbackConfidence, startPage, endPage);
             if (tr.text() == null || tr.text().isBlank()) {
                 throw new AiServiceClient.AiServiceException("Không trích được chữ tiếng Nhật nào từ tài liệu.");
             }
@@ -99,6 +103,11 @@ public class ExtractionWorker {
         } catch (RuntimeException e) {
             fail(jobId, e);
         }
+    }
+
+    public void runFromText(UUID jobId, byte[] data, String filename, String text, String ocrMode,
+                            Double ocrFallbackConfidence) {
+        runFromText(jobId, data, filename, text, ocrMode, ocrFallbackConfidence, null, null);
     }
 
     /** Phân tích lại từ văn bản đã lưu (người dùng sửa OCR / chạy lại sau lỗi). */
@@ -122,6 +131,9 @@ public class ExtractionWorker {
     private void analyzeAndFinish(UUID jobId) {
         update(jobId, j -> j.setStage(ExtractionJob.STAGE_ANALYZE));
         ExtractionJob snapshot = tx.execute(s -> jobs.findById(jobId).orElseThrow());
+        if (ExtractionJob.PURPOSE_LEARNING_PATH.equals(snapshot.getPurpose()) && !hasJapanese(snapshot.getExtractedText())) {
+            throw new AiServiceClient.AiServiceException("Văn bản đọc được không có chữ tiếng Nhật nên chưa thể tạo thẻ. Nếu tài liệu có tiếng Nhật, lớp chữ PDF có thể bị lỗi font hoặc chỉ nằm trong ảnh; cần OCR lại từ tệp gốc.");
+        }
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> blocks = snapshot.getTextMeta() != null
                 ? (List<Map<String, Object>>) snapshot.getTextMeta().get("blocks") : null;
@@ -132,6 +144,7 @@ public class ExtractionWorker {
         Map<UUID, String> dictKeys = new HashMap<>();
         int position = 0;
         for (AiDtos.Item it : ar.items() != null ? ar.items() : List.<AiDtos.Item>of()) {
+            if (ExtractionItem.GRAMMAR.equals(it.kind())) continue;
             if (it.term() == null || it.term().isBlank()) continue;
             ExtractionItem e = toEntity(jobId, it, ++position);
             created.add(e);
@@ -156,6 +169,9 @@ public class ExtractionWorker {
         });
 
         boolean wantVi = "vi".equals(snapshot.getOptions().get("meaningLang"));
+        if (created.isEmpty() && ExtractionJob.PURPOSE_LEARNING_PATH.equals(snapshot.getPurpose())) {
+            throw new AiServiceClient.AiServiceException("Chưa tìm được từ vựng hoặc ngữ pháp phù hợp để tạo lộ trình. Hãy kiểm tra văn bản đã đọc và bộ lọc cấp độ, tần suất.");
+        }
         if (wantVi && !created.isEmpty()) {
             update(jobId, j -> j.setStage(ExtractionJob.STAGE_ENRICH));
             enrich(jobId, created, stats, dictKeys);
@@ -172,6 +188,13 @@ public class ExtractionWorker {
         publishFinished(jobId, ExtractionJob.DONE);
     }
 
+    private static boolean hasJapanese(String text) {
+        return text != null && text.codePoints().anyMatch(cp -> {
+            var script = Character.UnicodeScript.of(cp);
+            return script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA || script == Character.UnicodeScript.KATAKANA;
+        });
+    }
+
     /**
      * Tuỳ chọn gửi /extract/analyze = options đã lưu của job + references (F2): mục của nguồn tri thức chuẩn ACTIVE, đọc lúc chạy
      * nên "Chạy lại" dùng nguồn mới nhất. references KHÔNG lưu vào extraction_jobs.options: có thể hàng nghìn mục mỗi job, và
@@ -182,6 +205,7 @@ public class ExtractionWorker {
      */
     private Map<String, Object> analyzeOptions(UUID jobId, Map<String, Object> stored) {
         Map<String, Object> options = new LinkedHashMap<>(stored != null ? stored : Map.of());
+        options.put("includeGrammar", false);
         if (options.get(ConflictSupport.OPTION_MIN_CONFIDENCE) == null) {
             options.put(ConflictSupport.OPTION_MIN_CONFIDENCE, ConflictSupport.minConfidence(settings));
         }
@@ -286,10 +310,12 @@ public class ExtractionWorker {
      * Gán nghĩa tiếng Việt có sẵn trong từ điển cho item vocab chưa có nghĩa (theo dictKey, không có thì theo (term, cách đọc)),
      * lưu DB luôn. Trả số item đã gán. Lỗi DB không làm hỏng bước dịch (Gemini vẫn dịch phần còn lại như cũ).
      */
+    public void fillReferenceMeanings(List<ExtractionItem> list) { fillFromDictionary(list,Map.of()); }
+
     private int fillFromDictionary(List<ExtractionItem> list, Map<UUID, String> dictKeys) {
         try {
             List<ExtractionItem> need = list.stream()
-                    .filter(i -> ExtractionItem.VOCAB.equals(i.getKind()) && i.getMeaningVi() == null).toList();
+                    .filter(i -> i.getMeaningVi() == null).toList();
             if (need.isEmpty()) return 0;
             Map<String, com.pbl6.flashcard.service.dictionary.DictionaryStore.Meaning> byKey = dictionary.meanings(
                     need.stream().map(i -> dictKeys.get(i.getId())).filter(java.util.Objects::nonNull).distinct().toList());
@@ -303,10 +329,12 @@ public class ExtractionWorker {
                 if (m == null) m = byTerm.get(com.pbl6.flashcard.service.dictionary.DictionaryStore.termKey(i.getTerm(), ""));
                 if (m != null) found.put(i.getId(), m.meaningVi());
             }
+            found.putAll(vietnamese.meaningsForItems(need.stream().filter(i->!found.containsKey(i.getId())).toList(),dictKeys));
             if (found.isEmpty()) return 0;
             tx.executeWithoutResult(s -> {
                 for (ExtractionItem i : items.findAllById(found.keySet())) {
                     if (i.getMeaningVi() == null) i.setMeaningVi(cut(found.get(i.getId()), 1000));
+                    else found.put(i.getId(),i.getMeaningVi());
                 }
             });
             for (ExtractionItem i : need) {
@@ -335,7 +363,7 @@ public class ExtractionWorker {
         }
     }
 
-    private static ExtractionItem toEntity(UUID jobId, AiDtos.Item it, int position) {
+    static ExtractionItem toEntity(UUID jobId, AiDtos.Item it, int position) {
         ExtractionItem e = new ExtractionItem();
         e.setId(UUID.randomUUID());
         e.setJobId(jobId);
@@ -355,9 +383,9 @@ public class ExtractionWorker {
         e.setFrequency(it.frequency() != null && it.frequency() > 0 ? it.frequency() : 1);
         e.setExample(cut(it.example(), 500));
         e.setExampleVi(cut(it.exampleVi(), 500));
-        // OCR đọc kém (chữ đơn trên dòng tin cậy thấp, không có trong từ điển) -> bỏ chọn sẵn để người dùng xem lại
+        // Mặc định chọn tất cả; người dùng tự bỏ chọn những mục không muốn tạo thẻ.
         e.setChapterNo(it.chapter());
-        e.setSelected(!Boolean.TRUE.equals(it.suspect()));
+        e.setSelected(true);
         // F2: cảnh báo mâu thuẫn ai-service gắn sẵn (chuẩn hoá note_vi -> noteVi); cách đọc / nghĩa tài liệu khai để kiểm tra lại sau
         e.setConflicts(ConflictSupport.normalize(it.conflicts()));
         e.setDocReading(cut(it.docReading(), 200));

@@ -1,18 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { fetchDeck, deleteDeck, addCard, updateCard, deleteCard, resetDeckProgress } from "@/services/deckService";
+import { fetchDeck, fetchDecks, deleteDeck, addCard, updateCard, deleteCard, resetDeckProgress, unenrollDeck } from "@/services/deckService";
 import { CARD_SORTS, sortCards, type CardSort } from "@/features/decks/deckListUtils";
 import { withinDays } from "@/lib/timeLabel";
 import { fetchReviews } from "@/services/studyService";
-import type { Card, CardDto } from "@/types/api.types";
+import type { Card, CardDto, Deck, FolderNode } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { isDue } from "@/lib/srs";
 import { Ruby } from "@/lib/ja";
 import { canSpeak, speak } from "@/lib/speech";
-import { Button } from "@/components/ui/Button";
 import { CardModal } from "@/features/decks/components/DeckModals";
 import { ShareDeckModal } from "@/features/decks/components/ShareDeckModal";
-import { DeckExportMenu } from "@/features/decks/components/DeckExportMenu";
+import { MergeDecksModal } from "@/features/decks/components/MergeDecksModal";
+import { downloadDeckExport } from "@/services/deckShareService";
+import { extractErrorMessage } from "@/services/apiClient";
 import { SaveToFolderModal } from "@/features/decks/components/SaveToFolderModal";
 import { canEditDeck, deckSourceLabel } from "@/lib/deckUtils";
 import { useDialog } from "@/components/ui/dialogContext";
@@ -28,7 +29,18 @@ import { extractKanji, hasCjkIdeograph } from "@/lib/textUtils";
 import { HanVietBadge } from "@/features/hanviet/components/HanVietBadge";
 import { useDeckLearningPath } from "@/features/roadmap/useDeckLearningPath";
 import { DeckPathNotice } from "@/features/roadmap/components/DeckPathNotice";
-import { deleteCardMessage, deleteDeckMessage } from "@/features/roadmap/roadmapUtils";
+import { fetchFolders } from "@/services/folderService";
+import { deleteCardMessage } from "@/features/roadmap/roadmapUtils";
+import { FilterDropdown, type FilterOption } from "@/components/ui/FilterDropdown";
+
+const cardSortOptions = CARD_SORTS.map((option) => ({ ...option, icon: "sort" }));
+const cardPeriodOptions = [
+    { value: "0", label: "Mọi thời gian", icon: "calendar_today" },
+    { value: "1", label: "Thêm hôm nay", icon: "event" },
+    { value: "7", label: "Thêm 7 ngày qua", icon: "event" },
+    { value: "30", label: "Thêm 30 ngày qua", icon: "event" },
+] as const satisfies readonly FilterOption[];
+type CardPeriod = (typeof cardPeriodOptions)[number]["value"];
 
 const LEVEL_BADGES: Record<string, string> = {
   N5: "bg-blue-100 text-blue-900 border-blue-300",
@@ -45,7 +57,14 @@ export const DeckDetailPage: React.FC = () => {
 
     const [refreshIndex, setRefreshIndex] = useState(0);
     const { data, error, loading } = useAsync(
-        async () => ({ deck: await fetchDeck(deckId), reviews: await fetchReviews() }),
+        async () => {
+            const [deck, reviews, folders] = await Promise.all([
+                fetchDeck(deckId),
+                fetchReviews(),
+                fetchFolders().catch(() => [] as FolderNode[]),
+            ]);
+            return { deck, reviews, folders };
+        },
         [deckId],
         refreshIndex // sửa / xoá thẻ xong tải lại ngầm, không nháy "Đang tải"
     );
@@ -57,8 +76,10 @@ export const DeckDetailPage: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const [isShareOpen, setIsShareOpen] = useState(searchParams.get("share") === "1");
     const [cardSort, setCardSort] = useState<CardSort>("position");
-    const [cardPeriod, setCardPeriod] = useState<0 | 1 | 7 | 30>(0);
+    const [cardPeriod, setCardPeriod] = useState<CardPeriod>("0");
     const [isSaveCopyOpen, setIsSaveCopyOpen] = useState(false);
+    const [isMergeOpen, setIsMergeOpen] = useState(false);
+    const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
     const [isReportOpen, setIsReportOpen] = useState(false);
     const [reported, markReported] = useReportedByMe(
         deckId,
@@ -72,6 +93,29 @@ export const DeckDetailPage: React.FC = () => {
     const writeKanjiList = writeCard ? extractKanji(writeCard.term) : [];
     // LP-15: thêm / sửa / xoá thẻ ngay tại trang này -> cùng lời nhắc lịch lộ trình như trang sửa bộ thẻ.
     const pathLink = useDeckLearningPath(data?.deck);
+
+    // Menu thao tác phụ (...)
+    const [moreOpen, setMoreOpen] = useState(false);
+    const moreMenuRef = useRef<HTMLDivElement>(null);
+    const [exportBusy, setExportBusy] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!moreOpen) return;
+        const onDown = (e: MouseEvent) => {
+            if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+                setMoreOpen(false);
+            }
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setMoreOpen(false);
+        };
+        document.addEventListener("mousedown", onDown);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [moreOpen]);
 
     if (loading) {
         return (
@@ -138,6 +182,7 @@ export const DeckDetailPage: React.FC = () => {
     const { deck, reviews } = data;
     const isOwner = deck.access === "owner";
     const isViewer = deck.access === "viewer";
+    const isReference = deck.deckType === "reference";
     const canEdit = canEditDeck(deck);
     const now = new Date();
     const dueCount = deck.cards.filter((c) => !!reviews[c.id] && isDue(reviews[c.id], now)).length;
@@ -146,7 +191,7 @@ export const DeckDetailPage: React.FC = () => {
     const mastered = deck.cards.filter((c) => (reviews[c.id]?.intervalDays ?? 0) >= 21).length;
     const masteryPct = deck.cards.length ? Math.round((mastered / deck.cards.length) * 100) : 0;
     const visibleCards = sortCards(
-        cardPeriod ? deck.cards.filter((c) => withinDays(c.createdAt ?? null, cardPeriod, now)) : deck.cards,
+        cardPeriod !== "0" ? deck.cards.filter((c) => withinDays(c.createdAt, Number(cardPeriod), now)) : deck.cards,
         cardSort
     );
     const levelClass = LEVEL_BADGES[deck.level] ?? "bg-slate-100 text-slate-800 border-slate-200";
@@ -154,7 +199,9 @@ export const DeckDetailPage: React.FC = () => {
     const handleResetProgress = async () => {
         const ok = await dialog.confirm({
             title: "Học lại từ đầu?",
-            message: `Lịch ôn của bạn với ${learnedCount} thẻ trong bộ "${deck.title}" sẽ được đặt lại: mọi thẻ thành thẻ mới, nhật ký ôn vẫn giữ cho thống kê.`,
+            message: isReference
+                ? `Lịch ôn của bạn với ${learnedCount} thẻ trong bộ tham chiếu "${deck.title}" sẽ được đặt lại. Lưu ý: Bộ thẻ này dùng chung tiến độ SRS với bộ gốc nên tiến độ các thẻ tương ứng ở bộ gốc cũng sẽ được đặt lại.`
+                : `Lịch ôn của bạn với ${learnedCount} thẻ trong bộ "${deck.title}" sẽ được đặt lại: mọi thẻ thành thẻ mới, nhật ký ôn vẫn giữ cho thống kê.`,
             confirmLabel: "Đặt lại và học",
             tone: "warning",
             action: () => resetDeckProgress(deck.id),
@@ -163,14 +210,70 @@ export const DeckDetailPage: React.FC = () => {
     };
 
     const handleDeleteDeck = async () => {
+        const message = isReference ? (
+          <div className="flex flex-col gap-2 text-sm text-slate-600">
+            <p>
+              Bộ thẻ tham chiếu <strong>"{deck.title}"</strong> sẽ bị xoá khỏi danh sách của bạn.
+            </p>
+            <p className="text-xs text-slate-500">
+              Toàn bộ thẻ từ vựng và tiến độ ôn tập SRS trong các bộ thẻ gốc vẫn được giữ nguyên vẹn.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5 text-sm text-slate-600">
+            <p>Bộ thẻ <strong>"{deck.title}"</strong> và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn.</p>
+            {pathLink ? (
+              <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-xs flex flex-col gap-1">
+                <div className="font-bold flex items-center gap-1.5 text-amber-800">
+                  <span className="material-symbols-outlined text-[16px]">info</span>
+                  Lưu ý về lộ trình học:
+                </div>
+                <p>
+                  Bộ thẻ này thuộc lộ trình <strong>«{pathLink.pathTitle}»</strong>. Khi xoá bộ thẻ, hệ thống chỉ xoá các từ vựng thuộc bộ thẻ này khỏi lộ trình; toàn bộ từ vựng thuộc các bộ thẻ khác và lộ trình học vẫn được giữ nguyên vẹn.
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 italic">
+                * Lưu ý: Nếu bộ thẻ này thuộc bất kỳ lộ trình học nào, chỉ các từ vựng của bộ thẻ này bị xoá khỏi lộ trình, các từ vựng thuộc các bộ thẻ khác và lộ trình vẫn được bảo lưu nguyên vẹn.
+              </p>
+            )}
+          </div>
+        );
         const ok = await dialog.confirm({
             title: "Xoá bộ thẻ?",
-            message: deleteDeckMessage(deck.title, pathLink),
+            message,
             confirmLabel: "Xoá bộ thẻ",
             tone: "danger",
             action: () => deleteDeck(deck.id),
         });
         if (ok) navigate("/decks");
+    };
+
+    const handleUnenrollDeck = async () => {
+        const ok = await dialog.confirm({
+            title: "Bỏ theo dõi bộ thẻ?",
+            message: `Bộ thẻ "${deck.title}" sẽ được gỡ khỏi danh sách "Bộ thẻ của tôi". Tiến độ ôn tập của bạn vẫn được lưu trữ nếu bạn quay lại học sau.`,
+            confirmLabel: "Bỏ theo dõi",
+            tone: "warning",
+            action: () => unenrollDeck(deck.id),
+        });
+        if (ok) navigate("/decks");
+    };
+
+    const handleExport = async (format: "csv" | "anki") => {
+        setExportBusy(format);
+        try {
+            await downloadDeckExport(deck.id, format);
+            setMoreOpen(false);
+        } catch (e) {
+            await dialog.alert({
+                title: "Lỗi xuất tệp",
+                message: extractErrorMessage(e),
+                tone: "danger",
+            });
+        } finally {
+            setExportBusy(null);
+        }
     };
 
     const handleSaveCard = async (dto: CardDto) => {
@@ -183,13 +286,23 @@ export const DeckDetailPage: React.FC = () => {
     };
 
     const handleDeleteCard = async (card: Card) => {
-        const ok = await dialog.confirm({
-            title: "Xoá thẻ?",
-            message: deleteCardMessage(card.term, pathLink),
-            confirmLabel: "Xoá thẻ",
-            tone: "danger",
-            action: () => deleteCard(deck.id, card.id),
-        });
+        const ok = await dialog.confirm(
+            isReference
+                ? {
+                      title: "Gỡ thẻ khỏi bộ tham chiếu?",
+                      message: `Thẻ "${card.term}" chỉ bị gỡ khỏi bộ tham chiếu "${deck.title}". Thẻ gốc và tiến độ ôn tập SRS của bạn vẫn được giữ nguyên vẹn.`,
+                      confirmLabel: "Gỡ khỏi bộ ghép",
+                      tone: "warning",
+                      action: () => deleteCard(deck.id, card.id),
+                  }
+                : {
+                      title: "Xoá thẻ?",
+                      message: deleteCardMessage(card.term, pathLink),
+                      confirmLabel: "Xoá thẻ",
+                      tone: "danger",
+                      action: () => deleteCard(deck.id, card.id),
+                  }
+        );
         if (ok) setRefreshIndex((n) => n + 1);
     };
 
@@ -214,29 +327,47 @@ export const DeckDetailPage: React.FC = () => {
             </nav>
 
             {/* Deck Hero Card */}
-            <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
-                <div className="space-y-2">
+            <header className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+                <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${levelClass}`}>
                             {deck.level}
                         </span>
-                        {isOwner ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-xs font-semibold">
-                                Cá nhân
+                        {isReference && (
+                            <span
+                                title="Bộ thẻ tham chiếu: dùng chung thẻ và đồng bộ tiến độ SRS với bộ gốc"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold shadow-2xs"
+                            >
+                                <span className="material-symbols-outlined text-[13px]">link</span>
+                                <span>Tham chiếu · Đồng bộ SRS gốc</span>
                             </span>
+                        )}
+                        {isOwner ? (
+                            deck.visibility === "public" ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-semibold shadow-2xs">
+                                    <span className="material-symbols-outlined text-[13px]">public</span>
+                                    <span>Công khai</span>
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-semibold shadow-2xs">
+                                    <span className="material-symbols-outlined text-[13px]">lock</span>
+                                    <span>Riêng tư</span>
+                                </span>
+                            )
                         ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/60 text-xs font-medium">
-                                {deckSourceLabel(deck)}
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold shadow-2xs">
+                                <span className="material-symbols-outlined text-[13px]">group</span>
+                                <span>{deckSourceLabel(deck) === "Cá nhân" ? "Cộng đồng" : deckSourceLabel(deck)}</span>
                             </span>
                         )}
                     </div>
 
-                    <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight break-words">
                         {deck.title}
                     </h1>
 
                     {deck.description && (
-                        <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
+                        <p className="text-sm text-slate-600 max-w-2xl leading-relaxed break-words">
                             {deck.description}
                         </p>
                     )}
@@ -261,8 +392,8 @@ export const DeckDetailPage: React.FC = () => {
                     </div>
                 </div>
 
-                {/* Hero Actions Toolbar */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* Hero Actions Toolbar: Giữ gọn các nút học chính, còn lại đưa vào menu ... */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
                     {deck.cards.length > 0 && (
                         <>
                             {dueCount > 0 ? (
@@ -288,7 +419,7 @@ export const DeckDetailPage: React.FC = () => {
                                     <Link
                                         to={`/decks/${deck.id}/study`}
                                         title="Bắt đầu học các thẻ mới trong bộ"
-                                        className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
+                                        className="px-5 py-2.5 rounded-xl bg-secondary hover:bg-[#047857] text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
                                     >
                                         <span>Học mới ({newCount})</span>
                                         <span aria-hidden="true" className="material-symbols-outlined text-[16px]">play_arrow</span>
@@ -304,9 +435,9 @@ export const DeckDetailPage: React.FC = () => {
                             ) : (
                                 <>
                                     <Link
-                                        to={`/decks/${deck.id}/study?cram=1`}
-                                        title="Ôn lại toàn bộ thẻ, không đổi lịch ôn dài hạn"
-                                        className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
+                                        to={`/decks/${deck.id}/study`}
+                                        title="Ôn bằng Lướt thẻ hoặc Dạng bảng"
+                                        className="px-5 py-2.5 rounded-xl bg-secondary hover:bg-[#047857] text-white font-bold text-sm shadow-xs transition-all flex items-center gap-1.5"
                                     >
                                         <span>Ôn lại cả bộ</span>
                                         <span aria-hidden="true" className="material-symbols-outlined text-[16px]">play_arrow</span>
@@ -333,69 +464,175 @@ export const DeckDetailPage: React.FC = () => {
                         </>
                     )}
 
-                    {isViewer && (
+                    {/* Menu dấu ba chấm (...) gom tất cả các thao tác còn lại */}
+                    <div ref={moreMenuRef} className="relative">
                         <button
                             type="button"
-                            onClick={() => setIsSaveCopyOpen(true)}
-                            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                            title="Sao chép bộ thẻ này về thư mục của bạn để tự chỉnh sửa"
+                            onClick={() => setMoreOpen((v) => !v)}
+                            className="p-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors flex items-center justify-center cursor-pointer"
+                            title="Thao tác khác"
+                            aria-label="Thao tác khác"
+                            aria-expanded={moreOpen}
                         >
-                            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">bookmark_add</span>
-                            <span>Lưu bản sao</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">more_horiz</span>
                         </button>
-                    )}
 
-                    {isOwner && (
-                        <button
-                            type="button"
-                            onClick={() => setIsShareOpen(true)}
-                            className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                            title="Chia sẻ quyền hoặc đăng lên Thư viện cộng đồng"
-                        >
-                            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">share</span>
-                            <span>{deck.visibility === "public" ? "Chia sẻ · Công khai" : "Chia sẻ"}</span>
-                        </button>
-                    )}
+                        {moreOpen && (
+                            <div
+                                role="menu"
+                                className="absolute right-0 top-full mt-2 w-60 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-40 animate-in fade-in zoom-in-95 duration-100"
+                            >
+                                {canEdit && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setMoreOpen(false);
+                                            navigate(`/decks/${encodeURIComponent(deck.id)}/edit`);
+                                        }}
+                                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                    >
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-slate-500">edit</span>
+                                        <span>Chỉnh sửa bộ thẻ</span>
+                                    </button>
+                                )}
 
-                    <DeckExportMenu deckId={deck.id} />
+                                {isOwner && !isReference && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setMoreOpen(false);
+                                            setIsShareOpen(true);
+                                        }}
+                                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                    >
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-emerald-600">share</span>
+                                        <span>{deck.visibility === "public" ? "Chia sẻ · Công khai" : "Chia sẻ bộ thẻ"}</span>
+                                    </button>
+                                )}
 
-                    {!isOwner && deck.visibility === "public" && (
-                        <Button
-                            variant="ghost"
-                            size="md"
-                            onClick={() => setIsReportOpen(true)}
-                            disabled={reported}
-                            className="cursor-pointer text-xs"
-                            title={reported ? "Bạn đã báo cáo bộ thẻ này" : "Báo cáo nội dung sai / vi phạm"}
-                        >
-                            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">flag</span>
-                            {reported ? "Đã báo cáo" : "Báo cáo"}
-                        </Button>
-                    )}
+                                {isViewer && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setMoreOpen(false);
+                                            setIsSaveCopyOpen(true);
+                                        }}
+                                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                    >
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-blue-600">bookmark_add</span>
+                                        <span>Lưu bản sao riêng</span>
+                                    </button>
+                                )}
 
-                    {canEdit && (
-                        <button
-                            type="button"
-                            onClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}/edit`)}
-                            className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                            title="Chỉnh sửa bộ thẻ & danh sách từ vựng"
-                        >
-                            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">edit</span>
-                            <span>Sửa</span>
-                        </button>
-                    )}
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                        setMoreOpen(false);
+                                        setIsMergeOpen(true);
+                                        if (!allDecksForMerge) {
+                                            fetchDecks().then(setAllDecksForMerge).catch(() => setAllDecksForMerge([deck]));
+                                        }
+                                    }}
+                                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                >
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-indigo-600">merge</span>
+                                    <span>Ghép với bộ thẻ khác...</span>
+                                </button>
 
-                    {isOwner && (
-                        <button
-                            type="button"
-                            onClick={handleDeleteDeck}
-                            className="px-3 py-2.5 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                            title="Xoá bộ thẻ này"
-                        >
-                            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">delete</span>
-                            <span>Xoá</span>
-                        </button>
-                    )}
+                                <div className="my-1 border-t border-slate-100" />
+                                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    Xuất dữ liệu
+                                </div>
+
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={exportBusy !== null}
+                                    onClick={() => void handleExport("csv")}
+                                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                                >
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-emerald-600">table</span>
+                                    <span>{exportBusy === "csv" ? "Đang xuất CSV..." : "Xuất CSV (Excel)"}</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={exportBusy !== null}
+                                    onClick={() => void handleExport("anki")}
+                                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                                >
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-purple-600">style</span>
+                                    <span>{exportBusy === "anki" ? "Đang xuất Anki..." : "Xuất tệp Anki (.txt)"}</span>
+                                </button>
+
+                                <Link
+                                    to={`/decks/${encodeURIComponent(deck.id)}/print`}
+                                    onClick={() => setMoreOpen(false)}
+                                    role="menuitem"
+                                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                                >
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-slate-600">print</span>
+                                    <span>In danh sách / Lưu PDF</span>
+                                </Link>
+
+                                {!isOwner && deck.visibility === "public" && (
+                                    <>
+                                        <div className="my-1 border-t border-slate-100" />
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            disabled={reported}
+                                            onClick={() => {
+                                                setMoreOpen(false);
+                                                setIsReportOpen(true);
+                                            }}
+                                            className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
+                                        >
+                                            <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-amber-500">flag</span>
+                                            <span>{reported ? "Đã báo cáo" : "Báo cáo nội dung"}</span>
+                                        </button>
+                                    </>
+                                )}
+
+                                <div className="my-1 border-t border-slate-100" />
+
+                                {isViewer && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setMoreOpen(false);
+                                            void handleUnenrollDeck();
+                                        }}
+                                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-rose-50 flex items-center gap-2.5 text-xs font-semibold text-rose-600 transition-colors cursor-pointer"
+                                    >
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[17px]">bookmark_remove</span>
+                                        <span>Bỏ theo dõi bộ thẻ</span>
+                                    </button>
+                                )}
+
+                                {isOwner && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setMoreOpen(false);
+                                            void handleDeleteDeck();
+                                        }}
+                                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-rose-50 flex items-center gap-2.5 text-xs font-semibold text-rose-600 transition-colors cursor-pointer"
+                                    >
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[17px]">delete</span>
+                                        <span>Xoá bộ thẻ</span>
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
             </header>
 
@@ -410,38 +647,27 @@ export const DeckDetailPage: React.FC = () => {
                         </h2>
                         {deck.cards.length > 1 && (
                             <>
-                                <label className="sr-only" htmlFor="card-sort">Sắp xếp thẻ</label>
-                                <select
-                                    id="card-sort"
+                                <FilterDropdown
                                     value={cardSort}
-                                    onChange={(e) => setCardSort(e.target.value as CardSort)}
-                                    className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    {CARD_SORTS.map((o) => (
-                                        <option key={o.value} value={o.value}>{o.label}</option>
-                                    ))}
-                                </select>
-                                <label className="sr-only" htmlFor="card-period">Lọc thẻ theo thời gian thêm</label>
-                                <select
-                                    id="card-period"
+                                    options={cardSortOptions}
+                                    onChange={setCardSort}
+                                    ariaLabel="Sắp xếp thẻ"
+                                />
+                                <FilterDropdown
                                     value={cardPeriod}
-                                    onChange={(e) => setCardPeriod(Number(e.target.value) as 0 | 1 | 7 | 30)}
-                                    className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value={0}>Mọi thời gian</option>
-                                    <option value={1}>Thêm hôm nay</option>
-                                    <option value={7}>Thêm 7 ngày qua</option>
-                                    <option value={30}>Thêm 30 ngày qua</option>
-                                </select>
+                                    options={cardPeriodOptions}
+                                    onChange={setCardPeriod}
+                                    ariaLabel="Lọc thẻ theo thời gian thêm"
+                                />
                             </>
                         )}
                     </div>
 
-                    {canEdit && (
+                    {canEdit && !isReference && (
                         <button
                             type="button"
                             onClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}/add-cards`)}
-                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
                         >
                             <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
                             <span>Thêm thẻ mới</span>
@@ -455,19 +681,25 @@ export const DeckDetailPage: React.FC = () => {
                             <span aria-hidden="true" className="material-symbols-outlined text-[28px]">style</span>
                         </div>
                         <p className="text-sm text-slate-600">
-                            Bộ thẻ này hiện chưa có thẻ từ vựng nào.
+                            {isReference
+                                ? "Bộ thẻ tham chiếu hiện không còn thẻ nào khả dụng (thẻ gốc có thể đã bị xoá hoặc thu hồi quyền xem)."
+                                : "Bộ thẻ này hiện chưa có thẻ từ vựng nào."}
                         </p>
-                        {canEdit && (
+                        {canEdit && !isReference && (
                             <button
                                 type="button"
                                 onClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}/add-cards`)}
-                                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs cursor-pointer"
+                                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-xs cursor-pointer"
                             >
                                 <span aria-hidden="true" className="material-symbols-outlined text-[16px] mr-1 align-text-bottom">add</span>
                                 Thêm thẻ đầu tiên
                             </button>
                         )}
                     </div>
+                ) : visibleCards.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+                        Không có thẻ nào được thêm trong khoảng thời gian này.
+                    </p>
                 ) : (
                     <ul className="flex flex-col gap-2.5">
                         {visibleCards.map((card) => (
@@ -500,6 +732,18 @@ export const DeckDetailPage: React.FC = () => {
                                             restClassName="text-xs text-slate-400 mt-0.5"
                                         />
                                     </div>
+                                    {isReference && card.sourceDeckId && card.sourceDeckTitle && (
+                                        <div className="mt-1.5">
+                                            <Link
+                                                to={`/decks/${encodeURIComponent(card.sourceDeckId)}`}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 text-[11px] font-medium text-slate-600 hover:text-indigo-700 transition-colors"
+                                                title={`Mở bộ thẻ gốc "${card.sourceDeckTitle}"`}
+                                            >
+                                                <span aria-hidden="true" className="material-symbols-outlined text-[12px]">folder_open</span>
+                                                <span>Nguồn: {card.sourceDeckTitle}</span>
+                                            </Link>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="flex items-center gap-1 shrink-0">
@@ -548,26 +792,30 @@ export const DeckDetailPage: React.FC = () => {
 
                                     {canEdit && (
                                         <>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setEditingCard(card);
-                                                    setIsCardModalOpen(true);
-                                                }}
-                                                className="p-2 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                                                title="Sửa thẻ này"
-                                                aria-label={`Sửa thẻ ${card.term}`}
-                                            >
-                                                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">edit</span>
-                                            </button>
+                                            {!isReference && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingCard(card);
+                                                        setIsCardModalOpen(true);
+                                                    }}
+                                                    className="p-2 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                                    title="Sửa thẻ này"
+                                                    aria-label={`Sửa thẻ ${card.term}`}
+                                                >
+                                                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">edit</span>
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
                                                 onClick={() => handleDeleteCard(card)}
                                                 className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                title="Xoá thẻ này"
-                                                aria-label={`Xoá thẻ ${card.term}`}
+                                                title={isReference ? "Gỡ thẻ khỏi bộ tham chiếu" : "Xoá thẻ này"}
+                                                aria-label={isReference ? `Gỡ thẻ ${card.term} khỏi bộ tham chiếu` : `Xoá thẻ ${card.term}`}
                                             >
-                                                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">delete</span>
+                                                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                                                    {isReference ? "link_off" : "delete"}
+                                                </span>
                                             </button>
                                         </>
                                     )}
@@ -663,7 +911,7 @@ export const DeckDetailPage: React.FC = () => {
                 />
             )}
 
-            {isShareOpen && isOwner && (
+            {isShareOpen && isOwner && !isReference && (
                 <ShareDeckModal
                     deck={deck}
                     onClose={() => {
@@ -677,6 +925,25 @@ export const DeckDetailPage: React.FC = () => {
                     }}
                 />
             )}
+
+            <MergeDecksModal
+                isOpen={isMergeOpen}
+                onClose={() => setIsMergeOpen(false)}
+                decks={
+                    allDecksForMerge && allDecksForMerge.some((d) => d.id === deck.id)
+                        ? allDecksForMerge
+                        : [deck, ...(allDecksForMerge ?? [])]
+                }
+                folders={data.folders}
+                initialSourceDeckIds={[deck.id]}
+                defaultFolderId={deck.folderId ?? null}
+                onMerged={(merged) => {
+                    setRefreshIndex((n) => n + 1);
+                    if (merged.id !== deck.id) {
+                        navigate(`/decks/${encodeURIComponent(merged.id)}`);
+                    }
+                }}
+            />
         </section>
     );
 };

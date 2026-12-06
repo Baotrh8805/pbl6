@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchDecks, moveDeckToFolder, cloneDeck } from "@/services/deckService";
@@ -260,10 +261,10 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
                 className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
-            <select
+            <SelectDropdown
               aria-label="Lọc theo trình độ"
               value={levelFilter}
-              onChange={(e) => setLevelFilter(e.target.value)}
+              onValueChange={(nextValue) => setLevelFilter(nextValue)}
               className="py-1.5 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-sm focus:outline-none focus:border-primary"
             >
               <option value="">Tất cả trình độ</option>
@@ -272,7 +273,7 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
                   JLPT {lvl}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
         )}
       </div>
@@ -350,9 +351,11 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
                           </span>
                         )}
                       </span>
-                      <span className="block text-xs text-on-surface-variant line-clamp-1 mt-1">
-                        {deck.description || "Chưa có mô tả"}
-                      </span>
+                      {deck.description?.trim() && (
+                        <span className="block text-xs text-on-surface-variant line-clamp-1 mt-1">
+                          {deck.description}
+                        </span>
+                      )}
                       <span className="flex items-center gap-3 mt-1.5 text-[11px] text-outline">
                         <span className="flex items-center gap-1">
                           <span aria-hidden="true" className="material-symbols-outlined text-[13px]">

@@ -7,11 +7,6 @@ export const isPosTag = (str: string): boolean => {
     return /^[[（(【][^\]）)】]+[\]）)】]$/.test(str.trim());
 };
 
-const isKana = (ch: string): boolean => {
-    const code = ch.charCodeAt(0);
-    return (code >= 0x3040 && code <= 0x309F) || (code >= 0x30A0 && code <= 0x30FF);
-};
-
 export function splitTermPos(term: string): { cleanTerm: string; tag: string } {
     const m = term.match(/\s*([[（(【][^\]）)】]+[\]）)】])\s*$/);
     if (m && m.index != null) {
@@ -23,125 +18,64 @@ export function splitTermPos(term: string): { cleanTerm: string; tag: string } {
     return { cleanTerm: term.trim(), tag: "" };
 }
 
+/** Only Han characters receive ruby; kana and punctuation are literal anchors. */
+export const hasRubyKanji = (text: string): boolean => /\p{Script=Han}/u.test(text);
+
 /**
- * Tự động phân đoạn và căn chỉnh Furigana chuẩn xác cho từng chữ Kanji
- * (So khớp Okurigana tiền tố, hậu tố và điểm tựa giữa Kanji và Kana).
+ * Trả về cách đọc hiển thị ở mặt sau thẻ học:
+ * nếu thuật ngữ không chứa Kanji và có Katakana, giữ nguyên dạng Katakana của thuật ngữ
+ * thay vì hiển thị cách đọc Hiragana; các trường hợp có Kanji hoặc thuần Hiragana giữ nguyên reading.
  */
+export function displayCardReading(term: string, reading?: string | null): string {
+    const { cleanTerm } = splitTermPos(term);
+    if (!hasRubyKanji(cleanTerm) && /\p{Script=Katakana}/u.test(cleanTerm)) {
+        return cleanTerm;
+    }
+    return reading?.trim() ?? "";
+}
+const kanaKey = (text: string): string => text.normalize("NFKC").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\p{P}\p{S}\s]/gu, "");
+const kanaOnly = (text: string): boolean => /^[\p{Script=Hiragana}\p{Script=Katakana}ー]*$/u.test(text);
+
 export function autoAlignFurigana(term: string, reading?: string | null): ReadingSegment[] {
-    if (!term) return [];
-    if (!reading || !reading.trim()) return [{ kanji: term, kana: term }];
-
     const { cleanTerm, tag } = splitTermPos(term);
-    const trimReading = reading.trim();
-
-    // 1. Nếu từ không chứa Kanji (toàn Hiragana/Katakana): không gắn Furigana thừa
-    let hasKanji = false;
-    for (const ch of cleanTerm) {
-        if (!isKana(ch) && !/\s/.test(ch)) {
-            hasKanji = true;
-            break;
-        }
-    }
-    if (!hasKanji) {
-        const res: ReadingSegment[] = [{ kanji: cleanTerm, kana: cleanTerm }];
-        if (tag) res.push({ kanji: tag, kana: tag });
-        return res;
-    }
-
-    // 2. Nếu từ thuần Kanji (không có Okurigana xen kẽ): gắn toàn bộ reading
-    let hasKanaInTerm = false;
-    for (const ch of cleanTerm) {
-        if (isKana(ch)) {
-            hasKanaInTerm = true;
-            break;
-        }
-    }
-    if (!hasKanaInTerm) {
-        const res: ReadingSegment[] = [{ kanji: cleanTerm, kana: trimReading }];
-        if (tag) res.push({ kanji: tag, kana: tag });
-        return res;
-    }
-
-    // 3. Tách các ký tự Kana trùng khớp ở đầu (Prefix Kana)
-    let startTerm = 0;
-    let startReading = 0;
-    const prefixSegments: ReadingSegment[] = [];
-
-    while (
-        startTerm < cleanTerm.length &&
-        startReading < trimReading.length &&
-        cleanTerm[startTerm] === trimReading[startReading] &&
-        isKana(cleanTerm[startTerm])
-    ) {
-        prefixSegments.push({ kanji: cleanTerm[startTerm], kana: cleanTerm[startTerm] });
-        startTerm++;
-        startReading++;
-    }
-
-    // 4. Tách các ký tự Kana trùng khớp ở đuôi (Suffix Okurigana)
-    let endTerm = cleanTerm.length - 1;
-    let endReading = trimReading.length - 1;
-    const tailSegments: ReadingSegment[] = [];
-
-    while (
-        endTerm >= startTerm &&
-        endReading >= startReading &&
-        cleanTerm[endTerm] === trimReading[endReading] &&
-        isKana(cleanTerm[endTerm])
-    ) {
-        tailSegments.unshift({ kanji: cleanTerm[endTerm], kana: cleanTerm[endTerm] });
-        endTerm--;
-        endReading--;
-    }
-
-    const subTerm = cleanTerm.slice(startTerm, endTerm + 1);
-    const subReading = trimReading.slice(startReading, endReading + 1);
-
-    // 5. Phân tích phần ở giữa dựa trên các ký tự Kana làm điểm tựa (Pivot)
-    function alignMiddle(t: string, r: string): ReadingSegment[] {
-        if (!t) return [];
-        if (!r) return [{ kanji: t, kana: t }];
-
-        let pivotIdx = -1;
-        for (let i = 0; i < t.length; i++) {
-            if (isKana(t[i])) {
-                pivotIdx = i;
-                break;
+    const finish = (parts: ReadingSegment[]) => tag ? [...parts, { kanji: tag, kana: tag }] : parts;
+    const plain = () => finish([{ kanji: cleanTerm, kana: cleanTerm }]);
+    if (!hasRubyKanji(cleanTerm) || !reading?.trim()) return plain();
+    const r = kanaKey(splitTermPos(reading).cleanTerm);
+    const parts = cleanTerm.match(/[\p{Script=Han}々〆]+|[^\p{Script=Han}々〆]+/gu) ?? [];
+    if (!r || !kanaOnly(r) || r.length > 500 || parts.length > 100 || parts.some(p => !hasRubyKanji(p) && !kanaOnly(kanaKey(p)))) return plain();
+    const memo = new Map<string, ReadingSegment[][]>();
+    const align = (index: number, offset: number): ReadingSegment[][] => {
+        if (index === parts.length) return offset === r.length ? [[]] : [];
+        const key = `${index}:${offset}`;
+        const cached = memo.get(key);
+        if (cached) return cached;
+        const text = parts[index];
+        const found: ReadingSegment[][] = [];
+        if (!hasRubyKanji(text)) {
+            const literal = kanaKey(text);
+            if (r.startsWith(literal, offset)) for (const tail of align(index + 1, offset + literal.length)) found.push([{ kanji: text, kana: text }, ...tail]);
+        } else {
+            const anchor = index + 1 < parts.length ? kanaKey(parts[index + 1]) : null;
+            for (let end = offset + 1; end <= r.length && found.length < 2; end++) {
+                if (anchor === null && end !== r.length || anchor && !r.startsWith(anchor, end)) continue;
+                for (const tail of align(index + 1, end)) {
+                    found.push([{ kanji: text, kana: r.slice(offset, end) }, ...tail]);
+                    if (found.length >= 2) break;
+                }
             }
         }
+        memo.set(key, found);
+        return found;
+    };
+    const solutions = align(0, 0);
+    // Ambiguous or mismatched input must not assign a guessed reading to the wrong character.
+    return solutions.length === 1 ? finish(solutions[0]) : plain();
+}
 
-        if (pivotIdx === -1) {
-            return [{ kanji: t, kana: r }];
-        }
-
-        let pivotEnd = pivotIdx;
-        while (pivotEnd < t.length && isKana(t[pivotEnd])) {
-            pivotEnd++;
-        }
-        const pivotKana = t.slice(pivotIdx, pivotEnd);
-
-        const rIdx = r.indexOf(pivotKana, 1);
-        if (rIdx === -1) {
-            return [{ kanji: t, kana: r }];
-        }
-
-        const leftKanji = t.slice(0, pivotIdx);
-        const leftKana = r.slice(0, rIdx);
-
-        const rightT = t.slice(pivotEnd);
-        const rightR = r.slice(rIdx + pivotKana.length);
-
-        return [
-            { kanji: leftKanji, kana: leftKana },
-            { kanji: pivotKana, kana: pivotKana },
-            ...alignMiddle(rightT, rightR),
-        ];
-    }
-
-    const middleSegments = alignMiddle(subTerm, subReading);
-    const allSegments = [...prefixSegments, ...middleSegments, ...tailSegments];
-    if (tag) {
-        allSegments.push({ kanji: tag, kana: tag });
-    }
-    return allSegments;
+export function furiganaSegments(term: string, reading?: string | null, supplied?: ReadingSegment[] | null): ReadingSegment[] {
+    const { cleanTerm } = splitTermPos(term);
+    const valid = supplied?.length && supplied.filter(s => !isPosTag(s.kanji)).map(s => s.kanji).join("").trim() === cleanTerm &&
+        supplied.every(s => hasRubyKanji(s.kanji) || isPosTag(s.kanji) || !s.kana || kanaKey(s.kanji) === kanaKey(s.kana));
+    return valid && supplied ? supplied.flatMap(s => isPosTag(s.kanji) ? [{ kanji: s.kanji, kana: s.kanji }] : autoAlignFurigana(s.kanji, s.kana)) : autoAlignFurigana(term, reading);
 }

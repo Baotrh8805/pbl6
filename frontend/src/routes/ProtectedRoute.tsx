@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { atLeast, homeFor, isStaff, setupPending, staffRedirectFor, type Role } from "@/lib/roles";
 import { loginRedirectState } from "@/features/auth/authUtils";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@/components/ui/Spinner";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -22,7 +22,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, minRol
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <Spinner size="lg" className="text-primary" />
           <p className="font-headline text-xs font-semibold text-primary">Đang tải dữ liệu...</p>
         </div>
       </div>

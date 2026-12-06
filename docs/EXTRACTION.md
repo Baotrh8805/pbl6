@@ -1,8 +1,8 @@
 # Bóc tách tài liệu tiếng Nhật → Flashcard (UC-05 → UC-12, UC-17, UC-18)
 
-Người dùng tải ảnh / PDF / DOCX / TXT hoặc dán văn bản → hệ thống trích **từ vựng** và **mẫu ngữ pháp**, gán cách đọc
+Người dùng tải ảnh / PDF / DOCX / TXT hoặc dán văn bản → hệ thống trích **từ vựng**, gán cách đọc
 (furigana từng chữ), âm Hán-Việt, nghĩa (EN từ JMdict, VN qua Gemini), cấp JLPT → người dùng duyệt / sửa → tạo bộ thẻ
-vào thư mục → học bằng SRS hiện có (không đổi thuật toán).
+vào thư mục → học bằng SRS. Worker hiện lưu từ vựng cho job mới. API đọc item vẫn hỗ trợ xem ngữ pháp ở các job đã lưu từ trước.
 
 ## 1. Luồng xử lý
 
@@ -10,7 +10,7 @@ vào thư mục → học bằng SRS hiện có (không đổi thuật toán).
 React  QuickAiUploadModal ──POST multipart──▶ Spring  /api/extractions  (ExtractionController)
        ExtractionPage  ◀──poll 2s GET /{id}──  ExtractionService: lưu job, @Async ExtractionWorker
                                                    │ stage TEXT     POST ai-service /api/extract/text     file/text → văn bản + blocks
-                                                   │ stage ANALYZE  POST ai-service /api/extract/analyze  văn bản → items (vocab/grammar + cấp)
+                                                   │ stage ANALYZE  POST ai-service /api/extract/analyze  văn bản → từ vựng + cấp
                                                    │ stage ENRICH   POST ai-service /api/extract/enrich   Gemini: nghĩa VN + ví dụ VN (bỏ qua nếu lỗi)
                                                    ▼
                                                Postgres: extraction_jobs, extraction_items  (V12)
@@ -37,7 +37,7 @@ React  QuickAiUploadModal ──POST multipart──▶ Spring  /api/extractions
 | POST | `/api/extractions/{id}/enrich` | — | 202, chỉ chạy lại bước ENRICH cho item chưa có `meaningVi` (job phải DONE và `meaningLang=vi`; 429 nếu `stats.enrichedAt` < 5 phút; không tính hạn mức ngày) |
 | GET | `/api/extractions/{id}/items` | `kind=vocab\|grammar`, `level=N5..N1\|unknown`, `selected` | `ExtractionItemResponse[]` |
 | PATCH | `/api/extractions/{id}/items` | `[{id, selected?, term?, reading?, meaningVi?, meaningEn?, level?}]` — chuỗi rỗng = xoá, `level:""` = bỏ cấp | toàn bộ items |
-| POST | `/api/extractions/{id}/decks` | `{vocab: {title, folderId?, level?} \| null, grammar: {...} \| null}` | 201 `DeckResponse[]` |
+| POST | `/api/extractions/{id}/decks` | `{vocab: {title, folderId?, level?}}` hoặc danh sách cấu hình trong `decks` | 201 `DeckResponse[]` |
 | DELETE | `/api/extractions/{id}` | — | 204 (bộ thẻ đã tạo giữ nguyên); 409 nếu là job của Lộ trình học tập |
 
 Job có cột `purpose` (V13): `extraction` (mặc định) hoặc `learning_path`. Job của lộ trình **không** hiện ở `GET /api/extractions`,
@@ -59,7 +59,7 @@ heading DOCX…) và phân tích từng chương, mỗi item mang `chapter`. Xem
 `extractMode`: `auto` (ai-service tự nhận dạng bố cục, trả về `stats.layout`) | `list` (danh sách / bảng từ vựng: mỗi dòng
 một **cụm** + nghĩa in sẵn, không tách từ bên trong, không ngữ pháp) | `prose` (văn xuôi: tách từng từ như trước).
 
-**Tạo bộ thẻ**: mỗi loại một bộ (từ vựng → `category = goi`, ngữ pháp → `bunpou`), chỉ item `selected`. Thẻ sắp N5 → N1,
+**Tạo bộ thẻ** dùng các mục được chọn. Bộ từ vựng mặc định có `category = goi`. Thẻ sắp N5 → N1,
 chưa rõ cấp cuối, cùng cấp thì tần suất giảm dần (thứ tự thẻ = thứ tự học). `meaning` nhiều dòng theo quy ước thẻ:
 dòng 1 = nghĩa VN (không có thì EN), rồi `Hán-Việt: …`, câu ví dụ, bản dịch ví dụ. Thẻ giữ `level`, `kind`,
 `readingSegments` (`[{kanji, kana}]` cho `Ruby` hiện furigana từng chữ), `hanViet`; trình soạn thẻ không gửi các trường
@@ -196,7 +196,7 @@ tài liệu khai báo):
 - ai-service: `cd ai-service && python -m pytest -q` (furigana, classifier, tokenizer, docx ruby, grammar, pipeline, entries,
   gemini, image/pdf reader, router). Test cần Tesseract tự skip khi thiếu; `test_vision_fixture.py` gọi Gemini thật chỉ khi
   `RUN_GEMINI_TESTS=1` (tốn quota). CI (Python 3.12) không có Tesseract / Gemini / `jmdict.sqlite`.
-- Smoke end-to-end: `npm run smoke:extraction` (cần backend + ai-service thật; `npm run e2e` cũng chạy nó trên DB cô lập).
+- Smoke end-to-end: `npm run smoke:extraction` (cần backend + ai-service thật; `npm run e2e:ai` cũng chạy nó trên DB cô lập).
 - Tay: chạy ai-service + `npm run dev`, Dashboard → "Tải tài liệu & bóc tách AI" → dán đoạn văn → trang `/extractions/:id`.
 
 ### Đo chất lượng OCR (`ai-service/scripts/ocr_eval.py`)

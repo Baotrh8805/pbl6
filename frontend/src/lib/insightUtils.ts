@@ -16,16 +16,15 @@ import type {
 /** Cùng giới hạn với LearningPathService.REMEDIAL_* của backend (ngoài khoảng -> 400, thiếu thẻ yếu -> 409). */
 export const REMEDIAL_MIN_DAYS = 3;
 export const REMEDIAL_MAX_DAYS = 30;
-export const REMEDIAL_MIN_CARDS = 8;
+export const REMEDIAL_MIN_CARDS = 1;
 /** Cửa sổ (ngày) của GET /insights/weaknesses — cũng là cửa sổ server dùng khi tạo lộ trình bổ khuyết. */
 export const WEAKNESS_DAYS = 30;
-/** Số thẻ yếu hiện trước trên thẻ "Điểm yếu" (danh sách đầy đủ nằm trong lộ trình bổ khuyết). */
-export const WEAK_PREVIEW_COUNT = 8;
 
-export const REASON_ORDER: readonly WeaknessReason[] = ["lapses", "low_ease", "slow", "quiz_wrong", "low_recall"];
+export const REASON_ORDER: readonly WeaknessReason[] = ["lapses", "very_lapses", "low_ease", "slow", "quiz_wrong", "low_recall"];
 
 export const REASON_LABELS: Record<WeaknessReason, string> = {
     lapses: "Hay quên",
+    very_lapses: "Rất hay quên",
     low_ease: "Khó nhớ",
     slow: "Phản xạ chậm",
     quiz_wrong: "Sai khi kiểm tra",
@@ -39,6 +38,7 @@ export const REASON_LABELS: Record<WeaknessReason, string> = {
  */
 export const REASON_HINTS: Record<WeaknessReason, string> = {
     lapses: "Chấm “Lại” từ 3 lần trở lên trong 14 ngày gần đây",
+    very_lapses: "Tiếp tục chấm “Lại” sau khi đã được xếp lộ trình củng cố, hoặc quên trở lại sau một đợt cải thiện",
     low_ease: "Hệ số dễ nhớ (ease) tụt dưới 1.8 vì thường bị chấm Khó / Lại",
     slow: "Thời gian phản xạ trung vị (≥ 5 lần đo) vượt cả 4 giây lẫn gấp đôi mức thường của bạn",
     quiz_wrong: "Trả lời sai từ 2 lần trở lên trong các bài kiểm tra",
@@ -54,10 +54,10 @@ export const GROUP_TABS: readonly { key: WeaknessGroupBy; label: string }[] = [
 
 /** Lựa chọn cách gom chương của lộ trình bổ khuyết, kèm giải thích ngắn cho người học. */
 export const REMEDIAL_GROUP_OPTIONS: readonly { value: WeaknessGroupBy; label: string; hint: string }[] = [
-    { value: "level", label: "Theo cấp JLPT", hint: "Mỗi cấp N5…N1 thành một chương, học từ dễ tới khó." },
-    { value: "kind", label: "Theo loại thẻ", hint: "Tách từ vựng và ngữ pháp thành hai chương riêng." },
-    { value: "kanji", label: "Theo chữ Hán chung", hint: "Thẻ có cùng chữ Hán đầu tiên học cạnh nhau để nhớ theo chữ." },
-    { value: "deck", label: "Theo bộ thẻ gốc", hint: "Giữ nguyên ngữ cảnh: mỗi bộ thẻ gốc thành một chương." },
+    { value: "level", label: "Theo cấp JLPT", hint: "Nhóm từ theo N5–N1, ưu tiên cấp dễ trước rồi chia thành bài theo ngày." },
+    { value: "kind", label: "Theo từ loại", hint: "Nhóm theo Danh từ, Động từ, Tính từ, Trợ từ, Phó từ… rồi chia thành bài theo ngày. Ngữ pháp và từ thiếu phân loại vào Khác." },
+    { value: "kanji", label: "Theo chữ Hán chung", hint: "Nhóm các từ có cùng chữ Hán đầu tiên, rồi chia thành bài theo ngày." },
+    { value: "deck", label: "Theo bộ thẻ nguồn", hint: "Giữ các từ cùng bộ nguồn trong cùng nhóm, rồi chia thành bài theo lịch học." },
 ];
 
 export const isValidRemedialDays = (n: number): boolean =>
@@ -71,10 +71,54 @@ export const defaultRemedialDays = (suggested: number | null | undefined): numbe
 
 /** Nhãn của một nhóm: loại thẻ dịch sang tiếng Việt, bộ thẻ lấy tên (thiếu tên -> "Bộ thẻ"), còn lại giữ khoá. */
 export const groupLabel = (by: WeaknessGroupBy, g: Pick<WeaknessGroup, "key" | "title">): string => {
-    if (by === "kind") return g.key === "grammar" ? "Ngữ pháp" : "Từ vựng";
+    if (by === "kind") return TYPE_LABELS[g.key] ?? "Khác";
     if (by === "deck") return g.title?.trim() || "Bộ thẻ";
     return g.key;
 };
+
+export const TYPE_LABELS: Record<string, string> = { vocab: "Từ vựng", grammar: "Ngữ pháp", noun: "Danh từ", verb: "Động từ", adjective: "Tính từ", particle: "Trợ từ", adverb: "Phó từ", pronoun: "Đại từ", numeral: "Số từ", conjunction: "Liên từ", interjection: "Thán từ", prefix: "Tiền tố", suffix: "Hậu tố", auxiliary: "Trợ động từ", reduplicative: "Từ láy", katakana: "Katakana", other: "Khác" };
+export interface WeaknessFilters { reasons: WeaknessReason[]; level: string[]; kind: string[]; kanji: string[]; deck: string[]; query: string }
+export const emptyWeaknessFilters = (): WeaknessFilters => ({ reasons: [], level: [], kind: [], kanji: [], deck: [], query: "" });
+const selections = (value: unknown): string[] => Array.isArray(value) ? [...new Set(value.filter((x): x is string => typeof x === "string" && !!x))] : typeof value === "string" && value ? [value] : [];
+/** Also handles filters retained by Fast Refresh from the former single-select UI. */
+export const normalizeWeaknessFilters = (f: WeaknessFilters): WeaknessFilters => ({ ...f, level: selections(f.level), kind: selections(f.kind), kanji: selections(f.kanji), deck: selections(f.deck) });
+export function mergeWeaknessPool(current: WeakCard[], pending: WeakCard[], paths: ReadonlySet<string>) {
+    const cards = new Map(current.map(c => [c.cardId, c]));
+    const mergedIds = new Set<string>();
+    for (const card of pending) if (card.remedialPathId && paths.has(card.remedialPathId) && !cards.has(card.cardId)) {
+        cards.set(card.cardId, card); mergedIds.add(card.cardId);
+    }
+    return { cards: [...cards.values()], mergedIds };
+}
+export const wordKanji = (term: string): string[] => [...new Set([...term].filter((ch) => /\p{Script=Han}/u.test(ch)))];
+export const cardTypes = (card: WeakCard): string[] => card.types?.length ? card.types : [card.kind ?? "vocab", "other"];
+export function filterWeakCards(cards: WeakCard[], f: WeaknessFilters): WeakCard[] {
+    f = normalizeWeaknessFilters(f);
+    const normalize = (s: string) => s.normalize("NFD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+    const q = normalize(f.query.trim());
+    const kinds = f.kind.filter(k => k === "vocab" || k === "grammar");
+    const tags = f.kind.filter(k => k !== "vocab" && k !== "grammar");
+    return cards.filter((c) => (!f.reasons.length || f.reasons.some((r) => c.reasons.includes(r))) &&
+        (!f.level.length || f.level.includes(c.level || "Khác")) &&
+        (!kinds.length || kinds.some(k => cardTypes(c).includes(k))) && (!tags.length || tags.some(k => cardTypes(c).includes(k))) &&
+        (!f.kanji.length || f.kanji.some(k => k === "Khác" ? !wordKanji(c.term).length : wordKanji(c.term).includes(k))) &&
+        (!f.deck.length || f.deck.includes(c.deckId)) && (!q || normalize(`${c.term} ${c.reading ?? ""} ${c.meaning}`).includes(q)));
+}
+export function weaknessFilterGroups(cards: WeakCard[], by: WeaknessGroupBy): WeaknessGroup[] {
+    const counts = new Map<string, WeaknessGroup>();
+    if (by === "level") ["N5", "N4", "N3", "N2", "N1", "Khác"].forEach((key) => counts.set(key, { key, title: key, count: 0 }));
+    if (by === "kind") Object.keys(TYPE_LABELS).filter(key => key !== "grammar").forEach((key) => counts.set(key, { key, title: TYPE_LABELS[key], count: 0 }));
+    for (const c of cards) {
+        const chars = wordKanji(c.term);
+        const keys = by === "level" ? [c.level || "Khác"] : by === "kind" ? cardTypes(c).filter(key => key !== "grammar") : by === "kanji" ? (chars.length ? chars : ["Khác"]) : [c.deckId];
+        for (const key of new Set(keys)) {
+            const group = counts.get(key) ?? { key, title: by === "deck" ? c.deckTitle : key, count: 0 };
+            group.count++; counts.set(key, group);
+        }
+    }
+    const groups = [...counts.values()];
+    return by === "level" || by === "kind" ? groups : groups.sort((a,b) => b.count-a.count || a.key.localeCompare(b.key));
+}
 
 /** Số thẻ mang từng lý do (một thẻ có thể nhiều lý do), theo thứ tự REASON_ORDER, bỏ lý do 0 thẻ. */
 export const reasonCounts = (cards: Pick<WeakCard, "reasons">[]): { reason: WeaknessReason; count: number }[] =>
@@ -133,10 +177,9 @@ function parseGroups(v: unknown): WeaknessGroup[] {
     return out;
 }
 
-export function parseWeaknesses(raw: unknown): WeaknessResponse {
-    const rec = asRecord(raw) ?? {};
+function parseWeakCards(raw: unknown): WeakCard[] {
     const cards: WeakCard[] = [];
-    for (const item of Array.isArray(rec.cards) ? rec.cards : []) {
+    for (const item of Array.isArray(raw) ? raw : []) {
         const c = asRecord(item);
         if (!c || typeof c.cardId !== "string" || typeof c.term !== "string") continue;
         cards.push({
@@ -154,8 +197,17 @@ export function parseWeaknesses(raw: unknown): WeaknessResponse {
             intervalDays: numOrNull(c.intervalDays),
             medianReactionMs: numOrNull(c.medianReactionMs),
             quizWrong: num(c.quizWrong),
+            recall: numOrNull(c.recall),
+            types: (Array.isArray(c.types) ? c.types : []).filter((t): t is string => typeof t === "string" && t in TYPE_LABELS),
+            remedialPathId: strOrNull(c.remedialPathId),
+            remedialTitle: strOrNull(c.remedialTitle),
         });
     }
+    return cards;
+}
+export function parseWeaknesses(raw: unknown): WeaknessResponse {
+    const rec = asRecord(raw) ?? {};
+    const cards = parseWeakCards(rec.cards);
     const groups = asRecord(rec.groups) ?? {};
     return {
         total: typeof rec.total === "number" && Number.isFinite(rec.total) ? Math.max(0, Math.round(rec.total)) : cards.length,
@@ -168,6 +220,11 @@ export function parseWeaknesses(raw: unknown): WeaknessResponse {
         },
         canRemedial: rec.canRemedial === true,
         suggestedDays: defaultRemedialDays(numOrNull(rec.suggestedDays)),
+        pendingCards: parseWeakCards(rec.pendingCards),
+        pendingPaths: (Array.isArray(rec.pendingPaths) ? rec.pendingPaths : []).flatMap((item) => {
+            const p = asRecord(item);
+            return p && typeof p.pathId === "string" ? [{ pathId: p.pathId, title: str(p.title), remaining: Math.max(0, num(p.remaining)), overdue: p.overdue === true, transferred: Math.max(0, num(p.transferred)) }] : [];
+        }),
     };
 }
 

@@ -5,22 +5,31 @@ import com.pbl6.flashcard.dto.deck.DeckRequest;
 import com.pbl6.flashcard.dto.deck.DeckResponse;
 import com.pbl6.flashcard.dto.deck.DeckResponse.CardResponse;
 import com.pbl6.flashcard.dto.deck.DistractorsResponse;
+import com.pbl6.flashcard.dto.deck.MergeDecksRequest;
+import com.pbl6.flashcard.dto.deck.MergeDecksRequest.DuplicateCard;
+import com.pbl6.flashcard.dto.deck.MergeDecksRequest.DuplicateGroup;
+import com.pbl6.flashcard.dto.deck.MergeDecksRequest.SourceCard;
 import com.pbl6.flashcard.dto.deck.QuizCapabilitiesResponse;
 import com.pbl6.flashcard.dto.deck.ShareRequest;
 import com.pbl6.flashcard.dto.deck.SuggestLevelResponse;
 import com.pbl6.flashcard.model.Deck;
+import com.pbl6.flashcard.model.DeckCardRef;
 import com.pbl6.flashcard.model.DeckShare;
 import com.pbl6.flashcard.model.Flashcard;
 import com.pbl6.flashcard.model.Folder;
+import com.pbl6.flashcard.model.Review;
 import com.pbl6.flashcard.model.User;
 import com.pbl6.flashcard.dto.deck.ShareMemberResponse;
 import com.pbl6.flashcard.repository.ClassroomMemberRepository;
+import com.pbl6.flashcard.repository.DeckCardRefRepository;
 import com.pbl6.flashcard.repository.DeckRepository;
 import com.pbl6.flashcard.repository.DeckShareRepository;
 import com.pbl6.flashcard.repository.FolderRepository;
 import com.pbl6.flashcard.repository.ReviewRepository;
 import com.pbl6.flashcard.repository.UserRepository;
 import com.pbl6.flashcard.service.dictionary.DictionaryStore;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,8 +42,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.text.Normalizer;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -52,6 +63,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class DeckService {
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private static final String DECK_NOT_FOUND = "Không tìm thấy bộ thẻ.";
     private static final String CARD_NOT_FOUND = "Không tìm thấy thẻ trong bộ thẻ này.";
@@ -64,6 +77,7 @@ public class DeckService {
     private final QuizAiClient quizAi;
     private final DictionaryStore dictionaryStore;
     private final ClassroomMemberRepository classroomMemberRepo;
+    private final DeckCardRefRepository deckCardRefRepository;
     /** Sinh phương án nhiễu: tách đọc / ghi thành 2 transaction ngắn, không giữ kết nối DB + khoá deck khi chờ ai-service. */
     private final TransactionTemplate tx;
 
@@ -72,7 +86,16 @@ public class DeckService {
                        FolderRepository folderRepository, DeckShareRepository shareRepository,
                        UserRepository userRepository, QuizAiClient quizAi,
                        DictionaryStore dictionaryStore, PlatformTransactionManager txManager) {
-        this(deckRepository, reviewRepository, folderRepository, shareRepository, userRepository, quizAi, dictionaryStore, txManager, null);
+        this(deckRepository, reviewRepository, folderRepository, shareRepository, userRepository, quizAi, dictionaryStore, txManager, null, null);
+    }
+
+    public DeckService(DeckRepository deckRepository,
+                       ReviewRepository reviewRepository,
+                       FolderRepository folderRepository, DeckShareRepository shareRepository,
+                       UserRepository userRepository, QuizAiClient quizAi,
+                       DictionaryStore dictionaryStore, PlatformTransactionManager txManager,
+                       ClassroomMemberRepository classroomMemberRepo) {
+        this(deckRepository, reviewRepository, folderRepository, shareRepository, userRepository, quizAi, dictionaryStore, txManager, classroomMemberRepo, null);
     }
 
     @Autowired
@@ -81,7 +104,8 @@ public class DeckService {
                        FolderRepository folderRepository, DeckShareRepository shareRepository,
                        UserRepository userRepository, QuizAiClient quizAi,
                        DictionaryStore dictionaryStore, PlatformTransactionManager txManager,
-                       ClassroomMemberRepository classroomMemberRepo) {
+                       ClassroomMemberRepository classroomMemberRepo,
+                       DeckCardRefRepository deckCardRefRepository) {
         this.deckRepository = deckRepository;
         this.reviewRepository = reviewRepository;
         this.folderRepository = folderRepository;
@@ -91,6 +115,7 @@ public class DeckService {
         this.dictionaryStore = dictionaryStore;
         this.tx = new TransactionTemplate(txManager);
         this.classroomMemberRepo = classroomMemberRepo;
+        this.deckCardRefRepository = deckCardRefRepository;
     }
 
     // ---------- quyền ----------
@@ -218,9 +243,13 @@ public class DeckService {
         // Mọi quyền được chia sẻ của user trong 1 query, không hỏi lại cho từng deck
         Map<String, String> shared = shareRepository.findByUserId(uid).stream()
                 .collect(Collectors.toMap(DeckShare::getDeckId, DeckShare::getPermission));
+        Map<String, List<CardResponse>> resolvedRefCards = resolveCardResponsesBatch(uid, decks, shared);
         boolean inSharedFolder = viaSharedFolder;
         return decks.stream()
-                .map(d -> DeckResponse.of(d, access(uid, d, shared.get(d.getId()), inSharedFolder).orElseThrow().json(), inSharedFolder))
+                .map(d -> DeckResponse.of(d,
+                        access(uid, d, shared.get(d.getId()), inSharedFolder).orElseThrow().json(),
+                        inSharedFolder,
+                        d.isReference() ? resolvedRefCards.getOrDefault(d.getId(), List.of()) : null))
                 .toList();
     }
 
@@ -231,7 +260,93 @@ public class DeckService {
     @Transactional(readOnly = true)
     public DeckResponse get(Long uid, String deckId) {
         Deck deck = readable(uid, deckId);
-        return DeckResponse.of(deck, access(uid, deck).orElseThrow().json());
+        List<CardResponse> resolved = deck.isReference() ? resolveCardResponses(uid, deck) : null;
+        return DeckResponse.of(deck, access(uid, deck).orElseThrow().json(), false, resolved);
+    }
+
+    /**
+     * Giải tham chiếu danh sách Flashcard gốc cho bộ thẻ (hỗ trợ cả STANDARD và REFERENCE).
+     * Lưu ý: Không chỉnh sửa trường position trên entity Flashcard gốc để tránh Hibernate dirty-checking ghi đè DB.
+     */
+    @Transactional(readOnly = true)
+    public List<Flashcard> resolveCards(Long uid, Deck deck) {
+        if (deck == null) return List.of();
+        if (!deck.isReference()) {
+            return deck.getCards().stream()
+                    .sorted(Comparator.comparing(Flashcard::getPosition, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .toList();
+        }
+        if (deckCardRefRepository == null) return List.of();
+        List<DeckCardRef> refs = deckCardRefRepository.findWithCardAndDeckByDeckId(deck.getId());
+        if (refs.isEmpty()) return List.of();
+
+        Map<String, Boolean> accessCache = new HashMap<>();
+        List<Flashcard> out = new ArrayList<>(refs.size());
+        for (DeckCardRef ref : refs) {
+            Flashcard c = ref.getCard();
+            if (c == null || c.getDeck() == null) continue;
+            if (uid == null || canViewCached(uid, c.getDeck(), null, accessCache)) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /** Giải tham chiếu danh sách thẻ theo deckId (dành cho các service ngoài không giữ sẵn Deck entity). */
+    @Transactional(readOnly = true)
+    public List<Flashcard> resolveCardsByDeckId(String deckId) {
+        if (deckId == null) return List.of();
+        return deckRepository.findById(deckId).map(d -> resolveCards(null, d)).orElse(List.of());
+    }
+
+    private List<CardResponse> resolveCardResponses(Long uid, Deck deck) {
+        if (!deck.isReference() || deckCardRefRepository == null) return List.of();
+        List<DeckCardRef> refs = deckCardRefRepository.findWithCardAndDeckByDeckId(deck.getId());
+        if (refs.isEmpty()) return List.of();
+        Map<String, Boolean> accessCache = new HashMap<>();
+        return toRefCardResponses(uid, refs, null, accessCache);
+    }
+
+    private Map<String, List<CardResponse>> resolveCardResponsesBatch(Long uid, List<Deck> decks, Map<String, String> shared) {
+        if (deckCardRefRepository == null || decks.isEmpty()) return Map.of();
+        List<String> refDeckIds = decks.stream().filter(Deck::isReference).map(Deck::getId).toList();
+        if (refDeckIds.isEmpty()) return Map.of();
+        List<DeckCardRef> allRefs = deckCardRefRepository.findWithCardAndDeckByDeckIdIn(refDeckIds);
+        Map<String, List<DeckCardRef>> byDeck = new HashMap<>();
+        for (DeckCardRef ref : allRefs) {
+            byDeck.computeIfAbsent(ref.getDeckId(), k -> new ArrayList<>()).add(ref);
+        }
+        Map<String, Boolean> accessCache = new HashMap<>();
+        Map<String, List<CardResponse>> out = new HashMap<>();
+        for (String id : refDeckIds) {
+            List<DeckCardRef> refs = byDeck.getOrDefault(id, List.of());
+            out.put(id, toRefCardResponses(uid, refs, shared, accessCache));
+        }
+        return out;
+    }
+
+    private List<CardResponse> toRefCardResponses(Long uid, List<DeckCardRef> refs,
+                                                  Map<String, String> preloadedShares,
+                                                  Map<String, Boolean> accessCache) {
+        List<CardResponse> out = new ArrayList<>(refs.size());
+        for (DeckCardRef ref : refs) {
+            Flashcard c = ref.getCard();
+            if (c == null || c.getDeck() == null) continue;
+            Deck srcDeck = c.getDeck();
+            if (uid == null || canViewCached(uid, srcDeck, preloadedShares, accessCache)) {
+                out.add(CardResponse.ofRef(c, ref.getPosition(), srcDeck.getId(), srcDeck.getTitle()));
+            }
+        }
+        return out;
+    }
+
+    private boolean canViewCached(Long uid, Deck srcDeck, Map<String, String> preloadedShares, Map<String, Boolean> cache) {
+        return cache.computeIfAbsent(srcDeck.getId(), id -> {
+            if (preloadedShares != null) {
+                if (access(uid, srcDeck, preloadedShares.get(id), false).isPresent()) return true;
+            }
+            return canView(uid, srcDeck);
+        });
     }
 
     @Transactional
@@ -251,7 +366,9 @@ public class DeckService {
         for (DeckRequest.Card c : cards) {
             deck.getCards().add(newCard(deck, c, pos++));
         }
-        return DeckResponse.of(deckRepository.save(deck), Access.OWNER.json());
+        // This graph is new and has application-assigned IDs. merge() would SELECT each card before inserting it.
+        entityManager.persist(deck);
+        return DeckResponse.of(deck, Access.OWNER.json());
     }
 
     /**
@@ -274,9 +391,7 @@ public class DeckService {
         copy.setOwnerId(uid);
         copy.setFolder(ownedFolder(uid, folderId));
         copy.setSourceDeckId(source.getId());
-        List<Flashcard> ordered = source.getCards().stream()
-                .sorted(Comparator.comparing(Flashcard::getPosition, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
+        List<Flashcard> ordered = resolveCards(uid, source);
         int pos = 1;
         for (Flashcard f : ordered) {
             Flashcard card = newCard(copy, new DeckRequest.Card(null, f.getTerm(), f.getReading(), f.getMeaning(),
@@ -288,10 +403,447 @@ public class DeckService {
         return DeckResponse.of(deckRepository.save(copy), Access.OWNER.json());
     }
 
+    /**
+     * Ghép nhiều bộ thẻ:
+     * - Chế độ COPY (mặc định): tạo bộ thẻ độc lập mới (nhân bản flashcards) hoặc gộp vào bộ thẻ có sẵn.
+     * - Chế độ REFERENCE: tạo vỏ bộ thẻ mới nhưng không nhân bản flashcards/reviews mà tham chiếu trực tiếp tới card_id cũ.
+     */
+    @Transactional
+    public DeckResponse mergeDecks(Long uid, MergeDecksRequest req) {
+        if ("REFERENCE".equalsIgnoreCase(req.mergeMode())) {
+            return mergeReferenceDeck(uid, req);
+        }
+        boolean isIntoExisting = req.targetDeckId() != null && !req.targetDeckId().isBlank();
+        if (isIntoExisting && Boolean.TRUE.equals(req.deleteSourceDecks())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không thể xóa bộ thẻ gốc khi đang ở chế độ gộp vào bộ thẻ có sẵn.");
+        }
+
+        boolean skipDuplicates = !Boolean.FALSE.equals(req.skipDuplicates());
+        boolean keepProgress = !Boolean.FALSE.equals(req.keepProgress());
+        boolean deleteSources = !isIntoExisting && Boolean.TRUE.equals(req.deleteSourceDecks());
+
+        // Chuẩn hoá danh sách sourceDeckIds, giữ nguyên thứ tự và bỏ trùng ID
+        Set<String> uniqueSourceIds = new java.util.LinkedHashSet<>();
+        for (String id : req.sourceDeckIds()) {
+            if (id != null && !id.isBlank()) {
+                String trimmed = id.trim();
+                if (!isIntoExisting || !trimmed.equals(req.targetDeckId().trim())) {
+                    uniqueSourceIds.add(trimmed);
+                }
+            }
+        }
+
+        if (isIntoExisting && uniqueSourceIds.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cần chọn ít nhất một bộ thẻ nguồn khác với bộ thẻ đích.");
+        }
+        if (!isIntoExisting && uniqueSourceIds.size() < 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cần chọn ít nhất 2 bộ thẻ nguồn để ghép thành bộ thẻ mới.");
+        }
+        if (!isIntoExisting && (req.newDeckTitle() == null || req.newDeckTitle().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng nhập tên cho bộ thẻ mới.");
+        }
+
+        // Kiểm tra quyền trên bộ thẻ đích trước (nếu gộp vào bộ có sẵn)
+        Deck targetDeck = isIntoExisting ? writable(uid, req.targetDeckId().trim()) : null;
+        String targetAccess = targetDeck != null
+                ? access(uid, targetDeck).map(Access::json).orElse(Access.EDITOR.json())
+                : Access.OWNER.json();
+
+        // Đọc và kiểm tra quyền xem trên các bộ thẻ nguồn
+        List<Deck> sourceDecks = new ArrayList<>(uniqueSourceIds.size());
+        for (String srcId : uniqueSourceIds) {
+            sourceDecks.add(readable(uid, srcId));
+        }
+        List<MergeCandidate> candidates = mergeCandidates(uid, sourceDecks, false);
+        Map<String, List<MergeCandidate>> duplicates = hasDuplicateChoices(req) ? groupDuplicates(candidates) : Map.of();
+        Map<String, Set<SourceCard>> choices = validateDuplicateChoices(req, duplicates);
+        if (isIntoExisting && !choices.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ chọn từng thẻ trùng khi tạo bộ thẻ mới.");
+        }
+
+        // Thu thập các thuật ngữ đã có sẵn để lọc trùng lặp (map normTerm -> cardId được giữ lại)
+        Map<String, String> termToKeptCardId = new HashMap<>();
+        Set<String> existingTargetCardIds = new HashSet<>();
+        if (skipDuplicates && targetDeck != null) {
+            for (Flashcard existing : targetDeck.getCards()) {
+                existingTargetCardIds.add(existing.getId());
+                String norm = normalizeTerm(existing.getTerm());
+                if (norm != null) termToKeptCardId.putIfAbsent(norm, existing.getId());
+            }
+        }
+
+        // Tạo mới deck đích nếu chưa có
+        Deck resultDeck;
+        int nextPos;
+        if (targetDeck != null) {
+            resultDeck = targetDeck;
+            nextPos = targetDeck.getCards().stream()
+                    .map(Flashcard::getPosition)
+                    .filter(Objects::nonNull)
+                    .max(Comparator.naturalOrder())
+                    .orElse(0) + 1;
+        } else {
+            resultDeck = new Deck();
+            resultDeck.setId(UUID.randomUUID().toString());
+            resultDeck.setTitle(req.newDeckTitle().trim());
+            resultDeck.setDescription(req.newDeckDescription() != null ? req.newDeckDescription().trim() : null);
+            resultDeck.setLevel(req.newDeckLevel() != null && !req.newDeckLevel().isBlank()
+                    ? req.newDeckLevel().trim() : "N5");
+            resultDeck.setOwnerId(uid);
+            resultDeck.setFolder(ownedFolder(uid, req.folderId()));
+            nextPos = 1;
+        }
+
+        // Map mọi cardId nguồn (kể cả thẻ bị bỏ qua do trùng) -> cardId được giữ lại ở bộ đích
+        Map<String, Set<String>> sourceToTargetCardIds = new LinkedHashMap<>();
+        for (MergeCandidate candidate : candidates) {
+            Flashcard f = candidate.card();
+            String term = candidate.term();
+            Set<SourceCard> selected = term == null ? null : choices.get(term);
+            if (selected != null && !selected.contains(candidate.source())) continue;
+            if (selected == null && skipDuplicates && term != null) {
+                String keptCardId = termToKeptCardId.get(term);
+                if (keptCardId != null) {
+                    sourceToTargetCardIds.computeIfAbsent(f.getId(), ignored -> new LinkedHashSet<>()).add(keptCardId);
+                    continue;
+                }
+            }
+            Flashcard cloned = newCard(resultDeck, new DeckRequest.Card(
+                    null, f.getTerm(), f.getReading(), f.getMeaning(),
+                    f.getLevel(), f.getKind(), f.getReadingSegments(), f.getHanViet(), f.getPos()), nextPos++);
+            if (f.getDistractors() != null) {
+                cloned.setDistractors(new LinkedHashMap<>(f.getDistractors()));
+            }
+            resultDeck.getCards().add(cloned);
+            if (skipDuplicates && term != null) termToKeptCardId.putIfAbsent(term, cloned.getId());
+            sourceToTargetCardIds.computeIfAbsent(f.getId(), ignored -> new LinkedHashSet<>()).add(cloned.getId());
+        }
+        for (var entry : choices.entrySet()) {
+            String firstKeptId = termToKeptCardId.get(entry.getKey());
+            for (MergeCandidate candidate : duplicates.get(entry.getKey())) {
+                if (!entry.getValue().contains(candidate.source())) {
+                    sourceToTargetCardIds.computeIfAbsent(candidate.card().getId(), ignored -> new LinkedHashSet<>())
+                            .add(firstKeptId);
+                }
+            }
+        }
+
+        if (targetDeck != null) {
+            resultDeck.touch();
+            resultDeck = deckRepository.save(resultDeck);
+        } else {
+            entityManager.persist(resultDeck);
+        }
+
+        // Sao chép / cập nhật tiến độ SRS (reviews): nếu có thẻ trùng, ưu tiên giữ tiến độ tốt hơn / mới hơn
+        if (keepProgress && !sourceToTargetCardIds.isEmpty()) {
+            Set<String> queryCardIds = new LinkedHashSet<>(sourceToTargetCardIds.keySet());
+            queryCardIds.addAll(existingTargetCardIds);
+            List<Review> allReviews = reviewRepository.findByUserIdAndCardIdIn(uid, queryCardIds);
+            if (!allReviews.isEmpty()) {
+                Map<String, Review> existingTargetReviews = new HashMap<>();
+                Map<String, Review> bestReviewByTargetCard = new LinkedHashMap<>();
+
+                for (Review rev : allReviews) {
+                    if (existingTargetCardIds.contains(rev.getCardId())) {
+                        existingTargetReviews.put(rev.getCardId(), rev);
+                        bestReviewByTargetCard.merge(rev.getCardId(), rev, DeckService::pickBetterReview);
+                    }
+                    for (String targetCardId : sourceToTargetCardIds.getOrDefault(rev.getCardId(), Set.of())) {
+                        bestReviewByTargetCard.merge(targetCardId, rev, DeckService::pickBetterReview);
+                    }
+                }
+
+                List<Review> reviewsToSave = new ArrayList<>();
+                for (Map.Entry<String, Review> entry : bestReviewByTargetCard.entrySet()) {
+                    String targetCardId = entry.getKey();
+                    Review bestRev = entry.getValue();
+                    Review existingTargetRev = existingTargetReviews.get(targetCardId);
+                    if (existingTargetRev != null) {
+                        if (bestRev != existingTargetRev && pickBetterReview(existingTargetRev, bestRev) == bestRev) {
+                            copyReviewProgress(bestRev, existingTargetRev);
+                            reviewsToSave.add(existingTargetRev);
+                        }
+                    } else {
+                        Review copyRev = new Review();
+                        copyRev.setUserId(uid);
+                        copyRev.setCardId(targetCardId);
+                        copyReviewProgress(bestRev, copyRev);
+                        reviewsToSave.add(copyRev);
+                    }
+                }
+                if (!reviewsToSave.isEmpty()) {
+                    reviewRepository.saveAll(reviewsToSave);
+                }
+            }
+        }
+
+        // Xóa các bộ thẻ nguồn nếu người dùng chọn (chỉ áp dụng khi tạo bộ thẻ mới và chỉ xóa bộ thuộc sở hữu của user)
+        if (deleteSources) {
+            for (Deck src : sourceDecks) {
+                if (uid.equals(src.getOwnerId())) {
+                    deleteDeck(lockedWith(uid, src.getId(), Access.OWNER));
+                }
+            }
+        }
+
+        return DeckResponse.of(resultDeck, targetAccess);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DuplicateGroup> previewMergeDuplicates(Long uid, List<String> sourceDeckIds, String mergeMode) {
+        boolean reference = "REFERENCE".equalsIgnoreCase(mergeMode);
+        List<Deck> sources = sourceDeckIds.stream().filter(id -> id != null && !id.isBlank())
+                .map(String::trim).distinct().map(id -> readable(uid, id)).toList();
+        Map<String, List<MergeCandidate>> groups = groupDuplicates(mergeCandidates(uid, sources, reference));
+        Map<String, MergeCandidate> defaults = defaultDuplicates(uid, groups, reference);
+        return groups.entrySet().stream().map(entry -> new DuplicateGroup(entry.getKey(),
+                entry.getValue().stream().map(MergeCandidate::preview).toList(),
+                defaults.get(entry.getKey()).source())).toList();
+    }
+
+    private record MergeCandidate(SourceCard source, String sourceDeckTitle, Flashcard card, String term) {
+        DuplicateCard preview() {
+            return new DuplicateCard(source, sourceDeckTitle, card.getTerm(), card.getReading(), card.getMeaning());
+        }
+    }
+
+    private List<MergeCandidate> mergeCandidates(Long uid, List<Deck> sources, boolean reference) {
+        List<MergeCandidate> candidates = new ArrayList<>();
+        Set<String> seenIds = new HashSet<>();
+        for (Deck deck : sources) {
+            for (Flashcard card : resolveCards(uid, deck)) {
+                if (!reference || seenIds.add(card.getId())) {
+                    candidates.add(new MergeCandidate(new SourceCard(deck.getId(), card.getId()), deck.getTitle(),
+                            card, normalizeTerm(card.getTerm())));
+                }
+            }
+        }
+        return candidates;
+    }
+
+    private static Map<String, List<MergeCandidate>> groupDuplicates(List<MergeCandidate> candidates) {
+        Map<String, List<MergeCandidate>> groups = new LinkedHashMap<>();
+        for (MergeCandidate candidate : candidates) {
+            if (candidate.term() != null) groups.computeIfAbsent(candidate.term(), ignored -> new ArrayList<>()).add(candidate);
+        }
+        groups.values().removeIf(group -> group.size() < 2);
+        return groups;
+    }
+
+    private Map<String, MergeCandidate> defaultDuplicates(Long uid, Map<String, List<MergeCandidate>> groups, boolean reference) {
+        Map<String, Review> reviews = Map.of();
+        if (reference && !groups.isEmpty()) {
+            List<String> ids = groups.values().stream().flatMap(List::stream)
+                    .map(candidate -> candidate.card().getId()).distinct().toList();
+            reviews = reviewRepository.findByUserIdAndCardIdIn(uid, ids).stream()
+                    .collect(Collectors.toMap(Review::getCardId, Function.identity()));
+        }
+        Map<String, MergeCandidate> defaults = new HashMap<>();
+        for (var entry : groups.entrySet()) {
+            MergeCandidate best = entry.getValue().get(0);
+            if (reference) {
+                for (MergeCandidate candidate : entry.getValue()) {
+                    if (pickBetterRefCard(uid, best.card(), candidate.card(), reviews) == candidate.card()) best = candidate;
+                }
+            }
+            defaults.put(entry.getKey(), best);
+        }
+        return defaults;
+    }
+
+    private static boolean hasDuplicateChoices(MergeDecksRequest req) {
+        return req.duplicateChoices() != null && !req.duplicateChoices().isEmpty();
+    }
+
+    private static Map<String, Set<SourceCard>> validateDuplicateChoices(MergeDecksRequest req,
+                                                                        Map<String, List<MergeCandidate>> groups) {
+        if (!hasDuplicateChoices(req)) return Map.of();
+        if (Boolean.FALSE.equals(req.skipDuplicates())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần bật loại bỏ từ trùng lặp để chọn thẻ theo nhóm.");
+        }
+        Map<String, Set<SourceCard>> choices = new LinkedHashMap<>();
+        for (var entry : req.duplicateChoices().entrySet()) {
+            List<MergeCandidate> group = groups.get(entry.getKey());
+            List<SourceCard> selected = entry.getValue();
+            Set<SourceCard> available = group == null ? Set.of() : group.stream()
+                    .map(MergeCandidate::source).collect(Collectors.toSet());
+            if (selected == null || selected.isEmpty() || selected.stream().anyMatch(Objects::isNull)
+                    || !available.containsAll(selected)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Lựa chọn thẻ trùng không còn hợp lệ. Hãy mở lại phần xem chi tiết.");
+            }
+            choices.put(entry.getKey(), new LinkedHashSet<>(selected));
+        }
+        return choices;
+    }
+
+    /**
+     * Tạo bộ thẻ ghép dạng tham chiếu (REFERENCE): đặt tên/level/folder mới nhưng trỏ thẳng tới thẻ gốc và tiến độ SRS gốc.
+     * Quy tắc an toàn: không bao giờ xóa bộ thẻ nguồn, không tạo dòng mới trong flashcards hay reviews.
+     */
+    private DeckResponse mergeReferenceDeck(Long uid, MergeDecksRequest req) {
+        if (Boolean.TRUE.equals(req.deleteSourceDecks())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không thể xóa bộ thẻ nguồn khi tạo bộ thẻ tham chiếu.");
+        }
+        boolean skipDuplicates = !Boolean.FALSE.equals(req.skipDuplicates());
+
+        Set<String> uniqueSourceIds = new LinkedHashSet<>();
+        for (String id : req.sourceDeckIds()) {
+            if (id != null && !id.isBlank()) {
+                uniqueSourceIds.add(id.trim());
+            }
+        }
+        if (uniqueSourceIds.size() < 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cần chọn ít nhất 2 bộ thẻ nguồn để ghép thành bộ thẻ tham chiếu.");
+        }
+        if (req.newDeckTitle() == null || req.newDeckTitle().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng nhập tên cho bộ thẻ mới.");
+        }
+
+        List<Deck> sourceDecks = new ArrayList<>(uniqueSourceIds.size());
+        for (String srcId : uniqueSourceIds) {
+            sourceDecks.add(readable(uid, srcId));
+        }
+
+        List<MergeCandidate> candidates = mergeCandidates(uid, sourceDecks, true);
+        Map<String, List<MergeCandidate>> duplicates = skipDuplicates ? groupDuplicates(candidates) : Map.of();
+        Map<String, Set<SourceCard>> choices = validateDuplicateChoices(req, duplicates);
+        Map<String, MergeCandidate> defaults = defaultDuplicates(uid, duplicates, true);
+        List<Flashcard> chosenCards = new ArrayList<>();
+        Set<String> emittedTerms = new HashSet<>();
+        for (MergeCandidate candidate : candidates) {
+            String term = candidate.term();
+            Set<SourceCard> selected = term == null ? null : choices.get(term);
+            if (selected != null) {
+                if (selected.contains(candidate.source())) chosenCards.add(candidate.card());
+            } else if (term != null && duplicates.containsKey(term)) {
+                if (emittedTerms.add(term)) chosenCards.add(defaults.get(term).card());
+            } else {
+                chosenCards.add(candidate.card());
+            }
+        }
+
+        Deck resultDeck = new Deck();
+        resultDeck.setId(UUID.randomUUID().toString());
+        resultDeck.setTitle(req.newDeckTitle().trim());
+        resultDeck.setDescription(req.newDeckDescription() != null && !req.newDeckDescription().isBlank()
+                ? req.newDeckDescription().trim() : null);
+        resultDeck.setLevel(req.newDeckLevel() != null && !req.newDeckLevel().isBlank()
+                ? req.newDeckLevel().trim() : "N5");
+        resultDeck.setOwnerId(uid);
+        resultDeck.setFolder(ownedFolder(uid, req.folderId()));
+        resultDeck.setDeckType(Deck.TYPE_REFERENCE);
+        resultDeck.setVisibility(Deck.PRIVATE);
+        entityManager.persist(resultDeck);
+
+        List<DeckCardRef> refs = new ArrayList<>(chosenCards.size());
+        List<CardResponse> cardResponses = new ArrayList<>(chosenCards.size());
+        int pos = 1;
+        for (Flashcard c : chosenCards) {
+            Deck originDeck = c.getDeck();
+            String originId = originDeck != null ? originDeck.getId() : null;
+            String originTitle = originDeck != null ? originDeck.getTitle() : null;
+            int refPos = pos++;
+            refs.add(new DeckCardRef(resultDeck.getId(), c.getId(), originId, refPos));
+            cardResponses.add(CardResponse.ofRef(c, refPos, originId, originTitle));
+        }
+        if (deckCardRefRepository != null && !refs.isEmpty()) {
+            deckCardRefRepository.saveAll(refs);
+        }
+
+        return DeckResponse.of(resultDeck, Access.OWNER.json(), false, cardResponses);
+    }
+
+    /** Chọn thẻ đại diện tốt hơn khi gộp tham chiếu: ưu tiên tiến độ SRS cao hơn, sau đó tới thẻ do chính user sở hữu. */
+    private static Flashcard pickBetterRefCard(Long uid, Flashcard current, Flashcard candidate, Map<String, Review> reviewByCardId) {
+        if (current == null) return candidate;
+        Review rCur = reviewByCardId.get(current.getId());
+        Review rCand = reviewByCardId.get(candidate.getId());
+        if (rCur != null && rCand == null) return current;
+        if (rCand != null && rCur == null) return candidate;
+        if (rCur != null) {
+            Review winAB = pickBetterReview(rCur, rCand);
+            Review winBA = pickBetterReview(rCand, rCur);
+            // Nếu không hòa tiêu chí SRS (pickBetterReview ưu tiên tham số đầu khi hòa)
+            if (winAB == winBA) {
+                return winAB == rCand ? candidate : current;
+            }
+        }
+        boolean curOwned = current.getDeck() != null && uid.equals(current.getDeck().getOwnerId());
+        boolean candOwned = candidate.getDeck() != null && uid.equals(candidate.getDeck().getOwnerId());
+        if (candOwned && !curOwned) return candidate;
+        return current;
+    }
+
+    /** Chọn bản ghi SRS tốt hơn / mới hơn khi 2 thẻ trùng thuật ngữ được gộp lại. */
+    private static Review pickBetterReview(Review a, Review b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        if (a.getLastReviewedAt() != null && b.getLastReviewedAt() != null) {
+            int cmp = a.getLastReviewedAt().compareTo(b.getLastReviewedAt());
+            if (cmp != 0) return cmp > 0 ? a : b;
+        } else if (a.getLastReviewedAt() != null || b.getLastReviewedAt() != null) {
+            return a.getLastReviewedAt() != null ? a : b;
+        }
+        if (a.getReps() != b.getReps()) return a.getReps() > b.getReps() ? a : b;
+        if (a.getIntervalDays() != b.getIntervalDays()) return a.getIntervalDays() > b.getIntervalDays() ? a : b;
+        if (a.getSeen() != b.getSeen()) return a.getSeen() > b.getSeen() ? a : b;
+        return a;
+    }
+
+    private static void copyReviewProgress(Review src, Review dst) {
+        dst.setReps(src.getReps());
+        dst.setIntervalDays(src.getIntervalDays());
+        dst.setEase(src.getEase());
+        dst.setDueAt(src.getDueAt());
+        dst.setSeen(src.getSeen());
+        dst.setCorrect(src.getCorrect());
+        dst.setLastReviewedAt(src.getLastReviewedAt());
+        dst.setRecallP(src.getRecallP());
+        dst.setHlrBrake(src.isHlrBrake());
+    }
+
+    /**
+     * Ghi danh học trực tiếp một bộ thẻ (lối tắt tham chiếu vào danh sách học của tôi dưới dạng VIEWER).
+     * Không clone thẻ, không tốn dung lượng DB, tự động nhận cập nhật từ tác giả gốc.
+     */
+    @Transactional
+    public DeckResponse enrollDeck(Long uid, String deckId) {
+        Deck source = readable(uid, deckId);
+        if (uid.equals(source.getOwnerId())) {
+            return DeckResponse.of(source, Access.OWNER.json());
+        }
+        DeckShare existing = shareRepository.findByDeckIdAndUserId(source.getId(), uid).orElse(null);
+        if (existing == null) {
+            shareRepository.save(new DeckShare(source.getId(), uid, DeckShare.VIEWER));
+        }
+        return DeckResponse.of(source, Access.VIEWER.json());
+    }
+
+    /**
+     * Bỏ theo dõi / gỡ bộ thẻ cộng đồng khỏi danh sách học của tôi (chỉ gỡ lối tắt, dữ liệu SRS vẫn bảo lưu).
+     */
+    @Transactional
+    public void unenrollDeck(Long uid, String deckId) {
+        shareRepository.findByDeckIdAndUserId(deckId, uid).ifPresent(shareRepository::delete);
+    }
+
     @Transactional
     public DeckResponse update(Long uid, String deckId, DeckRequest req) {
         Deck deck = writable(uid, deckId);
         boolean owner = uid.equals(deck.getOwnerId());
+        if (deck.isReference() && Deck.PUBLIC.equals(req.visibility())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Bộ thẻ tham chiếu không hỗ trợ chế độ công khai.");
+        }
         deck.setTitle(req.title());
         deck.setLevel(req.level());
         deck.setDescription(req.description());
@@ -303,6 +855,44 @@ public class DeckService {
             // code (xem AdminContentService.unpublish). Thao tác của chủ, không phải staff -> không ghi audit.
             if (!deck.isPublic()) deck.setFeatured(false);
             if (req.category() != null) deck.setCategory(req.category());
+        }
+
+        if (deck.isReference()) {
+            if (req.cards() != null && deckCardRefRepository != null) {
+                List<DeckRequest.Card> incoming = complete(req.cards());
+                List<DeckCardRef> existingRefs = deckCardRefRepository.findByDeckIdOrderByPositionAsc(deckId);
+                Map<String, DeckCardRef> refByCardId = existingRefs.stream()
+                        .collect(Collectors.toMap(DeckCardRef::getCardId, Function.identity()));
+                Set<String> keptIds = new HashSet<>();
+                for (DeckRequest.Card c : incoming) {
+                    if (c.id() == null) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "Không thể thêm thẻ mới trực tiếp vào bộ thẻ tham chiếu.");
+                    }
+                    if (!refByCardId.containsKey(c.id()) || !keptIds.add(c.id())) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "Thẻ " + c.id() + " không thuộc bộ thẻ tham chiếu này hoặc bị lặp.");
+                    }
+                }
+                List<DeckCardRef> removedRefs = existingRefs.stream()
+                        .filter(r -> !keptIds.contains(r.getCardId()))
+                        .toList();
+                if (!removedRefs.isEmpty()) {
+                    deckCardRefRepository.deleteAll(removedRefs);
+                }
+                List<DeckCardRef> updatedRefs = new ArrayList<>(incoming.size());
+                for (int i = 0; i < incoming.size(); i++) {
+                    DeckCardRef ref = refByCardId.get(incoming.get(i).id());
+                    ref.setPosition(i + 1);
+                    updatedRefs.add(ref);
+                }
+                if (!updatedRefs.isEmpty()) {
+                    deckCardRefRepository.saveAll(updatedRefs);
+                }
+                deck.touch();
+            }
+            Deck saved = deckRepository.save(deck);
+            return DeckResponse.of(saved, (owner ? Access.OWNER : Access.EDITOR).json(), false, resolveCardResponses(uid, saved));
         }
 
         if (req.cards() != null) {
@@ -349,11 +939,14 @@ public class DeckService {
 
     /** Phần xoá không kiểm tra quyền: chủ bộ thẻ (delete) và Admin Panel dùng chung. Gọi trong transaction. */
     public void deleteDeck(Deck deck) {
-        List<String> cardIds = deck.getCards().stream().map(Flashcard::getId).toList();
-        if (!cardIds.isEmpty()) {
-            reviewRepository.deleteByCardIdIn(cardIds);
+        // Quy tắc bảo vệ: Bộ tham chiếu chỉ xóa liên kết deck_card_refs (cascade), tuyệt đối không xóa reviews của thẻ gốc.
+        if (!deck.isReference()) {
+            List<String> cardIds = deck.getCards().stream().map(Flashcard::getId).toList();
+            if (!cardIds.isEmpty()) {
+                reviewRepository.deleteByCardIdIn(cardIds);
+            }
         }
-        deckRepository.delete(deck); // quiz_results, deck_shares, deck_ratings, content_reports: FK ON DELETE CASCADE
+        deckRepository.delete(deck); // quiz_results, deck_shares, deck_ratings, content_reports, deck_card_refs: FK ON DELETE CASCADE
     }
 
     // ---------- chia sẻ (chỉ chủ bộ thẻ) ----------
@@ -370,7 +963,10 @@ public class DeckService {
     /** Chia sẻ mới, hoặc đổi quyền của người đã được chia sẻ. */
     @Transactional
     public List<ShareMemberResponse> share(Long uid, String deckId, ShareRequest req) {
-        lockedWith(uid, deckId, Access.OWNER);
+        Deck deck = lockedWith(uid, deckId, Access.OWNER);
+        if (deck.isReference()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể chia sẻ bộ thẻ tham chiếu.");
+        }
         User target = userRepository.findByEmail(User.normalizeEmail(req.email()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Không tìm thấy người dùng với email này."));
@@ -401,6 +997,10 @@ public class DeckService {
     @Transactional
     public List<CardResponse> addCards(Long uid, String deckId, List<DeckRequest.Card> reqs, boolean allowDuplicate) {
         Deck deck = writable(uid, deckId);
+        if (deck.isReference()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không thể thêm thẻ mới trực tiếp vào bộ thẻ tham chiếu.");
+        }
         rejectDuplicates(deck.getCards().stream().map(Flashcard::getTerm).toList(), complete(reqs), allowDuplicate);
         // max + 1 (không phải size + 1): sau khi xoá thẻ ở giữa, size + 1 có thể trùng position đang có
         int pos = deck.getCards().stream().map(Flashcard::getPosition)
@@ -419,6 +1019,10 @@ public class DeckService {
     @Transactional
     public CardResponse updateCard(Long uid, String deckId, String cardId, DeckRequest.Card req) {
         Deck deck = writable(uid, deckId);
+        if (deck.isReference()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Không thể sửa trực tiếp nội dung thẻ trong bộ thẻ tham chiếu. Hãy sửa tại bộ thẻ gốc.");
+        }
         Flashcard card = findCardIn(deck, cardId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, CARD_NOT_FOUND));
         apply(card, req);
@@ -429,6 +1033,16 @@ public class DeckService {
     @Transactional
     public void deleteCard(Long uid, String deckId, String cardId) {
         Deck deck = writable(uid, deckId);
+        if (deck.isReference()) {
+            int removed = deckCardRefRepository != null
+                    ? deckCardRefRepository.deleteByDeckIdAndCardId(deckId, cardId) : 0;
+            if (removed == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, CARD_NOT_FOUND);
+            }
+            deck.touch();
+            deckRepository.save(deck);
+            return;
+        }
         Flashcard card = findCardIn(deck, cardId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, CARD_NOT_FOUND));
         reviewRepository.deleteByCardIdIn(List.of(cardId));
@@ -443,7 +1057,7 @@ public class DeckService {
     @Transactional
     public int resetProgress(Long uid, String deckId) {
         Deck deck = readable(uid, deckId);
-        List<String> ids = deck.getCards().stream().map(Flashcard::getId).toList();
+        List<String> ids = resolveCards(uid, deck).stream().map(Flashcard::getId).toList();
         return ids.isEmpty() ? 0 : reviewRepository.deleteByUserIdAndCardIdIn(uid, ids);
     }
 
@@ -452,7 +1066,7 @@ public class DeckService {
     /** Ai xem được bộ thẻ (học / làm quiz được) đều xem được số liệu này. Quy tắc đếm: {@link QuizCapabilities}. */
     @Transactional(readOnly = true)
     public QuizCapabilitiesResponse quizCapabilities(Long uid, String deckId) {
-        return QuizCapabilities.count(readable(uid, deckId).getCards());
+        return QuizCapabilities.count(resolveCards(uid, readable(uid, deckId)));
     }
 
     /** Thẻ đã gửi ai-service: so lại term / reading lúc ghi để không gắn phương án nhiễu của từ cũ vào thẻ vừa bị sửa. */
@@ -469,6 +1083,10 @@ public class DeckService {
         Map<String, DistractorSnapshot> sent = new LinkedHashMap<>();
         List<QuizAiClient.DistractorInput> inputs = tx.execute(status -> {
             Deck deck = require(uid, readable(uid, deckId), Access.EDITOR);
+            if (deck.isReference()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Bộ thẻ tham chiếu tự dùng phương án nhiễu từ các bộ thẻ gốc.");
+            }
             List<QuizAiClient.DistractorInput> list = new ArrayList<>();
             for (Flashcard c : deck.getCards()) {
                 if (!Flashcard.KIND_VOCAB.equals(c.getKind()) || c.getTerm() == null || c.getTerm().isBlank()) continue;

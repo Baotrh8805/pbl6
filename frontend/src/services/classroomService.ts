@@ -73,10 +73,6 @@ export const addClassroomLesson = async (classroomId: number, input: AddLessonIn
     return res.data;
 };
 
-export const deleteClassroomLesson = async (classroomId: number, lessonId: number): Promise<void> => {
-    await apiClient.delete(`/classrooms/${classroomId}/lessons/${lessonId}`);
-};
-
 export const fetchLessonSubmissions = async (classroomId: number, lessonId: number): Promise<LessonSubmission[]> => {
     const res = await apiClient.get<LessonSubmission[]>(`/classrooms/${classroomId}/lessons/${lessonId}/submissions`);
     return res.data;
@@ -122,6 +118,8 @@ export const deleteAnnouncementComment = async (
 import type {
     ClassroomQuiz,
     CreateClassroomQuizInput,
+    QuizPreviewInput,
+    QuizCustomQuestion,
     QuizStartResponse,
     QuizSubmissionResult,
     QuizStudentSubmission,
@@ -131,6 +129,18 @@ import type {
 /** Lấy danh sách bài kiểm tra của lớp học */
 export const fetchClassroomQuizzes = async (classroomId: number): Promise<ClassroomQuiz[]> => {
     const res = await apiClient.get<ClassroomQuiz[]>(`/classrooms/${classroomId}/quizzes`);
+    return res.data;
+};
+
+/** Sinh danh sách câu hỏi dự thảo để giáo viên xem trước và chỉnh sửa */
+export const generateQuizPreview = async (
+    classroomId: number,
+    input: QuizPreviewInput
+): Promise<QuizCustomQuestion[]> => {
+    const res = await apiClient.post<QuizCustomQuestion[]>(
+        `/classrooms/${classroomId}/quizzes/preview-generation`,
+        input
+    );
     return res.data;
 };
 

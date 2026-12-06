@@ -55,7 +55,7 @@ public class ExtractionService {
     private static final Logger log = LoggerFactory.getLogger(ExtractionService.class);
     private static final String JOB_NOT_FOUND = "Không tìm thấy lượt bóc tách.";
     private static final int MAX_TEXT_CHARS = 50_000;
-    private static final long MAX_FILE_BYTES = 15L * 1024 * 1024;
+    private static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
 
     /** Đuôi file -> source_type. Kiểm tra thêm magic bytes ở {@link #sniff}. */
     private static final Map<String, String> EXT_TYPES = Map.of(
@@ -129,7 +129,7 @@ public class ExtractionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gửi một file hoặc một đoạn văn bản.");
         }
         if (hasFile && data.length > MAX_FILE_BYTES) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "File vượt quá 15 MB.");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "File vượt quá 20 MB.");
         }
         if (hasText && text.length() > MAX_TEXT_CHARS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Văn bản vượt quá 50.000 ký tự.");
@@ -164,8 +164,18 @@ public class ExtractionService {
         boolean hasText = text != null && !text.isBlank();
         String ocrMode = job.getOptions() != null ? (String) job.getOptions().get("ocrMode") : null;
         double ocrFallback = ocrFallbackConfidence();
+        Integer startPage = null;
+        Integer endPage = null;
+        if (job.getOptions() != null) {
+            Object sp = job.getOptions().get("startPage");
+            if (sp instanceof Number n) startPage = n.intValue();
+            Object ep = job.getOptions().get("endPage");
+            if (ep instanceof Number n) endPage = n.intValue();
+        }
+        final Integer finalStartPage = startPage;
+        final Integer finalEndPage = endPage;
         dispatch(job, () -> worker.runFromText(job.getId(), hasFile ? data : null, filename,
-                hasText ? text : null, ocrMode != null ? ocrMode : "auto", ocrFallback));
+                hasText ? text : null, ocrMode != null ? ocrMode : "auto", ocrFallback, finalStartPage, finalEndPage));
     }
 
     /** Giá trị seed của ocr_fallback_confidence (V21) = mặc định OCR_FALLBACK_CONFIDENCE của ai-service. */
@@ -293,15 +303,18 @@ public class ExtractionService {
         return view(owned(uid, id), includeText);
     }
 
-    @Transactional(readOnly = true)
     public List<ExtractionItemResponse> items(Long uid, UUID id, String kind, String level, Boolean selected) {
         owned(uid, id);
-        return items.findByJobIdOrderByPositionAsc(id).stream()
+        var rows=items.findByJobIdOrderByPositionAsc(id);
+        worker.fillReferenceMeanings(rows);
+        return rows.stream()
                 .filter(i -> kind == null || kind.equals(i.getKind()))
                 .filter(i -> level == null || ("unknown".equals(level) ? i.getLevel() == null : level.equals(i.getLevel())))
                 .filter(i -> selected == null || selected == i.isSelected())
                 .map(ExtractionItemResponse::of).toList();
     }
+
+    public void fillReferenceMeanings(List<ExtractionItem> rows) { worker.fillReferenceMeanings(rows); }
 
     // ---------- sửa ----------
 
@@ -478,11 +491,17 @@ public class ExtractionService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mục " + p.id() + " không thuộc lượt bóc tách này.");
             }
             if (p.selected() != null) it.setSelected(p.selected());
+            if ((p.term() != null && !p.term().trim().equals(it.getTerm()))
+                    || (p.reading() != null && !java.util.Objects.equals(ExtractionWorker.cut(p.reading(), 200), it.getReading()))) {
+                it.setReadingSegments(null);
+            }
             if (p.term() != null && !p.term().isBlank()) it.setTerm(p.term().trim());
             // Chuỗi rỗng = xoá (cut trả null); JSON null = không đổi
             if (p.reading() != null) it.setReading(ExtractionWorker.cut(p.reading(), 200));
             if (p.meaningVi() != null) it.setMeaningVi(ExtractionWorker.cut(p.meaningVi(), 1000));
             if (p.meaningEn() != null) it.setMeaningEn(ExtractionWorker.cut(p.meaningEn(), 1000));
+            if (p.example() != null) it.setExample(ExtractionWorker.cut(p.example(), 500));
+            if (p.exampleVi() != null) it.setExampleVi(ExtractionWorker.cut(p.exampleVi(), 500));
             if (p.level() != null) {
                 // "" = người dùng bỏ cấp; sửa tay = chắc chắn
                 it.setLevel(p.level().isEmpty() ? null : p.level());
@@ -529,13 +548,34 @@ public class ExtractionService {
         if (!ExtractionJob.DONE.equals(job.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lượt bóc tách chưa hoàn tất.");
         }
-        if (req.vocab() == null && req.grammar() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chọn ít nhất một loại bộ thẻ để tạo.");
+        if (req.decks() != null) {
+            if (req.vocab() != null || req.decks().isEmpty()
+                    || req.decks().stream().mapToInt(d -> d.cards().size()).sum() > 1000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh sách chia bộ thẻ không hợp lệ.");
+            }
+            List<DeckResponse> created = new ArrayList<>();
+            for (var draft : req.decks()) {
+                if (draft.cards().stream().anyMatch(c -> c.kind() != null && !ExtractionItem.VOCAB.equals(c.kind()))) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ tạo bộ thẻ từ vựng.");
+                }
+                List<DeckRequest.Card> cards = draft.cards().stream().map(c -> new DeckRequest.Card(null,
+                        c.term().strip(), c.reading(), c.meaning().strip(), c.level(), c.kind(),
+                        c.readingSegments(), c.hanViet(), c.pos())).toList();
+                created.add(deckService.create(uid, new DeckRequest(draft.title().strip(), draft.level(),
+                        "Tạo tự động từ " + (job.getSourceName() != null ? job.getSourceName() : "văn bản dán") + ".",
+                        draft.folderId(), null, "goi", cards, true)));
+            }
+            List<String> ids = new ArrayList<>(job.getDeckIds());
+            created.forEach(d -> ids.add(d.id()));
+            job.setDeckIds(ids);
+            return created;
+        }
+        if (req.vocab() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chưa có danh sách bộ thẻ từ vựng để tạo.");
         }
         List<ExtractionItem> all = items.findByJobIdOrderByPositionAsc(id);
         List<DeckResponse> created = new ArrayList<>();
         if (req.vocab() != null) created.add(buildDeck(uid, job, all, ExtractionItem.VOCAB, req.vocab(), "goi"));
-        if (req.grammar() != null) created.add(buildDeck(uid, job, all, ExtractionItem.GRAMMAR, req.grammar(), "bunpou"));
         List<String> ids = new ArrayList<>(job.getDeckIds());
         created.forEach(d -> ids.add(d.id()));
         job.setDeckIds(ids);
@@ -545,6 +585,7 @@ public class ExtractionService {
     private DeckResponse buildDeck(Long uid, ExtractionJob job, List<ExtractionItem> all, String kind, DeckSpec spec,
                                    String category) {
         List<ExtractionItem> chosen = all.stream().filter(i -> kind.equals(i.getKind()) && i.isSelected())
+                .filter(ExtractionService::hasMeaning)
                 .sorted(Comparator.comparingInt((ExtractionItem i) -> levelRank(i.getLevel()))
                         .thenComparing(Comparator.comparingInt(ExtractionItem::getFrequency).reversed())
                         .thenComparingInt(ExtractionItem::getPosition))
@@ -576,10 +617,15 @@ public class ExtractionService {
                 });
     }
 
+    static boolean hasMeaning(ExtractionItem item) {
+        return (item.getMeaningVi() != null && !item.getMeaningVi().isBlank())
+                || (item.getMeaningEn() != null && !item.getMeaningEn().isBlank());
+    }
+
     /** meaning nhiều dòng theo quy ước thẻ: dòng 1 = nghĩa chính (VN, không có thì EN), rồi Hán-Việt, ví dụ. */
     static DeckRequest.Card toCard(ExtractionItem i) {
         List<String> lines = new ArrayList<>();
-        String main = i.getMeaningVi() != null ? i.getMeaningVi() : i.getMeaningEn();
+        String main = i.getMeaningVi() != null && !i.getMeaningVi().isBlank() ? i.getMeaningVi() : i.getMeaningEn();
         lines.add(main != null ? main : "(chưa có nghĩa)");
         if (i.getHanViet() != null) lines.add("Hán-Việt: " + i.getHanViet());
         if (i.getExample() != null) lines.add(i.getExample());

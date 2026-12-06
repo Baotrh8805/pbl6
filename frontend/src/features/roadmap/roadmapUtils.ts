@@ -311,7 +311,7 @@ export function clampReactionMs(ms: number): number | undefined {
     return Math.min(MAX_REACTION_MS, Math.max(0, Math.round(ms)));
 }
 
-export const SESSION_KINDS: readonly SessionKind[] = ["today", "catchup", "due", "chapter"];
+export const SESSION_KINDS: readonly SessionKind[] = ["today", "catchup", "due", "chapter", "review"];
 
 export const parseSessionKind = (raw: string | null): SessionKind | null =>
     raw !== null && (SESSION_KINDS as readonly string[]).includes(raw) ? (raw as SessionKind) : null;
@@ -320,14 +320,19 @@ export const SESSION_KIND_LABELS: Record<SessionKind, string> = {
     today: "Phiên hôm nay",
     catchup: "Học bù",
     due: "Ôn thẻ đến hạn",
-    chapter: "Học chương",
+    chapter: "Học bài",
+    review: "Ôn tập củng cố",
 };
 
 export const SESSION_MODE_LABELS: Record<SessionCardMode, string> = { new: "Mới", due: "Ôn", cram: "Luyện" };
 
 /** URL trang học cho một phiên của lộ trình: mọi nút học từ lộ trình đi qua đây (LP-14). */
-export const sessionUrl = (pathId: string, kind: SessionKind, chapterId?: string | null): string =>
-    `/session?session=${kind}&path=${encodeURIComponent(pathId)}${chapterId ? `&chapter=${encodeURIComponent(chapterId)}` : ""}`;
+export const sessionUrl = (pathId: string, kind: SessionKind, chapterId?: string | null, day?: number | null): string => {
+    const p = new URLSearchParams({ session: kind, path: pathId });
+    if (chapterId) p.set("chapter", chapterId);
+    if (day != null) p.set("day", String(day));
+    return `/session?${p.toString()}`;
+};
 
 /**
  * "Ôn 5 · Nợ 3 · Mới 10" (bỏ nhóm 0); không có gì -> "0 thẻ". `cram` = số thẻ mode=cram trong phiên (đã học, chưa đến hạn —
@@ -348,7 +353,8 @@ export const sessionDoneHeading = (kind: SessionKind | null): string =>
 
 /** Lời nhắn khi phiên rỗng, theo loại phiên và trạng thái ngày của lộ trình (spec §7). */
 export function sessionEmptyMessage(kind: SessionKind, state: LearningPathTodayState): string {
-    if (kind === "chapter") return "Chương này không còn thẻ nào để học.";
+    if (kind === "chapter") return "Bài này không còn thẻ nào để học.";
+    if (kind === "review") return "Không có thẻ nào cần ôn tập củng cố trong buổi này.";
     if (state === "before") return "Lộ trình chưa bắt đầu. Hãy quay lại vào ngày bắt đầu nhé.";
     if (state === "rest") return "Hôm nay nghỉ theo lịch và không có thẻ nào đến hạn. Nghỉ ngơi nhé!";
     if (kind === "catchup") return "Bạn không nợ thẻ nào. Tuyệt!";
@@ -828,10 +834,100 @@ export const deleteCardMessage = (term: string, link: DeckPathLink | null): stri
     `Thẻ "${term}" sẽ bị xoá khỏi bộ thẻ, kèm lịch sử ôn tập của thẻ này` +
     (link ? ` và rời lịch của lộ trình «${link.pathTitle}».` : ".");
 
+export interface SpacedReviewCard {
+    cardId: string;
+    term: string;
+    reading: string | null;
+    meaning: string;
+    sourceChapterTitle: string;
+    learnedDay: number;
+    cycleDays: number;
+}
+
+/** Phân bổ ôn tập ngắt quãng theo chu kỳ 1 - 3 - 7 - 14 ngày kèm cơ chế Spillover bảo lưu mốc. */
+export function computeSpacedRepetitionReviews(
+    placements: { id: string; term: string; reading?: string | null; meaning?: string | null; chapterId: string; dayIndex: number }[],
+    totalDays: number,
+    chapters: { id: string; title: string; position: number }[]
+): Map<number, SpacedReviewCard[]> {
+    const chapterMap = new Map<string, { title: string; position: number }>();
+    chapters.forEach((c) => {
+        chapterMap.set(c.id, { title: c.title, position: c.position });
+    });
+
+    interface ReviewEvent {
+        cardId: string;
+        term: string;
+        reading: string | null;
+        meaning: string;
+        sourceChapterTitle: string;
+        learnedDay: number;
+        milestone: number;
+        targetDay: number;
+    }
+
+    const allEvents: ReviewEvent[] = [];
+    placements.forEach((p) => {
+        const ld = Math.max(1, Math.min(totalDays, p.dayIndex || 1));
+        const chapInfo = chapterMap.get(p.chapterId);
+        const sourceChapterTitle = chapInfo?.title ? `Bài ${chapInfo.position}: ${chapInfo.title}` : `Bài học`;
+
+        for (const m of [1, 3, 7, 14]) {
+            const targetDay = ld + m;
+            if (targetDay <= totalDays) {
+                allEvents.push({
+                    cardId: p.id,
+                    term: p.term,
+                    reading: p.reading ?? null,
+                    meaning: p.meaning ?? "",
+                    sourceChapterTitle,
+                    learnedDay: ld,
+                    milestone: m,
+                    targetDay,
+                });
+            }
+        }
+    });
+
+    const reviewsByDay = new Map<number, SpacedReviewCard[]>();
+    for (let d = 1; d <= totalDays; d++) {
+        reviewsByDay.set(d, []);
+    }
+
+    let unassignedEvents = [...allEvents];
+    for (let d = 2; d <= totalDays; d++) {
+        const daysRemaining = totalDays - d + 1;
+        const dueEvents = unassignedEvents.filter((e) => e.targetDay <= d);
+        const avgRemainingNeeded = Math.ceil(unassignedEvents.length / daysRemaining);
+        const dayCap = Math.max(20, avgRemainingNeeded);
+
+        const assignedForDay = dueEvents.slice(0, dayCap);
+        const assignedIds = new Set(assignedForDay.map((e) => `${e.cardId}_${e.milestone}`));
+
+        unassignedEvents = unassignedEvents.filter((e) => !assignedIds.has(`${e.cardId}_${e.milestone}`));
+
+        const dayReviews: SpacedReviewCard[] = assignedForDay.map((e) => ({
+            cardId: e.cardId,
+            term: e.term,
+            reading: e.reading,
+            meaning: e.meaning,
+            sourceChapterTitle: e.sourceChapterTitle,
+            learnedDay: e.learnedDay,
+            cycleDays: e.milestone,
+        }));
+
+        reviewsByDay.set(d, dayReviews);
+    }
+
+    return reviewsByDay;
+}
+
 /**
  * Câu xác nhận xoá cả bộ thẻ: bộ của một chương mất thì mọi dòng lịch của chương mất theo (CASCADE) -> chương không còn thẻ nào
  * trong lịch. Nặng hơn nhiều so với xoá một thẻ nên phải nói rõ như câu xoá thẻ; bộ thường giữ câu cũ.
  */
 export const deleteDeckMessage = (title: string, link: DeckPathLink | null): string =>
     `Bộ thẻ "${title}" và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn` +
-    (link ? `; mọi thẻ của chương này rời lịch của lộ trình «${link.pathTitle}».` : ".");
+    (link
+        ? `; mọi thẻ của chương này rời lịch của lộ trình «${link.pathTitle}». Các từ vựng thuộc bộ thẻ khác và lộ trình học vẫn được giữ nguyên.`
+        : ". Nếu bộ thẻ thuộc lộ trình học, chỉ các từ vựng của bộ này rời khỏi lộ trình; các từ vựng khác và lộ trình vẫn được giữ nguyên.");

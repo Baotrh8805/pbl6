@@ -17,6 +17,7 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     Boolean existsByEmail(String email);
+    long countByRole(Role role);
 
     /** Admin Panel: q đã lower + escape (rỗng = không lọc); role/premium/locked null = không lọc. */
     @Query("SELECT u FROM User u WHERE (:q = '' OR lower(u.email) LIKE :q ESCAPE '!' OR lower(u.fullName) LIKE :q ESCAPE '!') "

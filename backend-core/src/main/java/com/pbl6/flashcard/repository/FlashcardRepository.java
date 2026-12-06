@@ -20,6 +20,8 @@ public interface FlashcardRepository extends JpaRepository<Flashcard, String> {
 
     long countByDeck_OwnerId(Long ownerId);
 
+    long countByDeck_Visibility(String visibility);
+
     /** Chỉ id + vị trí trong bộ (lộ trình: dựng fromPos/toPos của việc hôm nay cho nhiều lộ trình mà không nạp cả thẻ). */
     interface IdPosition {
         String getId();

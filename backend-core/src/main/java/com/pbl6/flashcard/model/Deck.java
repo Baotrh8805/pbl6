@@ -18,6 +18,8 @@ public class Deck {
 
     public static final String PRIVATE = "private";
     public static final String PUBLIC = "public";
+    public static final String TYPE_STANDARD = "STANDARD";
+    public static final String TYPE_REFERENCE = "REFERENCE";
 
     @Id
     private String id;
@@ -48,6 +50,9 @@ public class Deck {
 
     @Column(name = "source_deck_id")
     private String sourceDeckId; // nhân bản từ bộ thẻ nào (đếm lượt tải)
+
+    @Column(name = "deck_type", nullable = false, length = 16)
+    private String deckType = TYPE_STANDARD; // STANDARD = chứa thẻ vật lý, REFERENCE = tham chiếu thẻ gốc
 
     /** V35 (rà soát 27/10): mốc tạo / cập nhật để sắp xếp "mới cập nhật" và lọc theo thời gian; thẻ đổi cũng gọi touch(). */
     @org.hibernate.annotations.CreationTimestamp
@@ -103,6 +108,10 @@ public class Deck {
 
     public String getSourceDeckId() { return sourceDeckId; }
     public void setSourceDeckId(String sourceDeckId) { this.sourceDeckId = sourceDeckId; }
+
+    public String getDeckType() { return deckType; }
+    public void setDeckType(String deckType) { this.deckType = deckType != null ? deckType : TYPE_STANDARD; }
+    public boolean isReference() { return TYPE_REFERENCE.equals(deckType); }
 
     public Folder getFolder() { return folder; }
     public void setFolder(Folder folder) { this.folder = folder; }

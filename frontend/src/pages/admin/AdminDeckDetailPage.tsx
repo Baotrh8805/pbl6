@@ -57,7 +57,7 @@ export const AdminDeckDetailPage: React.FC = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [previewOpen, cards.length]);
 
-  if (loading) return <p className="text-on-surface-variant p-space-md">Đang tải chi tiết bộ thẻ...</p>;
+  if (loading) return <p className="text-on-surface-variant p-space-md">Đang tải chi tiết bộ thẻ…</p>;
   if (error || !deck) {
     return (
       <p role="alert" className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-body-sm">
@@ -286,7 +286,7 @@ export const AdminDeckDetailPage: React.FC = () => {
                     setIsFlipped((f) => !f);
                   }
                 }}
-                className="w-full max-w-lg h-60 rounded-2xl border-2 border-primary/20 bg-surface-container-lowest p-6 shadow-sm hover:shadow-md cursor-pointer transition-all duration-300 flex flex-col items-center justify-center text-center relative select-none group"
+                className="w-full max-w-lg h-60 rounded-2xl border-2 border-primary/20 bg-surface-container-lowest p-6 shadow-sm hover:shadow-md cursor-pointer transition-transform duration-300 flex flex-col items-center justify-center text-center relative select-none group"
                 style={{
                   transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
                   transformStyle: "preserve-3d",
@@ -299,7 +299,7 @@ export const AdminDeckDetailPage: React.FC = () => {
                   className="absolute inset-0 p-6 flex flex-col items-center justify-center"
                   style={{ backfaceVisibility: "hidden" }}
                 >
-                  <div className="text-xs uppercase tracking-widest text-outline font-bold mb-2">Mặt trước (Term)</div>
+                  <div className="text-xs text-outline font-semibold mb-2">Mặt trước (Term)</div>
                   <div className="text-3xl font-bold font-kanji text-primary tracking-wide">
                     {currentCard.term}
                   </div>
@@ -322,7 +322,7 @@ export const AdminDeckDetailPage: React.FC = () => {
                     transform: "rotateY(180deg)",
                   }}
                 >
-                  <div className="text-xs uppercase tracking-widest text-outline font-bold mb-2">Mặt sau (Meaning)</div>
+                  <div className="text-xs text-outline font-semibold mb-2">Mặt sau (Meaning)</div>
                   <div className="text-base font-medium text-on-surface text-center max-w-sm">
                     <CardContent text={currentCard.meaning} headClassName="font-semibold text-primary" />
                   </div>

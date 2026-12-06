@@ -8,6 +8,7 @@ import { fetchAdminQueueCounts } from "@/services/adminService";
 import { fetchFlaggedQuestionCount } from "@/services/adminQuestionService";
 import { RoleStatusBadge } from "@/features/admin/components/AdminStatusBadge";
 import { AdminErrorBoundary } from "@/features/admin/components/AdminErrorBoundary";
+import { AdminCommandPalette } from "@/features/admin/components/AdminCommandPalette";
 import type { AdminOutletContext, QueueCounts, QueueKey } from "@/features/admin/useAdminQueues";
 
 interface NavItem {
@@ -33,11 +34,9 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/admin/users", icon: "group", label: "Người dùng" },
       { to: "/admin/decks", icon: "style", label: "Nội dung" },
       { to: "/admin/reports", icon: "flag", label: "Báo cáo", badge: "openReports", badgeLabel: "báo cáo đang mở" },
-      { to: "/admin/mnemonics", icon: "lightbulb", label: "Mẹo nhớ", badge: "pendingMnemonics", badgeLabel: "mẹo nhớ chờ duyệt" },
       { to: "/admin/questions", icon: "quiz", label: "Ngân hàng câu hỏi", badge: "openQuestionFlags", badgeLabel: "câu hỏi bị báo lỗi" },
-      { to: "/admin/dictionary", icon: "dictionary", label: "Từ điển", badge: "openDictReports", badgeLabel: "báo cáo từ điển đang mở" },
+      { to: "/admin/dictionary", icon: "menu_book", label: "Từ điển", badge: "openDictReports", badgeLabel: "báo cáo từ điển đang mở" },
       { to: "/admin/moderation", icon: "shield", label: "Kiểm duyệt AI", badge: "openModeration", badgeLabel: "bình luận AI gắn cờ / chặn chờ xem" },
-      { to: "/admin/knowledge", icon: "menu_book", label: "Nguồn tri thức" },
       { to: "/admin/appeals", icon: "gavel", label: "Khiếu nại", badge: "openAppeals", badgeLabel: "khiếu nại đang mở" },
     ],
   },
@@ -86,6 +85,20 @@ export const AdminLayout: React.FC = () => {
   };
 
   const [version, setVersion] = useState(0);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Lắng nghe phím tắt toàn cục ⌘K / Ctrl+K để bật/tắt Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // reload (không phải deps): tải lại ngầm, badge giữ số cũ thay vì chớp tắt mỗi lần dữ liệu đổi
   const queues = useAsync(loadQueueCounts, [], version);
   const reloadQueues = useCallback(() => setVersion((v) => v + 1), []);
@@ -119,29 +132,52 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="bg-surface font-body-md text-on-surface antialiased min-h-screen">
-      <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-surface-container-lowest/90 backdrop-blur-xl border-b border-surface-container-high/40 shadow-[0_1px_8px_rgba(4,21,52,0.05)]">
+      <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-surface-container-lowest/90 backdrop-blur-xl border-b border-surface-container-high/40 shadow-admin-header">
         <div className="h-full px-gutter flex items-center justify-between gap-space-md">
           {/* shrink-0: chỗ thiếu thì email bên phải co lại (truncate), không để tên app tràn đè lên badge vai trò. */}
           <div className="flex items-center gap-space-sm shrink-0">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="md:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer"
+              className="md:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
               aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
               aria-expanded={mobileOpen}
               aria-controls="admin-sidebar"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[24px]">menu</span>
             </button>
-            <img alt="" className="h-8 w-auto shrink-0" src="/favicon.svg" />
-            {/* < 480 px (vd. 375): nút menu + logo + tên + badge "Super admin" + "Đăng xuất" rộng hơn màn hình -> chỉ giữ logo. */}
-            <span className="hidden min-[480px]:inline font-headline-sm text-headline-sm text-primary font-bold whitespace-nowrap">
-              NihonGen AI
+            <img src="/hiyoko-logo.png" alt="" width="52" height="52" className="size-12 shrink-0 sm:size-[52px]" />
+            <span className="sr-only min-[480px]:not-sr-only font-headline-sm text-headline-sm text-primary font-bold whitespace-nowrap">
+              Hiyoko
             </span>
             <span className="hidden sm:inline text-label-sm px-2 py-0.5 rounded-full bg-primary-container text-on-primary font-semibold">
               Quản trị
             </span>
           </div>
+
+          {/* Quick Search trigger (Command Palette ⌘K) & System Status */}
+          <div className="hidden lg:flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="inline-flex items-center gap-2 bg-surface-container-low hover:bg-surface-container px-3 py-1.5 rounded-xl border border-surface-container-high/60 text-body-sm text-outline hover:text-on-surface transition-colors cursor-pointer group whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Tìm kiếm nhanh hoặc nhảy trang (⌘K hoặc Ctrl+K)"
+              aria-label="Mở Command Palette tìm kiếm nhanh"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-outline group-hover:text-primary transition-colors">
+                search
+              </span>
+              <span className="text-body-sm">Tìm kiếm…</span>
+              <kbd className="text-[10px] font-mono bg-surface-container-lowest px-1.5 py-0.5 rounded border border-surface-container-high text-outline font-semibold group-hover:border-primary/40 group-hover:text-primary transition-colors">
+                ⌘K
+              </kbd>
+            </button>
+            <div className="flex items-center gap-1.5 text-label-sm text-outline px-2.5 py-1 rounded-full bg-surface-container-low border border-surface-container-high/60">
+              <span className="inline-block w-2 h-2 rounded-full bg-secondary" aria-hidden="true" />
+              <span>Hệ thống trực tuyến</span>
+            </div>
+          </div>
+
           <div className="flex items-center gap-space-sm min-w-0">
             <Link
               to={STAFF_ACCOUNT_PATH}
@@ -154,7 +190,7 @@ export const AdminLayout: React.FC = () => {
             <button
               type="button"
               onClick={logout}
-              className="text-body-sm font-semibold text-on-surface-variant hover:text-error px-2 py-1 rounded-lg hover:bg-surface-container cursor-pointer transition-colors"
+              className="text-body-sm font-semibold text-on-surface-variant hover:text-error px-2 py-1 rounded-lg hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error active:bg-surface-container-high"
             >
               Đăng xuất
             </button>
@@ -169,17 +205,46 @@ export const AdminLayout: React.FC = () => {
       {/* Sidebar: w-64 mặc định, w-16 khi thu gọn trên desktop */}
       <aside
         id="admin-sidebar"
-        className={`fixed left-0 top-16 bottom-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-r border-surface-container-high/40 flex flex-col justify-between transition-all duration-300 ${
+        className={`fixed left-0 top-16 bottom-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-r border-surface-container-high/40 flex flex-col justify-between ${
           isCollapsed ? "md:w-16 p-2" : "md:w-64 p-3.5"
         } ${mobileOpen ? "w-64 p-3.5 translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
         <nav className="space-y-4 overflow-y-auto" aria-label="Quản trị">
-          {NAV_GROUPS.map((group) => (
+          {NAV_GROUPS.map((group, groupIdx) => (
             <div key={group.name} className="space-y-1">
-              {!isCollapsed && (
-                <div className="text-[11px] font-bold uppercase tracking-wider text-outline px-3 py-1">
-                  {group.name}
+              {!isCollapsed ? (
+                <div className="text-xs font-semibold text-outline px-3 py-1 flex items-center justify-between">
+                  <span>{group.name}</span>
+                  {groupIdx === 0 && (
+                    <button
+                      type="button"
+                      onClick={toggleCollapsed}
+                      title="Thu gọn thanh bên"
+                      aria-label="Thu gọn thanh bên"
+                      className="hidden md:inline-flex items-center justify-center p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                        menu_open
+                      </span>
+                    </button>
+                  )}
                 </div>
+              ) : (
+                groupIdx === 0 && (
+                  <div className="hidden md:flex justify-center pb-1 mb-1 border-b border-surface-container-high/40">
+                    <button
+                      type="button"
+                      onClick={toggleCollapsed}
+                      title="Mở rộng thanh bên"
+                      aria-label="Mở rộng thanh bên"
+                      className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                        menu
+                      </span>
+                    </button>
+                  </div>
+                )
               )}
               {group.items.map((item) => (
                 <NavLink
@@ -192,7 +257,7 @@ export const AdminLayout: React.FC = () => {
                   className={({ isActive }) =>
                     `relative flex items-center ${
                       isCollapsed ? "justify-center px-2" : "justify-between px-3"
-                    } py-2 rounded-lg text-[13px] font-medium transition-all ${
+                    } py-2 rounded-lg text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high ${
                       isActive
                         ? "bg-primary-container text-on-primary shadow-sm font-semibold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-secondary before:rounded-r"
                         : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -240,33 +305,19 @@ export const AdminLayout: React.FC = () => {
             </div>
           ))}
         </nav>
-
-        {/* Nút thu gọn/mở rộng sidebar trên desktop */}
-        <div className="hidden md:block pt-2 border-t border-surface-container-high/40">
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            title={isCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-            aria-label={isCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-            className="w-full flex items-center justify-center p-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface cursor-pointer transition-colors"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-              {isCollapsed ? "chevron_right" : "chevron_left"}
-            </span>
-            {!isCollapsed && <span className="ml-2 text-label-sm font-semibold">Thu gọn</span>}
-          </button>
-        </div>
       </aside>
 
       {/* Main content padding đồng bộ với trạng thái thu gọn */}
-      <div className={`transition-all duration-300 ${isCollapsed ? "md:pl-16" : "md:pl-64"}`}>
-        <main className="w-full pt-16 min-h-screen px-gutter py-margin">
+      <div className={`pt-16 ${isCollapsed ? "md:pl-16" : "md:pl-64"}`}>
+        <main className="w-full px-gutter pt-4 pb-margin md:pt-6">
           {/* key: chuyển trang thì ranh giới lỗi dựng lại, trang lỗi trước không chặn trang sau. */}
           <AdminErrorBoundary key={pathname}>
             <Outlet context={outletContext} />
           </AdminErrorBoundary>
         </main>
       </div>
+      {/* Command Palette Modal (⌘K / Ctrl+K) */}
+      <AdminCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 };

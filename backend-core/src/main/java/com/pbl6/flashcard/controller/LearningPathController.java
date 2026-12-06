@@ -41,8 +41,10 @@ public class LearningPathController {
     // Lộ trình bổ khuyết đi qua InsightService (tính thẻ yếu rồi gọi LearningPathService.remedial trong cùng giao dịch)
     private final InsightService insights;
     private final AiRateLimiter aiLimiter;
+    private final com.pbl6.flashcard.service.PathProgressService progress;
 
-    public LearningPathController(LearningPathService service, InsightService insights, AiRateLimiter aiLimiter) {
+    public LearningPathController(LearningPathService service, InsightService insights, AiRateLimiter aiLimiter, com.pbl6.flashcard.service.PathProgressService progress) {
+        this.progress = progress;
         this.aiLimiter = aiLimiter;
         this.service = service;
         this.insights = insights;
@@ -166,6 +168,44 @@ public class LearningPathController {
         return service.chapterItems(uid(me), id, cid);
     }
 
+    @GetMapping("/{id}/placements")
+    public List<com.pbl6.flashcard.dto.learningpath.PathPlacement> placements(
+            @AuthenticationPrincipal CustomUserDetails me, @PathVariable UUID id) {
+        return service.placements(uid(me), id);
+    }
+
+    @GetMapping("/{id}/progress-history")
+    public com.pbl6.flashcard.service.PathProgressService.History progressHistory(
+            @AuthenticationPrincipal CustomUserDetails me, @PathVariable UUID id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return progress.history(uid(me), id, service.today(date));
+    }
+
+    @PostMapping("/{id}/move-cards")
+    public LearningPathResponse moveCards(@AuthenticationPrincipal CustomUserDetails me, @PathVariable UUID id,
+            @Valid @RequestBody LearningPathRequests.MoveCards req,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return service.moveCards(uid(me), id, req, service.today(date));
+    }
+
+    @PostMapping("/{id}/reorder-cards")
+    public LearningPathResponse reorderCards(@AuthenticationPrincipal CustomUserDetails me, @PathVariable UUID id,
+            @Valid @RequestBody LearningPathRequests.DayOrder req,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return service.reorderCards(uid(me), id, req, service.today(date));
+    }
+
+    @GetMapping("/{id}/chapter-repair")
+    public LearningPathService.ChapterRepair chapterRepair(@AuthenticationPrincipal CustomUserDetails me, @PathVariable UUID id) {
+        return service.chapterRepair(uid(me), id);
+    }
+
+    @PostMapping("/{id}/chapter-repair")
+    public LearningPathResponse repairChapters(@AuthenticationPrincipal CustomUserDetails me, @PathVariable UUID id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return service.repairChapters(uid(me), id, service.today(date));
+    }
+
     /** {startDate?, totalDays?, dailyCap?, studyDays?}. 201: thư mục + bộ thẻ mỗi chương + lịch theo thẻ đã tạo, lộ trình ACTIVE. */
     @PostMapping("/{id}/activate")
     public ResponseEntity<LearningPathResponse> activate(@AuthenticationPrincipal CustomUserDetails me,
@@ -174,6 +214,19 @@ public class LearningPathController {
                                                          @RequestParam(required = false)
                                                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.activate(uid(me), id, req, service.today(date)));
+    }
+
+    /**
+     * Tạo lộ trình học tập từ giáo trình phân tích / OCR (Bước 2): tạo thẳng ACTIVE với Folder,
+     * các bộ thẻ tương ứng với từng bài học và phân bổ lịch học theo ngày.
+     */
+    @PostMapping("/curriculum")
+    public ResponseEntity<LearningPathResponse> createCurriculum(
+            @AuthenticationPrincipal CustomUserDetails me,
+            @Valid @RequestBody LearningPathRequests.CurriculumPath req,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createCurriculum(uid(me), req, service.today(date)));
     }
 
     /**
@@ -187,6 +240,14 @@ public class LearningPathController {
                                                          @RequestParam(required = false)
                                                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ResponseEntity.status(HttpStatus.CREATED).body(insights.remedial(uid(me), req, service.today(date)));
+    }
+
+    /** Builds a proposal without creating paths, folders, decks, cards or moving any existing schedule. */
+    @PostMapping("/remedial/preview")
+    public com.pbl6.flashcard.dto.learningpath.RemedialPreviewResponse previewRemedial(@AuthenticationPrincipal CustomUserDetails me,
+            @Valid @RequestBody LearningPathRequests.Remedial req,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return insights.previewRemedial(uid(me),req,service.today(date));
     }
 
     /** Phiên học hợp nhất: kind=today|catchup|due|chapter (&chapterId=). 409 nếu lộ trình không ACTIVE. */

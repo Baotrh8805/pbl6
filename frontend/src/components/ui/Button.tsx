@@ -1,6 +1,6 @@
 import React from "react";
 import type { ButtonHTMLAttributes } from "react";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "./Spinner";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "accent" | "secondary" | "outline" | "ghost" | "danger";
@@ -18,15 +18,15 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseStyles =
-    "inline-flex items-center justify-center font-headline font-semibold rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none";
+    "inline-flex items-center justify-center whitespace-nowrap cursor-pointer font-headline font-semibold rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none";
 
   const variants = {
     primary:
-      "bg-primary hover:bg-primary-deep text-white shadow-sm hover:shadow active:scale-[0.99] focus:ring-primary/40",
+      "bg-primary hover:bg-primary-container text-white shadow-sm hover:shadow active:scale-[0.99] focus:ring-primary/40",
     accent:
-      "bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold shadow-xs active:scale-[0.99] focus:ring-amber-400/40",
+      "bg-brand hover:bg-brand-hover text-white font-bold shadow-xs active:scale-[0.99] focus:ring-brand/40",
     secondary:
-      "bg-secondary hover:bg-[#00553a] text-white shadow-sm hover:shadow active:scale-[0.99] focus:ring-secondary/40",
+      "bg-secondary hover:bg-[#047857] text-white shadow-sm hover:shadow active:scale-[0.99] focus:ring-secondary/40",
     outline:
       "border border-outline-variant hover:border-primary text-on-surface bg-surface-container-lowest hover:bg-surface-container-low focus:ring-primary/20",
     ghost:
@@ -47,7 +47,7 @@ export const Button: React.FC<ButtonProps> = ({
       className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`}
       {...props}
     >
-      {isLoading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+      {isLoading && <Spinner size="sm" />}
       {children}
     </button>
   );

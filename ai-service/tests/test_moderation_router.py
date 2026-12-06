@@ -25,6 +25,22 @@ class _FakeVihos:
         return [{"word": "chó", "start": text.find("chó"), "end": text.find("chó") + 3, "score": 0.99}] if "chó" in text else []
 
 
+def test_warmup_runs_tokenizer_and_prediction_before_requests(monkeypatch):
+    calls = []
+    class Model:
+        def predict_proba(self, seq):
+            calls.append("predict")
+            return np.array([1.0, 0.0, 0.0])
+    monkeypatch.setattr(moderation_router, "_vihsd", lambda: Model())
+    monkeypatch.setattr(preprocess, "preprocess", lambda text: calls.append("tokenize") or "hoc")
+    monkeypatch.setattr(preprocess, "to_sequence", lambda text: [1] + [0]*139)
+    monkeypatch.setattr(vihos, "enabled", lambda: True)
+    monkeypatch.setattr(vihos, "files_present", lambda: False)
+    monkeypatch.setattr(vihos, "get", lambda: pytest.fail("Không nạp model span khi thiếu file"))
+    moderation_router.warmup()
+    assert calls == ["tokenize", "predict"]
+
+
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(settings, "AI_SERVICE_KEY", "")

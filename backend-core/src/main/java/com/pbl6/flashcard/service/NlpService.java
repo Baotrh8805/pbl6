@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.pbl6.flashcard.model.KanjiMnemonic;
 import com.pbl6.flashcard.repository.KanjiMnemonicRepository;
 import com.pbl6.flashcard.service.dictionary.DictionaryStore;
+import com.pbl6.flashcard.service.dictionary.StoredMeaningOverlay;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -73,8 +74,8 @@ public class NlpService {
         if (ch != null && ch.length() > MAX_DIAGRAM_CHAR) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "k chỉ nhận một chữ Hán.");
         }
-        return cached("diagram|" + query + "|" + (m == null ? "" : m) + "|" + (ch == null ? "" : ch),
-                () -> withMeaningVi(ai.kanjiDiagram(query, m, ch)));
+        return StoredMeaningOverlay.apply(withMeaningVi(cached("diagram|" + query + "|" + (m == null ? "" : m) + "|" + (ch == null ? "" : ch),
+                () -> ai.kanjiDiagram(query, m, ch))), dictionary);
     }
 
     /**
@@ -140,7 +141,7 @@ public class NlpService {
         String r = query("reading", reading);
         String lv = level(level, "level");
         int n = limit(limit, 30, MAX_GRAPH_LIMIT);
-        return cached("graph|" + r + "|" + lv + "|" + n, () -> ai.hanVietGraph(r, lv, n));
+        return StoredMeaningOverlay.apply(cached("graph|" + r + "|" + lv + "|" + n, () -> ai.hanVietGraph(r, lv, n)), dictionary);
     }
 
     public JsonNode hanVietSuggest(String q, Integer limit) {
@@ -152,7 +153,7 @@ public class NlpService {
     /** POST: không cache (lô chữ khác nhau gần như mỗi lần). */
     public JsonNode kanjiCards(List<String> kanji, String userLevel) {
         String lv = level(userLevel, "userLevel");
-        return upstream(() -> ai.kanjiCards(kanji, lv));
+        return StoredMeaningOverlay.apply(upstream(() -> ai.kanjiCards(kanji, lv)), dictionary);
     }
 
     public JsonNode radicals() {
@@ -174,7 +175,7 @@ public class NlpService {
      * {@link MnemonicTemplate}). Sinh / gửi mẹo mới đi qua /api/kanji/mnemonics (MnemonicService), không qua đây.
      */
     public JsonNode radicalCards(List<String> kanji) {
-        return withPublicMnemonics(upstream(() -> ai.radicalCards(kanji, false)));
+        return StoredMeaningOverlay.apply(withPublicMnemonics(upstream(() -> ai.radicalCards(kanji, false))), dictionary);
     }
 
     /** Chép JSON của ai-service rồi điền mẹo; response không đúng dạng {items: [...]} thì trả nguyên văn như mọi proxy khác. */

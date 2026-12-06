@@ -96,7 +96,7 @@ public class PasswordResetService {
     }
 
     private void send(String to, String link) {
-        mail.sendLink(to, "đặt lại mật khẩu", "Đặt lại mật khẩu NihonGen",
+        mail.sendLink(to, "đặt lại mật khẩu", "Đặt lại mật khẩu Hiyoko",
                 "Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản này.\n\n"
                         + "Mở liên kết sau trong " + TTL.toMinutes() + " phút để đặt mật khẩu mới:\n" + link + "\n\n"
                         + "Nếu không phải bạn yêu cầu, hãy bỏ qua email này; mật khẩu hiện tại vẫn giữ nguyên.",

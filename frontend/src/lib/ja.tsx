@@ -4,7 +4,8 @@ import {
     type FuriganaStyle,
     isPosTag,
     splitTermPos,
-    autoAlignFurigana,
+    furiganaSegments,
+    hasRubyKanji,
 } from "./jaUtils";
 
 // <ruby> native: screen reader đọc đúng, không cần thư viện furigana ngoài.
@@ -34,12 +35,7 @@ export const Ruby: React.FC<{
 
     // Kiểu 1: Trên đầu chữ (Ruby Style)
     // Tự động căn chỉnh nếu chưa có readingSegments từ backend
-    const effectiveSegments =
-        segments && segments.length > 0
-            ? segments
-            : reading
-            ? autoAlignFurigana(term, reading)
-            : null;
+    const effectiveSegments = furiganaSegments(term, reading, segments);
 
     if (effectiveSegments && effectiveSegments.length > 0) {
         return (
@@ -55,7 +51,7 @@ export const Ruby: React.FC<{
                             </span>
                         );
                     }
-                    return seg.kana && seg.kana !== seg.kanji ? (
+                    return hasRubyKanji(seg.kanji) && seg.kana && seg.kana !== seg.kanji ? (
                         <ruby key={i}>
                             {seg.kanji}
                             <rp>(</rp>
@@ -71,20 +67,13 @@ export const Ruby: React.FC<{
     }
 
     return (
-        <ruby lang="ja" className={className}>
+        <span lang="ja" className={className}>
             {cleanTerm}
-            {reading ? (
-                <>
-                    <rp>(</rp>
-                    <rt className="font-japanese font-normal select-none">{reading}</rt>
-                    <rp>)</rp>
-                </>
-            ) : null}
             {tag && (
                 <span className="inline-block text-xs md:text-sm font-sans font-semibold text-slate-500 bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 rounded-full align-middle ml-2 tracking-normal">
                     {tag}
                 </span>
             )}
-        </ruby>
+        </span>
     );
 };

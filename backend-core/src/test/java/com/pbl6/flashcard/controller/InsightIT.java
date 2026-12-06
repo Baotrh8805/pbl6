@@ -221,7 +221,7 @@ class InsightIT extends IntegrationTest {
         assertEquals("grammar", cardOf(res, kana).get("kind").asText());
         assertNull(cardOf(res, fast), "phản xạ nhanh không yếu");
         assertNull(cardOf(res, oldLapses), "chỉ 2 'again' trong 14 ngày");
-        assertFalse(res.get("canRemedial").asBoolean());
+        assertTrue(res.get("canRemedial").asBoolean());
         assertEquals(3, res.get("suggestedDays").asInt(), "5 thẻ, trần 50: sàn 3 ngày");
 
         JsonNode groups = res.get("groups");

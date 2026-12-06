@@ -17,17 +17,14 @@ class Settings(BaseModel):
     # Model thêm (phân tách dấu phẩy) mà backend được phép chọn theo từng request (Admin > Cấu hình > Model AI chính), ngoài
     # GEMINI_MODEL / GEMINI_FALLBACK_MODEL và các model đã đo trong gemini.KNOWN_MODELS; rỗng = chỉ các model đó
     GEMINI_ALLOWED_MODELS: str = os.getenv("GEMINI_ALLOWED_MODELS", "")
-    # Đồ thị tri thức (spec 2026-10-27): Neo4j trong docker-compose; mật khẩu mặc định chỉ cho dev (client.py cảnh báo
-    # khi URI không phải localhost mà vẫn dùng mặc định)
-    NEO4J_URI: str = os.getenv("NEO4J_URI", "bolt://localhost:7687")
-    NEO4J_USER: str = os.getenv("NEO4J_USER", "neo4j")
-    NEO4J_PASSWORD: str = os.getenv("NEO4J_PASSWORD", "password123")
     # Trích xuất tài liệu: khoá nội bộ backend → ai-service (rỗng = dev: chỉ nhận request từ localhost, xem core/security.py)
     AI_SERVICE_KEY: str = os.getenv("AI_SERVICE_KEY", "")
     # Bật /docs khi đã đặt AI_SERVICE_KEY (mặc định tắt trên máy chủ có khoá; dev không khoá thì luôn bật)
     AI_SERVICE_DOCS: bool = os.getenv("AI_SERVICE_DOCS", "").lower() in ("1", "true", "yes")
     # Đường dẫn binary Tesseract (Windows cần chỉ rõ), rỗng = dùng PATH
     TESSERACT_CMD: str = os.getenv("TESSERACT_CMD", "")
+    # Dữ liệu ngôn ngữ OCR; rỗng = ưu tiên models/tessdata của dự án nếu đã tải tiếng Nhật.
+    TESSDATA_PREFIX: str = os.getenv("TESSDATA_PREFIX", "")
     # Dưới ngưỡng này OCR chuyển sang Gemini Vision (nếu có key)
     OCR_FALLBACK_CONFIDENCE: float = float(os.getenv("OCR_FALLBACK_CONFIDENCE", "0.85"))
     # Ngân sách Gemini Vision cho CẢ một tài liệu (mọi trang) khi OCR, giây; hết thì các trang còn lại giữ bản Tesseract

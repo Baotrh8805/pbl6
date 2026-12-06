@@ -162,13 +162,13 @@ export const IPlusOnePanel: React.FC<IPlusOnePanelProps> = ({ jobId, items, user
                       {s.target.reading && s.target.reading !== s.target.lemma && ` (${s.target.reading})`}
                     </span>
                     <LevelChip level={s.target.level} />
-                    {s.target.meaningEn && <span className="break-words min-w-0">{s.target.meaningEn}</span>}
+                    <span className="break-words min-w-0">{s.target.meaningVi?.trim() || "Chưa có nghĩa tiếng Việt"}</span>
                     <span aria-hidden="true">·</span>
                     <span className="text-outline">{sentenceCountsLabel(s)}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {!s.itemId ? (
-                      <span className="text-[11px] text-outline">Từ này không có trong danh sách bóc tách nên không gắn vào thẻ được.</span>
+                      <span className="text-[11px] text-outline">Từ này không có trong danh sách trích xuất nên không gắn vào thẻ được.</span>
                     ) : isCurrent ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/40 text-on-secondary-fixed-variant text-label-sm font-semibold">
                         <span aria-hidden="true" className="material-symbols-outlined text-[14px]">check</span>

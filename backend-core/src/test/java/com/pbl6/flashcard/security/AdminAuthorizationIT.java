@@ -166,8 +166,8 @@ class AdminAuthorizationIT extends IntegrationTest {
         return java.util.stream.Stream.of(
                 org.junit.jupiter.params.provider.Arguments.of("GET", "/api/admin/decks", Role.ADMIN),
                 org.junit.jupiter.params.provider.Arguments.of("GET", "/api/admin/decks/n5-core", Role.ADMIN),
-                org.junit.jupiter.params.provider.Arguments.of("POST", "/api/admin/decks/n5-core/unpublish", Role.ADMIN),
-                org.junit.jupiter.params.provider.Arguments.of("PATCH", "/api/admin/decks/n5-core/flags", Role.ADMIN),
+                org.junit.jupiter.params.provider.Arguments.of("POST", "/api/admin/decks/khong-ton-tai/unpublish", Role.ADMIN),
+                org.junit.jupiter.params.provider.Arguments.of("PATCH", "/api/admin/decks/khong-ton-tai/flags", Role.ADMIN),
                 org.junit.jupiter.params.provider.Arguments.of("DELETE", "/api/admin/decks/khong-ton-tai", Role.ADMIN),
                 org.junit.jupiter.params.provider.Arguments.of("GET", "/api/admin/ratings", Role.ADMIN),
                 org.junit.jupiter.params.provider.Arguments.of("DELETE", "/api/admin/ratings/999999/comment", Role.ADMIN),

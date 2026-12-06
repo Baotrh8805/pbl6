@@ -77,7 +77,7 @@ function parseExamples(v: unknown): KanjiExample[] {
         const e = asRecord(item);
         const term = e ? strOrNull(e.term) : null;
         if (!e || !term) continue;
-        out.push({ term, reading: strOrNull(e.reading), meaning: strOrNull(e.meaning), level: isLevel(e.level) ? e.level : null });
+        out.push({ term, reading: strOrNull(e.reading), meaning: strOrNull(e.meaningVi), level: isLevel(e.level) ? e.level : null });
     }
     return out;
 }
@@ -119,6 +119,7 @@ export function parseKanjiCards(raw: unknown): KanjiInfoCard[] {
             on,
             kun,
             meaningEn: strOrNull(c.meaningEn),
+            meaningVi: strOrNull(c.meaningVi),
             strokeCount: intOrNull(c.strokeCount),
         });
     }
@@ -179,6 +180,7 @@ export function parseRadicalCards(raw: unknown): RadicalCardsResponse {
             kanji,
             hanViet: strOrNull(c.hanViet),
             meaningEn: strOrNull(c.meaningEn),
+            meaningVi: strOrNull(c.meaningVi),
             strokeCount: intOrNull(c.strokeCount),
             radical: parseRadicalRef(c.radical),
             mnemonicVi,
@@ -262,7 +264,7 @@ const kunReading = (r: Pick<KanjiKunReading, "reading" | "okurigana">): string =
 export function onKunDeckCards(cards: KanjiInfoCard[]): CardDto[] {
     const out: CardDto[] = [];
     for (const c of cards) {
-        const head = kanjiHeadline(c.kanji, c.hanViet, c.meaningEn);
+        const head = kanjiHeadline(c.kanji, c.hanViet, c.meaningVi?.trim() || null);
         const onEx = c.on.flatMap((r) => r.examples);
         const kunEx = c.kun.flatMap((r) => r.examples);
         const kanjiLevel = easiestLevel([...onEx, ...kunEx].map((e) => e.level));
@@ -287,7 +289,7 @@ export function onKunDeckCards(cards: KanjiInfoCard[]): CardDto[] {
                 level: easiestLevel(kunEx.map((e) => e.level)) ?? kanjiLevel,
             });
         }
-        if (c.on.length === 0 && c.kun.length === 0 && (c.hanViet || c.meaningEn)) {
+        if (c.on.length === 0 && c.kun.length === 0 && (c.hanViet || c.meaningVi || c.meaningEn)) {
             out.push({ ...base, reading: null, meaning: clip(head, MEANING_MAX), level: null });
         }
     }
@@ -330,7 +332,7 @@ export function radicalDeckCards(resp: RadicalCardsResponse): RadicalDeckDraft[]
             cards.push({
                 term: clip(c.kanji, TERM_MAX),
                 reading: null,
-                meaning: backSide(kanjiHeadline(c.kanji, c.hanViet, c.meaningEn), extra, c.examples),
+                meaning: backSide(kanjiHeadline(c.kanji, c.hanViet, c.meaningVi?.trim() || null), extra, c.examples),
                 level: easiestLevel(c.examples.map((e) => e.level)),
                 kind: "vocab",
                 hanViet: c.hanViet ? clip(c.hanViet, HAN_VIET_MAX) : null,

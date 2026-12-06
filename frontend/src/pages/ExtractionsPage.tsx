@@ -59,8 +59,8 @@ export const ExtractionsPage: React.FC = () => {
 
   const handleDelete = async (job: ExtractionJob) => {
     const ok = await dialog.confirm({
-      title: "Xoá kết quả bóc tách?",
-      message: `"${job.sourceName || "Văn bản dán"}" sẽ bị xoá. Bộ thẻ đã tạo từ job này vẫn giữ nguyên.`,
+      title: "Xoá kết quả quét tài liệu?",
+      message: `"${job.sourceName || "Văn bản dán"}" sẽ bị xoá. Bộ thẻ đã tạo từ lượt này vẫn giữ nguyên.`,
       confirmLabel: "Xoá",
       tone: "danger",
       action: () => deleteExtraction(job.id),
@@ -73,47 +73,35 @@ export const ExtractionsPage: React.FC = () => {
       {/* 1. Header: Tiêu đề & Nút tải lên */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-purple-600"></span>
-              AI Document Pipeline
-            </span>
-            <span className="text-xs text-slate-500 font-medium">
-              OCR &amp; Trích xuất thông minh
-            </span>
-          </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Bóc tách AI
+            Quét tài liệu
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            Tải tài liệu PDF, ảnh chụp giáo trình hoặc dán văn bản để tự động trích xuất từ vựng, Kanji, ngữ pháp và phân loại theo cấp độ JLPT.
-          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setUploadOpen(true)}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer self-start sm:self-auto active:scale-95"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer self-start sm:self-auto active:scale-95"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
             upload_file
           </span>
-          <span>Bóc tách tài liệu mới</span>
+          <span>Quét tài liệu mới</span>
         </button>
       </div>
 
-      {/* 2. Thanh KPI tóm tắt hiệu quả bóc tách */}
+      {/* 2. Thanh KPI tóm tắt hiệu quả quét tài liệu */}
       {jobs.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-ai-soft text-ai flex items-center justify-center shrink-0">
               <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
                 document_scanner
               </span>
             </div>
             <div>
               <div className="text-xl font-extrabold text-slate-900 font-headline">{statsSummary.total}</div>
-              <div className="text-xs text-slate-500 font-medium">Tài liệu đã bóc tách</div>
+              <div className="text-xs text-slate-500 font-medium">Tài liệu đã quét</div>
             </div>
           </div>
 
@@ -251,7 +239,7 @@ export const ExtractionsPage: React.FC = () => {
 
       {/* 4. Trạng thái tải & Danh sách */}
       {loading ? (
-        <ul className="space-y-3" aria-label="Đang tải lịch sử bóc tách">
+        <ul className="space-y-3" aria-label="Đang tải lịch sử quét tài liệu">
           {[0, 1, 2].map((i) => (
             <li
               key={i}
@@ -278,17 +266,17 @@ export const ExtractionsPage: React.FC = () => {
             </span>
           </div>
           <p className="text-sm font-semibold text-slate-800">
-            {jobs.length === 0 ? "Bạn chưa bóc tách tài liệu nào." : "Không tìm thấy tài liệu phù hợp."}
+            {jobs.length === 0 ? "Bạn chưa quét tài liệu nào." : "Không tìm thấy tài liệu phù hợp."}
           </p>
           <p className="text-xs text-slate-500 max-w-sm">
-            Tải lên tài liệu giáo trình, hợp đồng tiếng Nhật hoặc đề thi để AI tự động trích xuất flashcard.
+            Tải lên giáo trình, văn bản tiếng Nhật hoặc đề thi để trích xuất từ vựng thành flashcard.
           </p>
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs cursor-pointer mt-1"
+            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-xs shadow-xs cursor-pointer mt-1"
           >
-            Bắt đầu bóc tách ngay
+            Bắt đầu quét ngay
           </button>
         </div>
       ) : (
@@ -296,7 +284,7 @@ export const ExtractionsPage: React.FC = () => {
           {filteredJobs.map((job) => (
             <li
               key={job.id}
-              className="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-purple-300 hover:shadow-md transition-all shadow-xs group"
+              className="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-ai-border hover:shadow-md transition-all shadow-xs group"
             >
               <Link to={`/extractions/${encodeURIComponent(job.id)}`} className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -305,7 +293,7 @@ export const ExtractionsPage: React.FC = () => {
                     {SOURCE_TYPE_LABELS[job.sourceType]}
                   </span>
                 </div>
-                <div className="mt-1.5 text-base font-bold text-slate-900 truncate group-hover:text-purple-700 transition-colors">
+                <div className="mt-1.5 text-base font-bold text-slate-900 truncate group-hover:text-ai transition-colors">
                   {job.sourceName || "Văn bản dán"}
                 </div>
                 <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">

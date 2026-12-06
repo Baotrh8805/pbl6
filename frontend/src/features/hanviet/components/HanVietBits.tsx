@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Modal } from "@/components/ui/Modal";
 import { LEVEL_TONE, UNKNOWN_LEVEL_TONE } from "@/features/extraction/extractionUtils";
 import type { HanVietWordNode } from "@/types/api.types";
 
@@ -20,29 +20,39 @@ interface WordActionsProps {
   onAdd: (word: HanVietWordNode) => void;
 }
 
-// Hai hành động của một từ ghép: tìm bộ thẻ cộng đồng chứa từ (Thư viện nhận ?q=), thêm từ thành thẻ vào bộ của mình.
-export const WordActions: React.FC<WordActionsProps> = ({ word, onAdd }) => (
+const WordLookupModal = React.lazy(() => import("@/features/dictionary/components/WordLookupModal"));
+
+// Tra từ ngay tại chỗ và thêm từ thành thẻ vào bộ của mình.
+export const WordActions: React.FC<WordActionsProps> = ({ word, onAdd }) => {
+  const [viewOpen, setViewOpen] = React.useState(false);
+  return (
   <div className="flex flex-wrap items-center gap-1.5">
-    <Link
-      to={`/library?q=${encodeURIComponent(word.label)}`}
-      title={`Tìm bộ thẻ có «${word.label}» trong Thư viện cộng đồng`}
-      className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-lg bg-surface-container-low text-label-sm font-semibold text-on-surface hover:bg-surface-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+    <button
+      type="button"
+      onClick={() => setViewOpen(true)}
+      title={`Tra từ điển «${word.label}»`}
+      aria-haspopup="dialog"
+      className="inline-flex shrink-0 items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-lg bg-surface-container-low text-label-sm font-semibold text-on-surface whitespace-nowrap hover:bg-surface-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
     >
       <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
         search
       </span>
-      Tìm bộ thẻ
-    </Link>
+      Xem từ vựng
+    </button>
     <button
       type="button"
       onClick={() => onAdd(word)}
       title={`Thêm «${word.label}» vào một bộ thẻ của bạn`}
-      className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-lg bg-primary text-on-primary text-label-sm font-semibold hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+      className="inline-flex shrink-0 items-center gap-1 px-2.5 py-1.5 min-h-9 rounded-lg bg-primary text-on-primary text-label-sm font-semibold whitespace-nowrap hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
     >
       <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
         playlist_add
       </span>
       Thêm vào bộ thẻ
     </button>
+    {viewOpen && <React.Suspense fallback={<Modal isOpen onClose={() => setViewOpen(false)} title="Xem từ vựng"><p role="status">Đang tải từ điển…</p></Modal>}>
+      <WordLookupModal word={word} onClose={() => setViewOpen(false)} />
+    </React.Suspense>}
   </div>
-);
+  );
+};

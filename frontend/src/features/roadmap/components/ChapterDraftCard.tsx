@@ -1,15 +1,14 @@
 import React, { useState } from "react";
 import type { LearningPathChapter } from "@/types/api.types";
-import { useAsync } from "@/lib/useAsync";
-import { extractErrorMessage } from "@/services/apiClient";
-import { fetchChapterItems, patchPathItems } from "@/services/learningPathService";
 import { formatDayRange } from "@/features/roadmap/roadmapUtils";
-import { ChapterItemsList } from "./ChapterItemsList";
+import { ChapterDayCards } from "./ChapterDayCards";
+import type { LearningPath } from "@/types/api.types";
 
 const inlineInput =
   "w-full min-w-0 bg-transparent border-b border-transparent hover:border-outline-variant focus:border-primary focus:outline-none font-title-md text-title-md text-on-surface px-0.5 py-0.5 transition-colors disabled:cursor-not-allowed";
 
 interface ChapterDraftCardProps {
+  path: LearningPath;
   pathId: string;
   chapter: LearningPathChapter;
   index: number;
@@ -31,6 +30,7 @@ interface ChapterDraftCardProps {
 }
 
 export const ChapterDraftCard: React.FC<ChapterDraftCardProps> = ({
+  path,
   pathId,
   chapter,
   index,
@@ -46,34 +46,14 @@ export const ChapterDraftCard: React.FC<ChapterDraftCardProps> = ({
   const [title, setTitle] = useState({ src: chapter.title, value: chapter.title });
   if (title.src !== chapter.title) setTitle({ src: chapter.title, value: chapter.title });
   const [open, setOpen] = useState(false);
-  const [version, setVersion] = useState(0);
-  const [toggleError, setToggleError] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
 
-  // Tải lại ngầm khi bố cục chương đổi (bỏ tick ở đây hay chương khác, gộp chương) để danh sách khớp server; không có khoá bố
-  // cục thì theo số thẻ của chính chương.
-  const items = useAsync(
-    () => (open ? fetchChapterItems(pathId, chapter.id) : Promise.resolve([])),
-    [pathId, chapter.id, open, version, reloadKey],
-    layoutKey ?? chapter.cardCount
-  );
   const busy = activating || locked;
 
   const commitTitle = () => {
     const next = title.value.trim();
     if (!next) setTitle({ src: chapter.title, value: chapter.title });
     else if (next !== chapter.title) onRename(chapter.id, next);
-  };
-
-  const toggle = async (id: string, selected: boolean) => {
-    try {
-      await patchPathItems(pathId, [{ id, selected }]);
-      setToggleError(null);
-    } catch (e) {
-      setToggleError(extractErrorMessage(e));
-      throw e;
-    }
-    onItemsPatched();
   };
 
   const mergeUp = async () => {
@@ -86,7 +66,6 @@ export const ChapterDraftCard: React.FC<ChapterDraftCardProps> = ({
   };
 
   const toggleOpen = () => {
-    if (!open) setVersion((v) => v + 1); // mở lại -> lấy danh sách mới
     setOpen((o) => !o);
   };
 
@@ -135,7 +114,7 @@ export const ChapterDraftCard: React.FC<ChapterDraftCardProps> = ({
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
             {open ? "expand_less" : "expand_more"}
           </span>
-          {open ? "Ẩn danh sách" : "Xem danh sách"}
+          {open ? "Ẩn lịch học" : "Xem ngày học"}
         </button>
         {canMergeUp && index > 0 && (
           <button
@@ -152,18 +131,9 @@ export const ChapterDraftCard: React.FC<ChapterDraftCardProps> = ({
 
       {open && (
         <div className="flex flex-col gap-2">
-          {toggleError && (
-            <p role="alert" className="text-label-sm text-error">
-              Chưa lưu được: {toggleError}
-            </p>
-          )}
-          {items.loading ? (
-            <p className="text-body-sm text-on-surface-variant">Đang tải...</p>
-          ) : items.error ? (
-            <p className="text-body-sm text-error">{items.error}</p>
-          ) : (
-            <ChapterItemsList items={items.data ?? []} busy={busy} onToggle={toggle} />
-          )}
+            <ChapterDayCards pathId={pathId} chapter={chapter} chapters={path.chapters ?? []}
+              startDate={path.startDate} totalDays={path.totalDays} studyDays={path.studyDays}
+              draft disabled={busy} onChanged={onItemsPatched} reloadKey={`${reloadKey}:${layoutKey}`} />
         </div>
       )}
     </li>

@@ -15,13 +15,15 @@ public record ExtractionItemResponse(UUID id, String kind, int position, String 
                                      String pos, String meaningEn, String meaningVi, String level,
                                      Double levelConfidence, List<String> levelSources, int frequency,
                                      String example, String exampleVi, boolean selected,
-                                     List<Map<String, Object>> conflicts) {
+                                     List<Map<String, Object>> conflicts,
+                                     Integer chapterNo) {
 
     public static ExtractionItemResponse of(ExtractionItem i) {
         return new ExtractionItemResponse(i.getId(), i.getKind(), i.getPosition(), i.getTerm(), i.getSurface(),
                 i.getReading(), i.getReadingSegments(), i.getHanViet(), i.getPos(), i.getMeaningEn(),
                 i.getMeaningVi(), i.getLevel(), i.getLevelConfidence(), i.getLevelSources(), i.getFrequency(),
                 i.getExample(), i.getExampleVi(), i.isSelected(),
-                i.getConflicts() != null ? i.getConflicts() : List.of());
+                i.getConflicts() != null ? i.getConflicts() : List.of(),
+                i.getChapterNo());
     }
 }

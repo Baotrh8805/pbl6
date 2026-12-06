@@ -6,14 +6,36 @@ import { answerLang, normalizeTypedAnswer } from "../quizUtils";
  * Khối phản hồi một câu: chữ + biểu tượng (không chỉ dựa vào màu). Câu không phải nghĩa: đáp án là chữ Nhật (lang="ja");
  * câu gõ luôn hiện đáp án chuẩn (gõ "kaku" đúng vẫn nên thấy かく) và chuỗi đã chuẩn hoá khi sai; câu chia thể có câu ví dụ.
  */
-export const FeedbackBlock: React.FC<{ q: TypedQuizQuestion; feedback: TypedQuizFeedback; chosen: string | null }> = ({
-    q,
-    feedback,
-    chosen,
-}) => {
+export const FeedbackBlock: React.FC<{
+    q: TypedQuizQuestion;
+    feedback: TypedQuizFeedback;
+    chosen: string | null;
+    /** Khi đã hiển thị đủ 4 phương án ở màn xem lại, chỉ giữ giải thích & ví dụ để tránh lặp. */
+    compact?: boolean;
+}> = ({ q, feedback, chosen, compact = false }) => {
     const typing = q.inputMode === "typing";
     const lang = answerLang(q.type);
     const jaClass = lang ? "font-japanese" : "";
+    if (compact && !typing) {
+        if (!feedback.explanation && !feedback.example) return null;
+        return (
+            <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 px-3.5 py-2.5 text-xs text-slate-700 space-y-1.5">
+                {feedback.explanation && (
+                    <p lang="ja" className="text-on-surface-variant whitespace-pre-line">
+                        {feedback.explanation}
+                    </p>
+                )}
+                {feedback.example && (
+                    <p>
+                        <span className="font-semibold text-slate-800">Ví dụ: </span>
+                        <span lang="ja" className="font-japanese whitespace-pre-line">
+                            {feedback.example}
+                        </span>
+                    </p>
+                )}
+            </div>
+        );
+    }
     return (
         <div
             className={`rounded-2xl p-4 border shadow-xs ${

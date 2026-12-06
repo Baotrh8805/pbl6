@@ -3,9 +3,10 @@ import { dayKey } from "../lib/learningStats.ts";
 import { parseAttemptState } from "./studyService.ts";
 import type {
     ActivateLearningPathDto,
-    CreateLearningPathInput,
     CreateRemedialDto,
+    RemedialPreview,
     ExtractionItem,
+    ExtractionItemPatch,
     LearningPath,
     LearningPathPatch,
     QuizAttemptState,
@@ -24,38 +25,81 @@ const chapterUrl = (id: string, cid: string) => `${pathUrl(id)}/chapters/${encod
 const clientDate = () => dayKey(new Date());
 const dated = (date: string = clientDate()) => ({ params: { date } });
 
-/**
- * Tạo lộ trình: multipart với `file` HOẶC `text`, `days`, `title` nếu có, `options` dạng chuỗi JSON.
- * `startDate` luôn gửi (mặc định hôm nay theo máy khách) để ngày bắt đầu không phụ thuộc múi giờ server;
- * `dailyCap` / `studyDays` (2.0) chỉ gửi khi người dùng chọn, server dùng mặc định cấu hình.
- * Ghi đè Content-Type để trình duyệt tự gắn boundary (xem extractionService).
- */
-export const createLearningPath = async ({
-    file,
-    text,
-    days,
-    title,
-    startDate,
-    options,
-    dailyCap,
-    studyDays,
-}: CreateLearningPathInput): Promise<LearningPath> => {
-    const form = new FormData();
-    if (file) form.append("file", file, file.name);
-    else if (text != null) form.append("text", text);
-    form.append("days", String(days));
-    if (title) form.append("title", title);
-    form.append("startDate", startDate || clientDate());
-    if (dailyCap != null) form.append("dailyCap", String(dailyCap));
-    if (studyDays) form.append("studyDays", studyDays);
-    form.append("options", JSON.stringify(options));
-    return (
-        await apiClient.post<LearningPath>("/learning-paths", form, {
-            headers: { "Content-Type": "multipart/form-data" },
-            timeout: 60_000,
-        })
+export interface PathPlacement {
+    id: string;
+    chapterId: string;
+    term: string;
+    reading: string | null;
+    meaning: string | null;
+    dayIndex: number;
+    learned: boolean;
+}
+
+export const fetchPathPlacements = async (id: string): Promise<PathPlacement[]> =>
+    (await apiClient.get<PathPlacement[]>(`${pathUrl(id)}/placements`)).data;
+
+export const movePathCards = async (id: string, dto: { ids: string[]; chapterId?: string; dayIndex?: number }): Promise<LearningPath> =>
+    (await apiClient.post<LearningPath>(`${pathUrl(id)}/move-cards`, dto, dated())).data;
+
+export const reorderPathCards = async (id: string, dto: { ids: string[]; chapterId: string; dayIndex: number }): Promise<LearningPath> =>
+    (await apiClient.post<LearningPath>(`${pathUrl(id)}/reorder-cards`, dto, dated())).data;
+
+export const fetchChapterRepair = async (id: string): Promise<{ needed: boolean; chapterCount: number; cardCount: number; title: string }> =>
+    (await apiClient.get(`${pathUrl(id)}/chapter-repair`)).data;
+
+export const repairPathChapters = async (id: string): Promise<LearningPath> =>
+    (await apiClient.post<LearningPath>(`${pathUrl(id)}/chapter-repair`, undefined, { ...dated(), timeout: 60_000 })).data;
+
+export interface PathProgressHistory {
+    asOf: string;
+    total: number;
+    learned: number;
+    plannedByToday: number;
+    behind: number;
+    due: number;
+    remainingStudyDays: number;
+    newPerDayNeeded: number;
+    catchupPerDay: number;
+    days: { date: string; plannedNew: number; learnedNew: number; reviews: number; reviewedCards: number; again: number; cumulativePlanned: number; cumulativeLearned: number; reviewOnly?: boolean; reviewDue?: number }[];
+}
+export const fetchPathProgressHistory = async (id: string): Promise<PathProgressHistory> =>
+    (await apiClient.get<PathProgressHistory>(`${pathUrl(id)}/progress-history`, dated())).data;
+
+export interface CreateCurriculumCardInput {
+    term: string;
+    reading?: string | null;
+    meaning: string;
+    hanViet?: string | null;
+    level?: string | null;
+    dayIndex?: number | null;
+}
+
+export interface CreateCurriculumChapterInput {
+    title: string;
+    dayIndex: number;
+    cards: CreateCurriculumCardInput[];
+}
+
+export interface CreateCurriculumPathInput {
+    title?: string;
+    sourceName?: string;
+    totalDays?: number;
+    startDate?: string;
+    studyDays?: string;
+    dailyCap?: number;
+    chapters: CreateCurriculumChapterInput[];
+}
+
+export const createCurriculumLearningPath = async (
+    dto: CreateCurriculumPathInput
+): Promise<LearningPath> =>
+    (
+        await apiClient.post<LearningPath>(
+            "/learning-paths/curriculum",
+            dto,
+            { ...dated(), timeout: 90_000 }
+        )
     ).data;
-};
 
 /** Gửi kèm ngày của máy khách để `today` của từng lộ trình khớp với trang chi tiết (tránh lệch múi giờ). */
 export const fetchLearningPaths = async (date: string = clientDate()): Promise<LearningPath[]> =>
@@ -80,7 +124,7 @@ export const mergeChapterUp = async (id: string, cid: string): Promise<LearningP
 /** Chọn/bỏ chọn item của bản nháp; trả về toàn bộ item của job. */
 export const patchPathItems = async (
     id: string,
-    patches: { id: string; selected: boolean }[]
+    patches: ExtractionItemPatch[]
 ): Promise<ExtractionItem[]> =>
     (await apiClient.patch<ExtractionItem[]>(`${pathUrl(id)}/items`, patches, dated())).data;
 
@@ -150,10 +194,13 @@ export const fetchTodaySummary = async (date: string = clientDate()): Promise<To
 
 /**
  * Lộ trình bổ khuyết từ điểm yếu (spec §3.8): 201 lộ trình ACTIVE (sourceType "remedial", bộ thẻ clone theo nhóm) — server
- * clone thẻ nên timeout dài như activate; 409 kèm message khi chưa đủ 8 thẻ yếu (hiện nguyên message cho người dùng).
+ * clone thẻ nên timeout dài như activate; 409 kèm message khi không có thẻ yếu phù hợp (hiện nguyên message cho người dùng).
  */
-export const createRemedialPath = async (dto: CreateRemedialDto): Promise<LearningPath> =>
-    (await apiClient.post<LearningPath>("/learning-paths/remedial", dto, { ...dated(), timeout: 60_000 })).data;
+export const createRemedialPath = async (dto: CreateRemedialDto, date?: string): Promise<LearningPath> =>
+    (await apiClient.post<LearningPath>("/learning-paths/remedial", dto, { ...dated(date), timeout: 60_000 })).data;
+
+export const previewRemedialPath = async (dto: CreateRemedialDto): Promise<RemedialPreview> =>
+    (await apiClient.post<RemedialPreview>("/learning-paths/remedial/preview", dto, { ...dated(), timeout: 60_000 })).data;
 
 /**
  * F2 (hợp đồng đợt 2 §5): đối chiếu lại các mục của lộ trình với nguồn tri thức chuẩn ACTIVE (ai-service

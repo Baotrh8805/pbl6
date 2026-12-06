@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useCopyToClipboard } from "@/lib/clipboard";
 import { canSpeak, speakJa } from "@/lib/speech";
@@ -6,6 +6,7 @@ import { translateText } from "@/services/dictionaryService";
 import type { DictKey, DictTranslateDirection, DictTranslateToken, DictTranslation } from "@/types/dictionary.types";
 import { jlptChipClass, tokenMeaning, translateDirectionLabel, translateStateNote } from "../dictUtils";
 import { DictPopover } from "./DictQuickLookup";
+import { scheduleTranslationRequest } from "../translationRequest";
 
 const DIRECTIONS: { key: DictTranslateDirection; label: string }[] = [
   { key: "auto", label: "Tự nhận" },
@@ -83,9 +84,9 @@ const TokenRow: React.FC<{ t: DictTranslateToken; onPick: (key: DictKey) => void
         )}
         {t.jlpt && <span className={`text-[11px] px-1 rounded font-semibold ${jlptChipClass(t.jlpt)}`}>{t.jlpt}</span>}
       </div>
-      <div className="text-xs text-on-surface-variant">
+      <div className="flex flex-col gap-0.5 text-xs text-on-surface-variant">
         {t.reading && <span lang="ja">{t.reading}</span>}
-        {t.romaji && <span className="ml-1.5">{t.romaji}</span>}
+        {t.romaji && <span>{t.romaji}</span>}
         {t.posVi && <span className="block">{t.posVi}</span>}
       </div>
       <div className="col-span-2 sm:col-span-1 text-body-sm text-on-surface">
@@ -104,23 +105,16 @@ const TranslationResult: React.FC<{ r: DictTranslation; onOpen: (key: DictKey) =
   const note = translateStateNote(r.state, r.aiLeft, r.aiLimit, r.engine);
   const words = r.tokens.filter((t) => !t.symbol);
   const analysisTitle = r.direction === "ja-vi" ? "Phân tích câu gốc" : "Phân tích câu tiếng Nhật";
+  const translatedTokensMatch = r.direction === "vi-ja" && r.tokens.length > 0
+    && r.tokens.map((token) => token.surface).join("") === r.translation;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
         <span className="inline-flex items-center gap-2">
           <span className="font-semibold text-on-surface">{translateDirectionLabel(r.direction)}</span>
-          {r.cached && <span title="Câu này đã được dịch trước đó, lấy từ bộ nhớ dịch chung">· từ bộ nhớ dịch</span>}
-          {r.engine === "local" && (
-            <span className="px-1.5 rounded-full bg-surface-container text-on-surface-variant">HY-MT Nhật ↔ Việt</span>
-          )}
-          {r.engine === "offline" && (
-            <span className="px-1.5 rounded-full bg-surface-container text-on-surface-variant" title="Dịch bằng mô hình chạy trên máy chủ, không dùng AI trực tuyến">
-              dịch máy offline
-            </span>
-          )}
         </span>
-        {r.engine !== "local" && r.aiLimit > 0 && <span>Còn {r.aiLeft}/{r.aiLimit} lượt dịch AI trong giờ này</span>}
+        {r.engine !== "local" && r.aiLimit > 0 && <span>Còn {r.aiLeft}/{r.aiLimit} lượt dịch nâng cao trong giờ này</span>}
       </div>
 
       {note && (
@@ -132,9 +126,16 @@ const TranslationResult: React.FC<{ r: DictTranslation; onOpen: (key: DictKey) =
       {r.translation && (
         <section aria-label="Bản dịch" className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-4 sm:p-5 flex flex-col gap-2">
           <div className="flex items-start gap-2">
-            <p lang={targetLang} className="flex-1 min-w-0 text-title-md sm:text-headline-sm text-on-surface whitespace-pre-line">
-              {r.translation}
+            <div className="flex-1 min-w-0">
+            <p lang={targetLang} className="text-title-md sm:text-headline-sm leading-snug text-on-surface whitespace-pre-line">
+              {translatedTokensMatch
+                ? r.tokens.map((token) => <React.Fragment key={token.i}><RubyText token={token} /></React.Fragment>)
+                : r.translation}
             </p>
+            {r.direction === "vi-ja" && r.romaji && (
+              <p className="mt-1 text-body-sm leading-snug text-on-surface-variant">{r.romaji}</p>
+            )}
+            </div>
             <div className="shrink-0 flex items-center gap-1">
               {targetLang === "ja" && canSpeak && (
                 <button
@@ -158,12 +159,11 @@ const TranslationResult: React.FC<{ r: DictTranslation; onOpen: (key: DictKey) =
               </button>
             </div>
           </div>
-          {r.direction === "vi-ja" && (r.reading || r.romaji) && (
+          {r.direction === "vi-ja" && (
             <div className="text-body-sm text-on-surface-variant flex flex-col gap-0.5">
-              {r.reading && <span lang="ja">{r.reading}</span>}
-              {r.romaji && <span>{r.romaji}</span>}
+              <p lang="vi" className="mt-1 text-body-md text-on-surface whitespace-pre-line">{r.source}</p>
               {r.readingAgrees === false && (
-                <span className="text-xs">Cách đọc do AI ghi chưa khớp với bộ tách từ, hãy đối chiếu phần phân tích bên dưới.</span>
+                <span className="text-xs">Cách đọc có thể chưa chính xác, hãy đối chiếu phần phân tích bên dưới.</span>
               )}
             </div>
           )}
@@ -247,42 +247,43 @@ export const TranslationPanel: React.FC<{
   direction: DictTranslateDirection;
   attempt: number;
   onRetry: () => void;
+  onPendingChange?: (pending: boolean) => void;
   onOpen: (key: DictKey) => void;
-}> = ({ text, direction, attempt, onRetry, onOpen }) => {
+}> = ({ text, direction, attempt, onRetry, onPendingChange, onOpen }) => {
   const key = text ? `${direction}|${text}` : "";
   const [res, setRes] = useState<{ key: string; attempt: number; data?: DictTranslation; error?: boolean }>({ key: "", attempt: 0 });
-  const abortRef = useRef<AbortController | null>(null);
-
   useEffect(() => {
     if (!key) return;
-    abortRef.current?.abort();
-    const ctl = new AbortController();
-    abortRef.current = ctl;
     const [d, ...rest] = key.split("|");
-    translateText(rest.join("|"), d as DictTranslateDirection, ctl.signal)
-      .then((r) => !ctl.signal.aborted && setRes({ key, attempt, data: r }))
-      .catch(() => !ctl.signal.aborted && setRes({ key, attempt, error: true }));
-    return () => ctl.abort();
+    return scheduleTranslationRequest((signal) => {
+      translateText(rest.join("|"), d as DictTranslateDirection, signal)
+        .then((r) => !signal.aborted && setRes({ key, attempt, data: r }))
+        .catch(() => !signal.aborted && setRes({ key, attempt, error: true }));
+    });
   }, [key, attempt]);
 
   const current = key && res.key === key && res.attempt === attempt ? res : null;
   const result = current?.data ?? null;
   const error = current?.error ?? null;
   const loading = !!key && !current;
+  useEffect(() => {
+    onPendingChange?.(loading);
+    return () => onPendingChange?.(false);
+  }, [loading, onPendingChange]);
   if (!key) return null;
 
   return (
     <div className="flex flex-col gap-3">
       {loading && (
         <div aria-busy="true" className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-5 animate-pulse">
-          <p role="status" className="mb-3 text-body-sm text-on-surface-variant">Đang dịch bằng HY-MT… Lần đầu có thể lâu hơn do cần nạp model.</p>
+          <p role="status" className="mb-3 text-body-sm text-on-surface-variant">Đang dịch...</p>
           <span className="block h-6 w-3/4 rounded bg-surface-container-high" />
           <span className="block mt-3 h-4 w-1/2 rounded bg-surface-container" />
         </div>
       )}
       {error && (
         <div role="status" className="flex flex-wrap items-center gap-3 text-body-sm text-on-surface rounded-xl bg-surface-container-low px-4 py-3">
-          <span className="flex-1 min-w-0">Chưa dịch được lúc này, có thể do mạng chập chờn hoặc máy chủ đang khởi động. Đợi vài giây rồi thử lại nhé.</span>
+          <span className="flex-1 min-w-0">Chưa dịch được lúc này. Đợi vài giây rồi thử lại nhé.</span>
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
             Thử lại
           </Button>
@@ -291,7 +292,7 @@ export const TranslationPanel: React.FC<{
       {result && <TranslationResult r={result} onOpen={onOpen} />}
       {result && (
         <p className="text-[11px] text-on-surface-variant">
-          Bản dịch do model HY-MT tạo trên máy chủ và có thể sai nghĩa, nhất là câu dài hoặc thành ngữ. Mỗi lần dịch đều chạy model; kết quả không được lưu vào bộ nhớ dịch chung.
+          Bản dịch tự động chỉ mang tính tham khảo, nhất là với câu dài hoặc thành ngữ.
         </p>
       )}
     </div>

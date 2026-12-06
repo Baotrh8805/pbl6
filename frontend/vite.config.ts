@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: Number(process.env.FE_PORT ?? 5173),
     proxy: {
       '/api': {
         target: `http://localhost:${process.env.BE_PORT ?? 8080}`,

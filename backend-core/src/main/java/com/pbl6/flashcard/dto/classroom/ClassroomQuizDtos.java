@@ -9,6 +9,27 @@ import java.util.UUID;
 
 public class ClassroomQuizDtos {
 
+    public record CustomQuestionDto(
+            String id,
+            String cardId,
+            String questionType,
+            @NotBlank(message = "Nội dung câu hỏi không được để trống") String prompt,
+            String reading,
+            List<String> options,
+            Integer correctIndex,
+            String explanation,
+            Integer points
+    ) {}
+
+    public record QuizPreviewRequest(
+            Long lessonId,
+            String scopeType,
+            Integer questionCount,
+            List<String> deckIds,
+            List<String> extraDeckIds,
+            String cardRange
+    ) {}
+
     public record CreateClassroomQuizRequest(
             Long lessonId,
             @NotBlank(message = "Tiêu đề bài kiểm tra không được để trống") String title,
@@ -16,7 +37,14 @@ public class ClassroomQuizDtos {
             Integer durationMinutes,
             Integer questionCount,
             List<String> deckIds,
-            String cardRange
+            String cardRange,
+            String scopeType,
+            Long requiredLessonId,
+            List<String> extraDeckIds,
+            String sourceType,
+            List<CustomQuestionDto> questions,
+            Boolean shuffleOptions,
+            Boolean shuffleQuestions
     ) {}
 
     public record ClassroomQuizResponse(
@@ -33,7 +61,16 @@ public class ClassroomQuizDtos {
             Boolean isPublished,
             Instant createdAt,
             Integer myLatestScore,
-            Long submissionCount
+            Long submissionCount,
+            String scopeType,
+            Long requiredLessonId,
+            String requiredLessonTitle,
+            Boolean isLockedForUser,
+            List<String> extraDeckIds,
+            String sourceType,
+            Boolean shuffleOptions,
+            Boolean shuffleQuestions,
+            List<CustomQuestionDto> questions
     ) {}
 
     public record QuestionItemDto(

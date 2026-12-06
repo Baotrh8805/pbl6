@@ -61,7 +61,7 @@ class IPlusOneIT extends IntegrationTest {
     @BeforeEach
     void stubAi() throws Exception {
         Mockito.reset(ai, contentAi);
-        Mockito.when(ai.extractText(any(), any(), any(), any(), any())).thenAnswer(inv ->
+        Mockito.when(ai.extractText(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv ->
                 new AiDtos.TextResult(inv.getArgument(2), Map.of("engine", "text", "pages", 1), List.of()));
         Mockito.when(ai.analyze(anyString(), any(), any())).thenReturn(new AiDtos.AnalyzeResult(List.of(
                 new AiDtos.Item("vocab", 1, "毎日", "毎日", "まいにち", null, null, "名詞", "every day", "mỗi ngày", "N5", 1.0,

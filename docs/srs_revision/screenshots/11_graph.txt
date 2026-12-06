@@ -1,0 +1,201 @@
+NihonGen AI
+notifications
+1
+local_fire_department
+0 Ngày
+N5 - Nhập Môn
+arrow_drop_down
+Giáo viên minh họa
+Target JLPT N5
+GH
+BẢN THÂN & HỌC TẬP
+Cá nhân
+dashboard
+Tổng Quan
+style
+Bộ Thẻ Của Tôi
+8 mới
+folder
+Thư Mục Học
+document_scanner
+Bóc Tách AI
+LUYỆN THI & THỬ THÁCH
+Luyện thi
+alt_route
+Lộ Trình Học Tập
+school
+Lớp Học
+quiz
+Phòng Thi Quiz
+CỘNG ĐỒNG & KHÁM PHÁ
+Cộng đồng
+auto_stories
+Thư Viện Cộng Đồng
+10 bộ
+menu_book
+Từ Điển
+account_tree
+Sơ Đồ Chữ Hán
+G
+Giáo viên minh họa
+Trang cá nhân • N5
+chevron_right
+account_tree
+Sơ đồ chữ Hán & Đồ thị tri thức
+
+Trực quan hóa cấu tạo chữ Hán, họ chữ cùng chỉ âm và mạng lưới từ ghép liên đới.
+
+account_tree
+Cấu tạo
+hub
+Từ ghép
+Vẽ sơ đồ
+Thử nhanh:
+学生
+時
+寺
+青
+生
+THỜI
+THANH
+học sinh
+
+Sơ đồ của 時: 9 chữ
+
+add
+remove
+fit_screen
+bộ
+chỉ âm
+cùng phần chỉ âm
+chỉ âm
+cùng phần chỉ âm
+cùng phần chỉ âm
+chỉ âm
+chỉ âm
+時
+THỜI
+日
+NHẬT
+寺
+TỰ
++
+待
+ĐÃI
++
+持
+TRÌ
++
+特
+ĐẶC
++
+等
+ĐẲNG
++
+詩
+THI
++
+侍
+THỊ
++
+9 chữ trên sơ đồ
+· bấm chữ xem chi tiết · bấm dấu + để mở liên kết
+unfold_more
+Mở thêm 1 tầng
+unfold_less
+Thu gọn
+Chú thích:
+chữ đang xét
+thành phần cấu tạo
+chữ cùng họ chỉ âm
+chỉ âm
+nét đứt: cùng phần chỉ âm nhưng đọc khác, hoặc chỉ âm đoán (?)
+bộ
+thành phần khác
+時
+THỜI
+N5
+10 nét
+
+time, season; era, age, period
+
+Tra chữ này
+arrow_forward
+Âm On
+ジ、シ
+Âm Kun
+とき、これ、ときに
+Bộ thủ
+日 nhật (mặt trời, ngày) · bộ 72
+Cấu tạo
+日
+NHẬT · bộ
++
+寺
+TỰ · chỉ âm
+=
+時
+Từ có chữ (12)
+Vẽ sơ đồ từ ghép
+時じ
+THỜI
+(lượng từ) giờ (chỉ thời điểm)
+N5
+playlist_add
+時間じかん
+THỜI GIAN
+thời gian; giờ
+N5
+playlist_add
+時計とけい
+THỜI KẾ
+đồng hồ
+N5
+playlist_add
+時々ときどき
+THỜI THỜI
+thỉnh thoảng, đôi khi
+N5
+playlist_add
+時代じだい
+THỜI ĐẠI
+thời đại, thời kỳ, thời
+N4
+playlist_add
+時期じき
+THỜI KỲ
+thời kỳ, thời điểm, mùa
+N3
+playlist_add
+当時とうじ
+ĐƯƠNG THỜI
+lúc bấy giờ, khi đó, hồi đó
+N3
+playlist_add
+一時いちじ
+NHẤT THỜI
+nhất thời, tạm thời; có một dạo, một thời; cùng một lúc; một giờ
+N3
+playlist_add
+同時どうじ
+ĐỒNG THỜI
+đồng thời, cùng lúc
+N3
+playlist_add
+時刻じこく
+THỜI KHẮC
+thời khắc, giờ (chính xác)
+N3
+playlist_add
+日時にちじ
+NHẬT THỜI
+ngày giờ
+N2
+playlist_add
+臨時りんじ
+LÂM THỜI
+tạm thời, lâm thời; đặc biệt, bất thường
+N2
+playlist_add
+
+Dữ liệu cấu tạo và phần chỉ âm từ KanjiVG (© Ulrich Apel, CC BY-SA 3.0); âm đọc, bộ thủ từ Unihan; từ ghép từ danh sách JLPT và JMdict (EDRDG). Nguồn và giấy phép

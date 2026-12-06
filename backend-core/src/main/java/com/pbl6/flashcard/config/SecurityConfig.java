@@ -17,6 +17,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -69,6 +70,7 @@ public class SecurityConfig {
                                 new org.springframework.security.web.header.writers.StaticHeadersWriter(
                                         "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"))))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/api/public/community-stats").permitAll()
                         // Chỉ login/register là công khai. /me, /profile, /password, /jlpt-level thao
                         // tác
                         // trên tài khoản đang đăng nhập -> phải có token, thiếu token là 401 chứ không

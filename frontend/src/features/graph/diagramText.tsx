@@ -9,10 +9,6 @@ export const wordHref = (key: string | null, term: string) =>
 export const meaningOf = (x: { meaningVi?: string | null; meaningEn?: string | null }): React.ReactNode =>
   x.meaningVi ? (
     <span className="text-on-surface">{x.meaningVi}</span>
-  ) : x.meaningEn ? (
-    <span className="text-on-surface-variant" title="Chưa có nghĩa tiếng Việt, hiện nghĩa tiếng Anh">
-      {x.meaningEn}
-    </span>
   ) : (
-    <span className="text-outline">Chưa có nghĩa</span>
+    <span className="text-outline">Không tải được nghĩa tiếng Việt.</span>
   );

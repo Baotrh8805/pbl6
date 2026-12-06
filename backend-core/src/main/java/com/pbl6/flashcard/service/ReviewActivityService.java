@@ -26,7 +26,7 @@ import java.util.Map;
 /**
  * Dashboard cá nhân (hợp đồng đợt 2 §7, A5): heatmap lượt ôn / quiz theo ngày, chuỗi ngày học, các con số tổng. "Ngày" là ngày
  * theo múi giờ của người dùng (?tz=, mặc định múi giờ ứng dụng) — 23:30 ở Hà Nội và 00:30 hôm sau là hai ngày khác nhau dù cùng
- * một ngày UTC. Mọi đếm gộp sẵn ở DB (3 câu SQL), Java chỉ lấp ngày trống và tính chuỗi ({@link ActivityStreaks}).
+ * một ngày UTC. Mọi đếm gộp sẵn ở DB, Java chỉ lấp ngày trống và tính chuỗi ({@link ActivityStreaks}).
  */
 @Service
 public class ReviewActivityService {
@@ -56,6 +56,16 @@ public class ReviewActivityService {
     }
 
     @Transactional(readOnly = true)
+    public List<ActivityResponse.ReviewedCard> reviewedCards(Long uid, LocalDate day, ZoneId zone) {
+        return reviews.reviewedCards(uid, day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant())
+                .stream().map(row -> new ActivityResponse.ReviewedCard(
+                        row.getCardId(), row.getDeckId(), row.getDeckTitle(),
+                        row.getTerm(), row.getReading(), row.getMeaning(), row.getReviews(),
+                        row.getAgainCount(), row.getHardCount(), row.getGoodCount(), row.getEasyCount(),
+                        row.getLastGrade(), row.getReactionMs())).toList();
+    }
+
+    @Transactional(readOnly = true)
     public ActivityResponse activity(Long uid, int days, ZoneId zone) {
         return activity(uid, days, zone, Instant.now());
     }
@@ -67,12 +77,21 @@ public class ReviewActivityService {
         String sqlZone = sqlZone(zone);
 
         Map<LocalDate, ActivityDay> byDay = new HashMap<>();
+        Map<LocalDate, List<ActivityResponse.DeckReview>> decksByDay = new HashMap<>();
         List<ActiveDay> active;
         try {
             for (ActivityDay d : reviews.activityByDay(uid, from.atStartOfDay(zone).toInstant(), sqlZone)) {
                 byDay.put(d.getDay().toLocalDate(), d);
             }
             active = reviews.activeDays(uid, sqlZone);
+            for (var row : reviews.reviewedDecksByDay(uid, from.atStartOfDay(zone).toInstant(), sqlZone)) {
+                decksByDay.computeIfAbsent(row.getDay().toLocalDate(), ignored -> new ArrayList<>())
+                        .add(new ActivityResponse.DeckReview(
+                                row.getDeckId(), row.getDeckTitle(),
+                                row.getWords(), row.getReviews(), row.getNewWords(),
+                                row.getAgainCount(), row.getHardCount(), row.getGoodCount(), row.getEasyCount(),
+                                row.getDurationMs()));
+            }
         } catch (DataAccessException e) {
             if (e.getMostSpecificCause() instanceof SQLException sql && PG_INVALID_PARAMETER.equals(sql.getSQLState())) {
                 throw invalidZone(zone.getId());
@@ -83,7 +102,10 @@ public class ReviewActivityService {
         List<ActivityResponse.Day> series = new ArrayList<>(window);
         for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {
             ActivityDay row = byDay.get(d);
-            series.add(new ActivityResponse.Day(d, row == null ? 0 : row.getReviews(), row == null ? 0 : row.getQuizzes()));
+            List<ActivityResponse.DeckReview> deckRows = decksByDay.getOrDefault(d, List.of());
+            series.add(new ActivityResponse.Day(d, row == null ? 0 : row.getReviews(), row == null ? 0 : row.getQuizzes(),
+                    deckRows.stream().mapToLong(ActivityResponse.DeckReview::words).sum(),
+                    deckRows.stream().mapToLong(ActivityResponse.DeckReview::newWords).sum(), deckRows));
         }
         List<LocalDate> activeDays = new ArrayList<>(active.size());
         for (ActiveDay a : active) activeDays.add(a.getDay().toLocalDate());

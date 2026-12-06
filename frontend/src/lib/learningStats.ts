@@ -25,9 +25,9 @@ export interface LearningStats {
     newCards: number;
     /** Số bộ thẻ có thẻ đã học đến hạn (badge "N bộ cần ôn", danh sách ?filter=due; rà soát 27/10). */
     dueDecks: number;
-    /** Lượt ôn hôm nay (server: mỗi lần chấm một lượt; suy luận: thẻ có lần chấm gần nhất hôm nay). */
+    /** Số thẻ khác nhau đã học/ôn hôm nay (API cũ dùng số lần chấm nếu chưa có thống kê từ). */
     reviewedToday: number;
-    /** Lượt ôn theo ngày, 7 phần tử từ 6 ngày trước tới hôm nay. */
+    /** Số từ đã học/ôn mỗi ngày, 7 phần tử từ 6 ngày trước tới hôm nay. */
     reviewsLast7Days: number[];
     /** Tổng câu đúng / tổng câu (%), null khi chưa thi lần nào. */
     quizAccuracy: number | null;
@@ -36,6 +36,7 @@ export interface LearningStats {
     lastQuizPct: number | null;
     currentStreak: number;
     maxStreak: number;
+    studiedToday: boolean;
     /** "server" = chuỗi ngày / lượt ôn lấy từ nhật ký ôn (/reviews/activity); "inferred" = suy ngược từ lịch ôn (cận dưới). */
     activitySource: "server" | "inferred";
 }
@@ -94,6 +95,9 @@ export const calcQuizAccuracy = (results: QuizResult[]): number | null => {
 // ---- /reviews/activity (A5) ----------------------------------------------------------------------------------------
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Distinct cards per day; old API versions can derive this from the deck breakdown. */
+export const activityWords = (day: ActivityDay | undefined): number =>
+    day?.words ?? day?.reviewedDecks?.reduce((sum, deck) => sum + deck.words, 0) ?? day?.reviews ?? 0;
 const nonNegInt = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
 
@@ -112,6 +116,41 @@ export function parseReviewActivity(raw: unknown): ReviewActivity | null {
         const prev = byDay.get(d.day) ?? { day: d.day, reviews: 0, quizzes: 0 };
         prev.reviews += nonNegInt(d.reviews) ?? 0;
         prev.quizzes += nonNegInt(d.quizzes) ?? 0;
+        const words = nonNegInt(d.words);
+        const newWords = nonNegInt(d.newWords);
+        if (words !== null) prev.words = (prev.words ?? 0) + words;
+        if (newWords !== null) prev.newWords = (prev.newWords ?? 0) + newWords;
+        if (Array.isArray(d.reviewedDecks)) {
+            prev.reviewedDecks ??= [];
+            for (const entry of d.reviewedDecks) {
+                if (!entry || typeof entry !== "object") continue;
+                const deck = entry as Record<string, unknown>;
+                const words = nonNegInt(deck.words);
+                const reviews = nonNegInt(deck.reviews);
+                if (typeof deck.deckId !== "string" || !deck.deckId.trim()
+                    || typeof deck.deckTitle !== "string" || !deck.deckTitle.trim()
+                    || words === null || reviews === null) continue;
+                const item: import("../types/learner.types.ts").DeckReviewActivity = {
+                    deckId: deck.deckId,
+                    deckTitle: deck.deckTitle,
+                    words,
+                    reviews,
+                };
+                const newWords = nonNegInt(deck.newWords);
+                if (newWords !== null) item.newWords = newWords;
+                const againCount = nonNegInt(deck.againCount);
+                if (againCount !== null) item.againCount = againCount;
+                const hardCount = nonNegInt(deck.hardCount);
+                if (hardCount !== null) item.hardCount = hardCount;
+                const goodCount = nonNegInt(deck.goodCount);
+                if (goodCount !== null) item.goodCount = goodCount;
+                const easyCount = nonNegInt(deck.easyCount);
+                if (easyCount !== null) item.easyCount = easyCount;
+                const durationMs = nonNegInt(deck.durationMs);
+                if (durationMs !== null) item.durationMs = durationMs;
+                prev.reviewedDecks.push(item);
+            }
+        }
         byDay.set(d.day, prev);
     }
     const activity: ReviewActivity = {
@@ -188,10 +227,12 @@ export const calcLearningStats = (
 
     let streaks = calcStreaks(activeDays, now);
     let last7Counts = reviewsLast7Days;
+    let studiedToday = activeDays.has(last7[6]);
     if (activity) {
         streaks = streaksFromActivity(activity, now);
-        const reviewsByDay = new Map(activity.days.map((d) => [d.day, d.reviews]));
+        const reviewsByDay = new Map(activity.days.map((d) => [d.day, activityWords(d)]));
         last7Counts = last7.map((k) => reviewsByDay.get(k) ?? 0);
+        studiedToday = activity.days.some((d) => d.day === last7[6] && d.reviews + d.quizzes > 0);
     }
     const dueToday = activity?.dueToday ?? localDue;
     const newCards = activity?.newCards ?? localNew;
@@ -211,6 +252,7 @@ export const calcLearningStats = (
         lastQuizPct: latest && latest.total > 0 ? Math.round((latest.score / latest.total) * 100) : null,
         currentStreak: streaks.current,
         maxStreak: streaks.max,
+        studiedToday,
         activitySource: activity ? "server" : "inferred",
     };
 };
@@ -229,5 +271,6 @@ export const EMPTY_STATS: LearningStats = {
     lastQuizPct: null,
     currentStreak: 0,
     maxStreak: 0,
+    studiedToday: false,
     activitySource: "inferred",
 };

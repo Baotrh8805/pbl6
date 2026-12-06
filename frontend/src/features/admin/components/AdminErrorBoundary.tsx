@@ -6,18 +6,18 @@ interface AdminErrorBoundaryProps {
 
 interface AdminErrorBoundaryState {
   failed: boolean;
+  error?: Error;
 }
 
-/**
- * Chặn lỗi render của một trang / widget admin để không gỡ cả khung quản trị (header, thanh bên) thành trang trắng —
- * như lỗi TDZ trong useGsap từng làm /admin trống hoàn toàn. Nơi dùng đặt key theo đường dẫn: chuyển trang là dựng lại
- * từ đầu. React vẫn tự ghi lỗi ra console nên ở đây không log thêm.
- */
 export class AdminErrorBoundary extends React.Component<AdminErrorBoundaryProps, AdminErrorBoundaryState> {
   state: AdminErrorBoundaryState = { failed: false };
 
-  static getDerivedStateFromError(): AdminErrorBoundaryState {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error): AdminErrorBoundaryState {
+    return { failed: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
+    console.error("AdminErrorBoundary caught error:", error, errorInfo);
   }
 
   render(): React.ReactNode {
@@ -33,10 +33,18 @@ export class AdminErrorBoundary extends React.Component<AdminErrorBoundaryProps,
           </span>
           Trang này gặp lỗi khi hiển thị.
         </p>
+        {this.state.error && (
+          <div className="w-full p-3 rounded-xl bg-error/10 border border-error/20 font-mono text-body-xs text-error space-y-1 overflow-x-auto">
+            <div className="font-bold">{this.state.error.name}: {this.state.error.message}</div>
+            {this.state.error.stack && (
+              <pre className="text-[11px] whitespace-pre-wrap opacity-80">{this.state.error.stack}</pre>
+            )}
+          </div>
+        )}
         <p className="text-on-surface-variant">Các mục khác trong thanh bên vẫn dùng được. Bạn có thể thử hiển thị lại.</p>
         <button
           type="button"
-          onClick={() => this.setState({ failed: false })}
+          onClick={() => this.setState({ failed: false, error: undefined })}
           className="underline font-semibold cursor-pointer text-primary"
         >
           Thử lại

@@ -1,0 +1,351 @@
+{
+  "id": "e6bd3e02-de0e-4419-8cc0-f751ffbd7c4b",
+  "title": "Lộ trình N5 — Hai nhóm từ cơ bản",
+  "status": "ACTIVE",
+  "sourceType": "text",
+  "totalDays": 7,
+  "startDate": "2026-11-09",
+  "chaptersDetected": true,
+  "jobId": "4737e4e0-9e07-433e-a180-bebf1fe70228",
+  "folderId": "78fa6f9a-7e33-4880-ad06-3b8c50e69796",
+  "createdAt": "2026-11-09T10:02:28.945660Z",
+  "activatedAt": "2026-11-09T10:02:33.312078Z",
+  "job": {
+    "status": "DONE",
+    "stage": "DONE",
+    "stats": {
+      "vocab": 8,
+      "layout": "list",
+      "tokens": 8,
+      "byLevel": {
+        "N1": 0,
+        "N2": 0,
+        "N3": 0,
+        "N4": 0,
+        "N5": 8,
+        "unknown": 0
+      },
+      "grammar": 0,
+      "chapters": [
+        {
+          "index": 1,
+          "title": "第1課 学校",
+          "vocab": 4,
+          "grammar": 0
+        },
+        {
+          "index": 2,
+          "title": "第2課 毎日の生活",
+          "vocab": 4,
+          "grammar": 0
+        }
+      ],
+      "enriched": false,
+      "levelPct": {
+        "N1": 0,
+        "N2": 0,
+        "N3": 0,
+        "N4": 0,
+        "N5": 100
+      },
+      "conflicts": 0,
+      "sentences": 8,
+      "byLevelAll": {
+        "N1": 0,
+        "N2": 0,
+        "N3": 0,
+        "N4": 0,
+        "N5": 8,
+        "unknown": 0
+      },
+      "overallRule": "cumulative80",
+      "overallLevel": null,
+      "capPerChapter": [
+        {
+          "cap": 4,
+          "kept": 4,
+          "index": 1,
+          "candidates": 4
+        },
+        {
+          "cap": 4,
+          "kept": 4,
+          "index": 2,
+          "candidates": 4
+        }
+      ],
+      "byLevelAllVocab": {
+        "N1": 0,
+        "N2": 0,
+        "N3": 0,
+        "N4": 0,
+        "N5": 8,
+        "unknown": 0
+      },
+      "skippedSections": [],
+      "chaptersDetected": true,
+      "conflictsByField": {
+        "level": 0,
+        "grammar": 0,
+        "meaning": 0,
+        "reading": 0,
+        "furigana": 0
+      },
+      "byLevelAllGrammar": {
+        "N1": 0,
+        "N2": 0,
+        "N3": 0,
+        "N4": 0,
+        "N5": 0,
+        "unknown": 0
+      }
+    }
+  },
+  "chapters": [
+    {
+      "id": "fb74e29d-4fa7-4478-bfcb-09d7d9917cb0",
+      "position": 1,
+      "title": "第1課 学校",
+      "deckId": "ba82b991-cc13-42cd-a7a6-5908346d18ae",
+      "deckDeleted": false,
+      "cardCount": 4,
+      "vocabCount": 4,
+      "grammarCount": 0,
+      "dayFrom": 1,
+      "dayTo": 2,
+      "perDay": 2,
+      "learned": 0,
+      "mastered": 0,
+      "state": "current"
+    },
+    {
+      "id": "2625f65f-7071-4bbb-93a6-e184b45c7c9e",
+      "position": 2,
+      "title": "第2課 毎日の生活",
+      "deckId": "f7ed991f-d5e7-451f-aa05-18c70ca01259",
+      "deckDeleted": false,
+      "cardCount": 4,
+      "vocabCount": 4,
+      "grammarCount": 0,
+      "dayFrom": 3,
+      "dayTo": 6,
+      "perDay": 1,
+      "learned": 0,
+      "mastered": 0,
+      "state": "locked"
+    }
+  ],
+  "today": {
+    "date": "2026-11-09",
+    "dayIndex": 1,
+    "state": "during",
+    "tasks": [
+      {
+        "chapterId": "fb74e29d-4fa7-4478-bfcb-09d7d9917cb0",
+        "chapterTitle": "第1課 学校",
+        "deckId": "ba82b991-cc13-42cd-a7a6-5908346d18ae",
+        "fromPos": 1,
+        "toPos": 2,
+        "count": 2,
+        "cardIds": [
+          "200eebef-08cb-45d5-895d-bff1c4a23635",
+          "774ceaa8-24d7-4c53-8d3b-b2cc40c6e127"
+        ]
+      }
+    ],
+    "newCount": 2,
+    "dueCount": 0,
+    "behindCount": 0
+  },
+  "days": [
+    {
+      "dayIndex": 1,
+      "date": "2026-11-09",
+      "tasks": [
+        {
+          "chapterId": "fb74e29d-4fa7-4478-bfcb-09d7d9917cb0",
+          "chapterTitle": "第1課 学校",
+          "deckId": "ba82b991-cc13-42cd-a7a6-5908346d18ae",
+          "fromPos": 1,
+          "toPos": 2,
+          "count": 2,
+          "cardIds": [
+            "200eebef-08cb-45d5-895d-bff1c4a23635",
+            "774ceaa8-24d7-4c53-8d3b-b2cc40c6e127"
+          ]
+        }
+      ]
+    },
+    {
+      "dayIndex": 2,
+      "date": "2026-11-10",
+      "tasks": [
+        {
+          "chapterId": "fb74e29d-4fa7-4478-bfcb-09d7d9917cb0",
+          "chapterTitle": "第1課 学校",
+          "deckId": "ba82b991-cc13-42cd-a7a6-5908346d18ae",
+          "fromPos": 3,
+          "toPos": 4,
+          "count": 2,
+          "cardIds": [
+            "c8241f87-592a-4ed8-aaab-3c41b78b2bbc",
+            "700f8926-4343-4d47-9d8b-58486f470e67"
+          ]
+        }
+      ]
+    },
+    {
+      "dayIndex": 3,
+      "date": "2026-11-11",
+      "tasks": [
+        {
+          "chapterId": "2625f65f-7071-4bbb-93a6-e184b45c7c9e",
+          "chapterTitle": "第2課 毎日の生活",
+          "deckId": "f7ed991f-d5e7-451f-aa05-18c70ca01259",
+          "fromPos": 1,
+          "toPos": 1,
+          "count": 1,
+          "cardIds": [
+            "e3aae830-d5a1-4b73-89d3-0cbf50822507"
+          ]
+        }
+      ]
+    },
+    {
+      "dayIndex": 4,
+      "date": "2026-11-12",
+      "tasks": [
+        {
+          "chapterId": "2625f65f-7071-4bbb-93a6-e184b45c7c9e",
+          "chapterTitle": "第2課 毎日の生活",
+          "deckId": "f7ed991f-d5e7-451f-aa05-18c70ca01259",
+          "fromPos": 2,
+          "toPos": 2,
+          "count": 1,
+          "cardIds": [
+            "2dfb4c75-bc2a-4844-8ef5-d64a25569be2"
+          ]
+        }
+      ]
+    },
+    {
+      "dayIndex": 5,
+      "date": "2026-11-13",
+      "tasks": [
+        {
+          "chapterId": "2625f65f-7071-4bbb-93a6-e184b45c7c9e",
+          "chapterTitle": "第2課 毎日の生活",
+          "deckId": "f7ed991f-d5e7-451f-aa05-18c70ca01259",
+          "fromPos": 3,
+          "toPos": 3,
+          "count": 1,
+          "cardIds": [
+            "2e0e64f9-480e-4d28-9e31-61d60c01f384"
+          ]
+        }
+      ]
+    },
+    {
+      "dayIndex": 6,
+      "date": "2026-11-14",
+      "tasks": [
+        {
+          "chapterId": "2625f65f-7071-4bbb-93a6-e184b45c7c9e",
+          "chapterTitle": "第2課 毎日の生活",
+          "deckId": "f7ed991f-d5e7-451f-aa05-18c70ca01259",
+          "fromPos": 4,
+          "toPos": 4,
+          "count": 1,
+          "cardIds": [
+            "4c90e607-07b5-44c5-9997-8c5d8f34397d"
+          ]
+        }
+      ]
+    },
+    {
+      "dayIndex": 7,
+      "date": "2026-11-15",
+      "tasks": []
+    }
+  ],
+  "dailyCap": 10,
+  "studyDays": "1111111",
+  "reminder": true,
+  "remindEmail": false,
+  "completion": {
+    "total": 8,
+    "learned": 0,
+    "mastered": 0,
+    "learnedPct": 0,
+    "masteredPct": 0,
+    "chaptersPassed": 0,
+    "chaptersTotal": 2,
+    "done": false
+  },
+  "quizPassPct": 80,
+  "forecast": [
+    {
+      "dayIndex": 1,
+      "date": "2026-11-09",
+      "newCount": 2,
+      "newWeight": 2,
+      "predictedReviews": 0,
+      "load": 2,
+      "overCap": false
+    },
+    {
+      "dayIndex": 2,
+      "date": "2026-11-10",
+      "newCount": 2,
+      "newWeight": 2,
+      "predictedReviews": 1.8,
+      "load": 3.8,
+      "overCap": false
+    },
+    {
+      "dayIndex": 3,
+      "date": "2026-11-11",
+      "newCount": 1,
+      "newWeight": 1,
+      "predictedReviews": 1.8,
+      "load": 2.8,
+      "overCap": false
+    },
+    {
+      "dayIndex": 4,
+      "date": "2026-11-12",
+      "newCount": 1,
+      "newWeight": 1,
+      "predictedReviews": 2.7,
+      "load": 3.7,
+      "overCap": false
+    },
+    {
+      "dayIndex": 5,
+      "date": "2026-11-13",
+      "newCount": 1,
+      "newWeight": 1,
+      "predictedReviews": 2.7,
+      "load": 3.7,
+      "overCap": false
+    },
+    {
+      "dayIndex": 6,
+      "date": "2026-11-14",
+      "newCount": 1,
+      "newWeight": 1,
+      "predictedReviews": 1.8,
+      "load": 2.8,
+      "overCap": false
+    },
+    {
+      "dayIndex": 7,
+      "date": "2026-11-15",
+      "newCount": 0,
+      "newWeight": 0,
+      "predictedReviews": 1.8,
+      "load": 1.8,
+      "overCap": false
+    }
+  ]
+}

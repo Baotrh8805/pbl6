@@ -102,9 +102,6 @@ export const DictionaryPage: React.FC = () => {
           <span aria-hidden="true" className="material-symbols-outlined text-[28px] text-primary">menu_book</span>
           Từ điển Nhật–Việt
         </h1>
-        <p className="text-body-sm text-on-surface-variant mt-1 max-w-2xl">
-          Tra từ, âm Hán-Việt, câu ví dụ và dịch câu Nhật ↔ Việt — kèm mẹo nhớ của cộng đồng.
-        </p>
       </header>
 
       <div
@@ -179,9 +176,9 @@ export const DictionaryPage: React.FC = () => {
         {tab === "notebook" && <NotebookTab onOpen={(k) => go("words", { e: k })} />}
       </div>
 
-      <p className="text-[11px] text-on-surface-variant">
+      {tab !== "sentences" && <p className="text-[11px] text-on-surface-variant">
         Dữ liệu: JMdict (EDRDG), Tatoeba, KanjiVG, Unihan, kanjium… <Link to="/about/data" className="hover:underline">Nguồn và giấy phép</Link>
-      </p>
+      </p>}
     </section>
   );
 };

@@ -1,0 +1,68 @@
+[
+  {
+    "name": "sports_tournament",
+    "source": "Giải đấu là dịp để viên chức, người lao động các đơn vị giao lưu, kết nối và lan tỏa tinh thần rèn luyện thể dục thể thao. Những thành tích đạt được không chỉ là niềm vui, niềm tự hào của đoàn Bách khoa mà còn góp phần khẳng định tinh thần năng động, đoàn kết và tích cực của đội ngũ viên chức, người lao động Nhà trường.",
+    "direction": "vi-ja",
+    "source_chars": 321,
+    "expected_error": null,
+    "run": 1,
+    "backend": "llama_cpp",
+    "preload_seconds": 5.438,
+    "translation": "大会は、職員や労働者が交流し、スポーツの精神を広める機会です。達成した成果は、科学技術団の喜びや誇りだけでなく、職員や教職員の積極的で協力的な精神を確立するのにも役立った。",
+    "error": null,
+    "engine": "local",
+    "token_count": 51,
+    "seconds": 12.59,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=62 output=29 prompt_ms=3564.781 generation_ms=5144.878 tokens_s=5.44230592056799",
+      "Translation native: input=83 output=46 prompt_ms=3566.381 generation_ms=6716.988 tokens_s=6.69943135226682",
+      "Translation request: direction=vi-ja total_s=12.437 analysis_s=2.125 reason=None"
+    ],
+    "passed": true
+  },
+  {
+    "name": "sports_tournament",
+    "source": "Giải đấu là dịp để viên chức, người lao động các đơn vị giao lưu, kết nối và lan tỏa tinh thần rèn luyện thể dục thể thao. Những thành tích đạt được không chỉ là niềm vui, niềm tự hào của đoàn Bách khoa mà còn góp phần khẳng định tinh thần năng động, đoàn kết và tích cực của đội ngũ viên chức, người lao động Nhà trường.",
+    "direction": "vi-ja",
+    "source_chars": 321,
+    "expected_error": null,
+    "run": 2,
+    "backend": "llama_cpp",
+    "preload_seconds": 5.438,
+    "translation": "大会は、職員や労働者が交流し、スポーツの精神を広める機会です。達成した成果は、科学技術団の喜びや誇りだけでなく、職員や教職員の積極的で協力的な精神を確立するのにも役立った。",
+    "error": null,
+    "engine": "local",
+    "token_count": 51,
+    "seconds": 6.5,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=62 output=29 prompt_ms=1937.062 generation_ms=2867.946 tokens_s=9.763084800062485",
+      "Translation native: input=83 output=46 prompt_ms=1938.525 generation_ms=4461.657 tokens_s=10.085938923588254",
+      "Translation request: direction=vi-ja total_s=6.484 analysis_s=0.015 reason=None"
+    ],
+    "passed": true
+  },
+  {
+    "name": "sports_tournament",
+    "source": "Giải đấu là dịp để viên chức, người lao động các đơn vị giao lưu, kết nối và lan tỏa tinh thần rèn luyện thể dục thể thao. Những thành tích đạt được không chỉ là niềm vui, niềm tự hào của đoàn Bách khoa mà còn góp phần khẳng định tinh thần năng động, đoàn kết và tích cực của đội ngũ viên chức, người lao động Nhà trường.",
+    "direction": "vi-ja",
+    "source_chars": 321,
+    "expected_error": null,
+    "run": 3,
+    "backend": "llama_cpp",
+    "preload_seconds": 5.438,
+    "translation": "大会は、職員や労働者が交流し、スポーツの精神を広める機会です。達成した成果は、科学技術団の喜びや誇りだけでなく、職員や教職員の積極的で協力的な精神を確立するのにも役立った。",
+    "error": null,
+    "engine": "local",
+    "token_count": 51,
+    "seconds": 9.56,
+    "timings": [
+      "Translation queue wait: 0.000s",
+      "Translation native: input=62 output=29 prompt_ms=2179.956 generation_ms=3035.102 tokens_s=9.225390118684643",
+      "Translation native: input=83 output=46 prompt_ms=2192.785 generation_ms=7323.215 tokens_s=6.144842121936882",
+      "Translation request: direction=vi-ja total_s=9.546 analysis_s=0.015 reason=None"
+    ],
+    "passed": true
+  }
+]

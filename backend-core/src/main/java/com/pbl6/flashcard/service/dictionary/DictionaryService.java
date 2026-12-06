@@ -249,6 +249,9 @@ public class DictionaryService {
                 if ("meaning_en".equals(o.field())) it.put("glossShort", o.value());
             }
         }
+        ArrayNode enriched = (ArrayNode) StoredMeaningOverlay.apply(items, store);
+        items.removeAll();
+        items.addAll(enriched);
     }
 
     // ================================================================== mục từ
@@ -400,7 +403,7 @@ public class DictionaryService {
         e.set("examples", examples);
         DictionaryStore.Meaning mn = meanings.get(key.raw());
         e.put("meaningVi", mn != null ? mn.meaningVi() : null);
-        return e;
+        return (ObjectNode) StoredMeaningOverlay.apply(e, store);
     }
 
     private static String overrideOf(Map<String, List<DictionaryStore.Override>> ovs, String key, String field) {
@@ -472,9 +475,26 @@ public class DictionaryService {
             if (wantedExamples != null && !wantedExamples.contains(x.path("id").asText())) continue;
             exTargets.add(x);
         }
-        if (!needMeaning && exTargets.isEmpty()) return "OK";
+        Map<String, String> missingKanji = new LinkedHashMap<>();
+        if (wantedExamples == null && key.isWord()) {
+            for (JsonNode c : e.path("kanjiChars")) {
+                String ch = text(c, "char", null);
+                if (ch != null && text(c, "meaningVi", null) == null && text(c, "meaningEn", null) != null) {
+                    missingKanji.put(DictionaryKeys.kanjiKey(ch), ch);
+                }
+            }
+        }
+        if (!needMeaning && exTargets.isEmpty() && missingKanji.isEmpty()) return "OK";
         if (limiter.aiLimit() == 0) return "EN_ONLY";
-        String flight = key.raw() + "|" + needMeaning + "|" + exTargets.stream().map(x -> x.path("id").asText()).toList();
+        List<Map<String, Object>> requests = new ArrayList<>();
+        if (needMeaning || !exTargets.isEmpty()) requests.add(translateItem(key, e, needMeaning, exTargets));
+        for (JsonNode c : e.path("kanjiChars")) {
+            String ch = text(c, "char", null);
+            if (ch != null && missingKanji.containsKey(DictionaryKeys.kanjiKey(ch))) {
+                requests.add(translateItem(DictionaryKeys.parse(DictionaryKeys.kanjiKey(ch)), c, true, List.of()));
+            }
+        }
+        String flight = key.raw() + "|" + needMeaning + "|" + exTargets.stream().map(x -> x.path("id").asText()).toList() + "|" + missingKanji.keySet();
         CompletableFuture<JsonNode> running = inflight.get(flight);
         JsonNode res;
         boolean acquired = false;
@@ -487,7 +507,7 @@ public class DictionaryService {
                 if (running == null) {
                     running = mine;
                     try {
-                        mine.complete(ai.translate(List.of(translateItem(key, e, needMeaning, exTargets))));
+                        mine.complete(ai.translate(requests));
                     } catch (RuntimeException ex) {
                         mine.completeExceptionally(ex);
                     } finally {
@@ -509,10 +529,17 @@ public class DictionaryService {
             if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
             return "AI_DOWN";
         }
+        if (res == null) return "AI_DOWN";
         String model = res.path("model").asText(null);
         String term = text(e, "headKanji", text(e, "headKana", key.kanji()));
         for (JsonNode it : res.path("items")) {
+            String ref = it.path("ref").asText(key.raw());
             String mv = it.path("meaningVi").asText(null);
+            if (missingKanji.containsKey(ref)) {
+                if (mv != null && !mv.isBlank()) store.insertMachineMeaning(ref, missingKanji.get(ref), null, null, mv.strip(), "GEMINI", model);
+                continue;
+            }
+            if (!key.raw().equals(ref)) continue;
             if (needMeaning && mv != null && !mv.isBlank()) {
                 store.insertMachineMeaning(key.raw(), term, text(e, "headKana", null), text(e, "jlpt", null), mv.strip(), "GEMINI",
                         model);
@@ -595,6 +622,7 @@ public class DictionaryService {
         ObjectNode out = ((ObjectNode) res).deepCopy();
         String reason = text(out, "reason", null);
         String state = out.hasNonNull("translation") && reason == null ? "OK"
+                : "busy".equals(reason) ? "BUSY"
                 : "input_too_long".equals(reason) ? "TOO_LONG"
                 : "timeout".equals(reason) ? "UNAVAILABLE" : "AI_DOWN";
         out.remove("reason");

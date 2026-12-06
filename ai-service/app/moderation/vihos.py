@@ -116,6 +116,9 @@ def files_present() -> bool:
 
 
 def _load() -> Optional[Vihos]:
+    if not files_present():
+        _log.warning("PhoBERT tắt: thiếu %s hoặc %s (scripts/fetch_models.py).", MODEL_FILE, TOKENIZER_DIR)
+        return None
     try:
         import torch  # noqa: PLC0415
         from transformers import PhobertTokenizer, RobertaConfig, RobertaModel  # noqa: PLC0415

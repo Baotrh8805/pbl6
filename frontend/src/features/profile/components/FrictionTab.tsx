@@ -20,9 +20,7 @@ export const FrictionTab: React.FC = () => {
                     Thẻ phản xạ chậm
                 </h2>
                 <p className="text-body-sm text-on-surface-variant">
-                    Mỗi lần học, hệ thống đo thời gian từ lúc thẻ hiện ra tới lúc bạn chấm điểm. Một thẻ bị coi là{" "}
-                    <strong className="text-on-surface">chậm</strong> khi trung vị của ít nhất 5 lần đo trong 30 ngày qua vượt 4
-                    giây hoặc gấp đôi mức thường của bạn. Thời gian này chỉ dùng để gợi ý ôn tập, không làm đổi lịch ôn.
+                    Các thẻ bạn mất nhiều thời gian để nhớ ra khi ôn tập; chỉ dùng để gợi ý ôn thêm, không làm đổi lịch ôn.
                 </p>
                 <p className="text-body-sm text-on-surface flex flex-wrap items-baseline gap-x-2">
                     <span className="text-on-surface-variant">Mức thường của bạn (trung vị):</span>

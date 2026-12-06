@@ -44,6 +44,29 @@ public class ClassroomQuiz {
     @Column(name = "deck_ids", columnDefinition = "jsonb")
     private List<String> deckIds = new ArrayList<>();
 
+    @Column(name = "scope_type", length = 30)
+    private String scopeType = "LESSON_ONLY";
+
+    @Column(name = "required_lesson_id")
+    private Long requiredLessonId;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "extra_deck_ids", columnDefinition = "jsonb")
+    private List<String> extraDeckIds = new ArrayList<>();
+
+    @Column(name = "source_type", length = 20)
+    private String sourceType = "DECK";
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "questions_json", columnDefinition = "jsonb")
+    private String questionsJson = "[]";
+
+    @Column(name = "shuffle_options")
+    private Boolean shuffleOptions = true;
+
+    @Column(name = "shuffle_questions")
+    private Boolean shuffleQuestions = true;
+
     @Column(name = "is_published")
     private Boolean isPublished = true;
 
@@ -127,12 +150,68 @@ public class ClassroomQuiz {
         this.deckIds = deckIds;
     }
 
+    public String getScopeType() {
+        return scopeType;
+    }
+
+    public void setScopeType(String scopeType) {
+        this.scopeType = scopeType;
+    }
+
+    public Long getRequiredLessonId() {
+        return requiredLessonId;
+    }
+
+    public void setRequiredLessonId(Long requiredLessonId) {
+        this.requiredLessonId = requiredLessonId;
+    }
+
+    public List<String> getExtraDeckIds() {
+        return extraDeckIds;
+    }
+
+    public void setExtraDeckIds(List<String> extraDeckIds) {
+        this.extraDeckIds = extraDeckIds;
+    }
+
     public Boolean getIsPublished() {
         return isPublished;
     }
 
     public void setIsPublished(Boolean isPublished) {
         this.isPublished = isPublished;
+    }
+
+    public String getSourceType() {
+        return sourceType;
+    }
+
+    public void setSourceType(String sourceType) {
+        this.sourceType = sourceType;
+    }
+
+    public String getQuestionsJson() {
+        return questionsJson;
+    }
+
+    public void setQuestionsJson(String questionsJson) {
+        this.questionsJson = questionsJson;
+    }
+
+    public Boolean getShuffleOptions() {
+        return shuffleOptions;
+    }
+
+    public void setShuffleOptions(Boolean shuffleOptions) {
+        this.shuffleOptions = shuffleOptions;
+    }
+
+    public Boolean getShuffleQuestions() {
+        return shuffleQuestions;
+    }
+
+    public void setShuffleQuestions(Boolean shuffleQuestions) {
+        this.shuffleQuestions = shuffleQuestions;
     }
 
     public Instant getCreatedAt() {

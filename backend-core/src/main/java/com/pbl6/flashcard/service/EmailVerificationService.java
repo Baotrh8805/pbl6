@@ -105,8 +105,8 @@ public class EmailVerificationService {
             return t;
         });
         String link = mail.frontendLink("/verify-email?token=" + token);
-        mail.sendLink(user.getEmail(), "xác thực email", "Xác thực email NihonGen",
-                "Chào mừng bạn đến với NihonGen!\n\n"
+        mail.sendLink(user.getEmail(), "xác thực email", "Xác thực email Hiyoko",
+                "Chào mừng bạn đến với Hiyoko!\n\n"
                         + "Mở liên kết sau trong " + TTL.toHours() + " giờ để xác thực email và bắt đầu học:\n" + link + "\n\n"
                         + "Nếu bạn không đăng ký tài khoản này, hãy bỏ qua email này.",
                 link);

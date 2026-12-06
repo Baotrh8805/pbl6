@@ -1,4 +1,8 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
+import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
+import { buildFolderMap } from "@/features/folders/components/folderTree";
 import React, { useState, useEffect, useMemo } from "react";
+import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
 import { Modal } from "@/components/ui/Modal";
 import { useAuth } from "@/context/useAuth";
 import { fetchDecks, createDeck } from "@/services/deckService";
@@ -6,7 +10,20 @@ import { fetchFolders } from "@/services/folderService";
 import { createClassroom } from "@/services/classroomService";
 import type { Deck, FolderNode } from "@/types/api.types";
 import type { ClassroomPrivacy, CreateLessonInput } from "@/types/classroom.types";
-import { parseCurriculumFromFile, MINNA_I_LESSONS, type AiCard } from "../aiCurriculumParser";
+import { splitCurriculumCards, splitCurriculumBySize, pageRangeError } from "../curriculumUtils";
+import { STAGE_STEPS, UPLOAD_ACCEPT, UPLOAD_MAX_BYTES } from "@/features/extraction/extractionUtils";
+import { extractErrorMessage } from "@/services/apiClient";
+import type { ExtractionStage } from "@/types/api.types";
+import { parseCurriculumFromFile, type AiCard, type LessonTemplate } from "../aiCurriculumParser";
+import {
+    CLASSROOM_JLPT_LEVELS as JLPT_LEVELS,
+    WEEKDAYS,
+    calculateScheduleDates as calculateDates,
+    filterAndSortDecks,
+    CLASSROOM_FOLDER_OPTIONS,
+    sumSelectedDeckCards,
+    type DeckSortKey,
+} from "../classroomFormUtils";
 
 interface Props {
     isOpen: boolean;
@@ -24,19 +41,6 @@ export interface AiDeck {
     cards: AiCard[];
 }
 
-
-
-const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1", "ALL"];
-const WEEKDAYS = [
-    { id: 1, label: "T2" },
-    { id: 2, label: "T3" },
-    { id: 3, label: "T4" },
-    { id: 4, label: "T5" },
-    { id: 5, label: "T6" },
-    { id: 6, label: "T7" },
-    { id: 0, label: "CN" },
-];
-
 export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreated }) => {
     const { userProfile } = useAuth();
     const isPremium = Boolean(userProfile?.isPremium);
@@ -52,9 +56,14 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [privacy, setPrivacy] = useState<ClassroomPrivacy>("PRIVATE");
     const [maxStudents, setMaxStudents] = useState<number>(30);
     const [bookFile, setBookFile] = useState<File | null>(null);
+    const [startPage, setStartPage] = useState<number | undefined>(1);
+    const [endPage, setEndPage] = useState<number | undefined>();
+    const [ocrStage, setOcrStage] = useState<ExtractionStage>("QUEUED");
 
     // Dữ liệu Bước 2
     const [numLessons, setNumLessons] = useState<number>(6);
+    const [wordsPerLesson, setWordsPerLesson] = useState(30);
+    const [wordsPerLessonInput, setWordsPerLessonInput] = useState("30");
     const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
     const [selectedDays, setSelectedDays] = useState<number[]>([1, 3, 5]); // T2, T4, T6
     const [lessons, setLessons] = useState<CreateLessonInput[]>([]);
@@ -70,7 +79,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [assignSearch, setAssignSearch] = useState("");
     const [assignLevelFilter, setAssignLevelFilter] = useState("ALL");
     const [assignFolderFilter, setAssignFolderFilter] = useState("ALL");
-    const [assignSortBy, setAssignSortBy] = useState<"newest" | "oldest" | "cards_desc" | "cards_asc" | "title_asc">("newest");
+    const [assignSortBy, setAssignSortBy] = useState<DeckSortKey>("newest");
     const [assignMode, setAssignMode] = useState<"SPLIT_EVENLY" | "SEQUENTIAL">("SPLIT_EVENLY");
     const [assignAutoRename, setAssignAutoRename] = useState(true);
 
@@ -79,7 +88,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [pickerSearch, setPickerSearch] = useState("");
     const [pickerLevelFilter, setPickerLevelFilter] = useState("ALL");
     const [pickerFolderFilter, setPickerFolderFilter] = useState("ALL");
-    const [pickerSortBy, setPickerSortBy] = useState<"newest" | "oldest" | "cards_desc" | "cards_asc" | "title_asc">("newest");
+    const [pickerSortBy, setPickerSortBy] = useState<DeckSortKey>("newest");
 
     useEffect(() => {
         if (isOpen) {
@@ -88,161 +97,97 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         }
     }, [isOpen]);
 
-    // Làm phẳng danh sách thư mục (hỗ trợ thư mục con nếu có)
-    const allFlatFolders = useMemo(() => {
-        const list: { id: string; title: string }[] = [];
-        const traverse = (nodes: FolderNode[]) => {
-            for (const n of nodes) {
-                list.push({ id: n.id, title: n.title });
-                if (n.children && n.children.length > 0) {
-                    traverse(n.children);
-                }
-            }
-        };
-        traverse(folders);
-        return list;
-    }, [folders]);
-
-    const folderMap = useMemo(() => {
-        const map = new Map<string, string>();
-        for (const f of allFlatFolders) {
-            map.set(f.id, f.title);
-        }
-        return map;
-    }, [allFlatFolders]);
+    const folderMap = useMemo(() => buildFolderMap(folders), [folders]);
 
     // Lọc và sắp xếp bộ thẻ cho Modal phân bổ
-    const filteredDecks = useMemo(() => {
-        return myDecks
-            .filter((d) => {
-                const matchSearch = d.title.toLowerCase().includes(assignSearch.toLowerCase().trim());
-                const matchLevel = assignLevelFilter === "ALL" || d.level?.toUpperCase() === assignLevelFilter;
-                const matchFolder =
-                    assignFolderFilter === "ALL" ||
-                    (assignFolderFilter === "UNASSIGNED" ? !d.folderId : d.folderId === assignFolderFilter);
-                return matchSearch && matchLevel && matchFolder;
-            })
-            .sort((a, b) => {
-                if (assignSortBy === "cards_desc") return (b.cards?.length || 0) - (a.cards?.length || 0);
-                if (assignSortBy === "cards_asc") return (a.cards?.length || 0) - (b.cards?.length || 0);
-                if (assignSortBy === "title_asc") return a.title.localeCompare(b.title);
-                if (assignSortBy === "oldest") return (a.createdAt || "").localeCompare(b.createdAt || "");
-                return (b.createdAt || "").localeCompare(a.createdAt || "");
-            });
-    }, [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy]);
+    const filteredDecks = useMemo(
+        () =>
+            filterAndSortDecks(myDecks, {
+                search: assignSearch,
+                level: assignLevelFilter,
+                folder: assignFolderFilter,
+                sortBy: assignSortBy,
+            }, folders),
+        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy, folders]
+    );
 
     // Lọc và sắp xếp bộ thẻ cho ô chọn riêng của từng buổi học
-    const filteredPickerDecks = useMemo(() => {
-        return myDecks
-            .filter((d) => {
-                const matchSearch = d.title.toLowerCase().includes(pickerSearch.toLowerCase().trim());
-                const matchLevel = pickerLevelFilter === "ALL" || d.level?.toUpperCase() === pickerLevelFilter;
-                const matchFolder =
-                    pickerFolderFilter === "ALL" ||
-                    (pickerFolderFilter === "UNASSIGNED" ? !d.folderId : d.folderId === pickerFolderFilter);
-                return matchSearch && matchLevel && matchFolder;
-            })
-            .sort((a, b) => {
-                if (pickerSortBy === "cards_desc") return (b.cards?.length || 0) - (a.cards?.length || 0);
-                if (pickerSortBy === "cards_asc") return (a.cards?.length || 0) - (b.cards?.length || 0);
-                if (pickerSortBy === "title_asc") return a.title.localeCompare(b.title);
-                if (pickerSortBy === "oldest") return (a.createdAt || "").localeCompare(b.createdAt || "");
-                return (b.createdAt || "").localeCompare(a.createdAt || "");
-            });
-    }, [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy]);
+    const filteredPickerDecks = useMemo(
+        () =>
+            filterAndSortDecks(myDecks, {
+                search: pickerSearch,
+                level: pickerLevelFilter,
+                folder: pickerFolderFilter,
+                sortBy: pickerSortBy,
+            }, folders),
+        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy, folders]
+    );
 
     // Tổng số thẻ của các bộ đã chọn
-    const totalSelectedCards = useMemo(() => {
-        return assignSelectedDeckIds.reduce((sum, did) => {
-            const d = myDecks.find((x) => x.id === did);
-            return sum + (d?.cards?.length || 0);
-        }, 0);
-    }, [assignSelectedDeckIds, myDecks]);
+    const totalSelectedCards = useMemo(
+        () => sumSelectedDeckCards(assignSelectedDeckIds, myDecks),
+        [assignSelectedDeckIds, myDecks]
+    );
 
     const cardsPerLesson = Math.ceil(totalSelectedCards / (lessons.length || 1)) || 1;
 
-    // Hàm tính ngày học thực tế theo lịch tuần
-    const calculateDates = (startStr: string, days: number[], count: number): (string | null)[] => {
-        if (!startStr || days.length === 0) return Array(count).fill(null);
-        const res: (string | null)[] = [];
-        const curr = new Date(startStr);
-        let safety = 0;
-        while (res.length < count && safety < 300) {
-            safety++;
-            const dayOfWeek = curr.getDay();
-            if (days.includes(dayOfWeek)) {
-                res.push(curr.toISOString().split("T")[0]);
-            }
-            curr.setDate(curr.getDate() + 1);
-        }
-        return res;
+    const rescheduleLessons = (nextStart: string, nextDays: number[]) => {
+        if (step !== 2) return;
+        setLessons((prev) => {
+            if (prev.length === 0) return prev;
+            const dates = calculateDates(nextStart, nextDays, prev.length);
+            return prev.map((l, i) => ({
+                ...l,
+                scheduledDate: dates[i] || null,
+            }));
+        });
     };
 
-    // Khi thay đổi ngày bắt đầu hoặc lịch tuần ở Bước 2: Tự động dời lại ngày học cho các buổi
-    useEffect(() => {
-        if (step === 2) {
-            setLessons((prev) => {
-                if (prev.length === 0) return prev;
-                const dates = calculateDates(startDate, selectedDays, prev.length);
-                return prev.map((l, i) => ({
-                    ...l,
-                    scheduledDate: dates[i] || null,
-                }));
-            });
-        }
-    }, [startDate, selectedDays, step]);
+    const applyExtractedLessons = (templates: LessonTemplate[], requestedWordsPerLesson?: number) => {
+        const dates = calculateDates(startDate, selectedDays, templates.length);
+        setAiDecks(templates.map((lesson, i) => ({
+            tempId: `temp-ai-deck-${i + 1}`,
+            title: `${name.trim()} - ${lesson.title}`,
+            description: `Từ vựng bóc tách từ tài liệu "${bookFile?.name || ""}"`,
+            level: jlptLevel === "ALL" ? "N5" : jlptLevel,
+            cards: lesson.cards,
+        })));
+        setLessons(templates.map((lesson, i) => ({
+            orderIndex: i + 1, title: lesson.title, scheduledDate: dates[i] || null,
+            hasQuiz: false, quizDurationMinutes: 15, deckIds: [`temp-ai-deck-${i + 1}`],
+        })));
+        setNumLessons(templates.length);
+        const wordCount = requestedWordsPerLesson ?? Math.max(1, ...templates.map((lesson) => lesson.cards.length));
+        setWordsPerLesson(wordCount);
+        setWordsPerLessonInput(String(wordCount));
+    };
 
-    // Xử lý thay đổi số lượng buổi học ở Bước 2
+    const applyWordsPerLesson = () => {
+        const count = Number(wordsPerLessonInput);
+        if (!Number.isInteger(count) || count < 1 || count > 500) { setError("Số từ mỗi bài phải từ 1 đến 500."); return; }
+        if (count === wordsPerLesson) return;
+        try {
+            applyExtractedLessons(splitCurriculumBySize(aiDecks.flatMap((deck) => deck.cards), count), count);
+            setError(null);
+        } catch (err) { setError((err as Error).message); }
+    };
+
     const handleLessonCountChange = (newCount: number) => {
-        setLessons((prev) => {
-            const dates = calculateDates(startDate, selectedDays, newCount);
-            if (newCount <= prev.length) {
-                return prev.slice(0, newCount).map((l, i) => ({
-                    ...l,
-                    orderIndex: i + 1,
-                    scheduledDate: dates[i] || null,
-                }));
-            }
-            // Thêm buổi học mới
-            const added: CreateLessonInput[] = [];
-            for (let i = prev.length; i < newCount; i++) {
-                const template = MINNA_I_LESSONS[i % MINNA_I_LESSONS.length];
-                let deckIds: string[] = [];
-                if (bookFile) {
-                    const tempId = `temp-ai-deck-${i + 1}`;
-                    deckIds = [tempId];
-                    setAiDecks((oldDecks) => {
-                        if (!oldDecks.some((d) => d.tempId === tempId)) {
-                            return [
-                                ...oldDecks,
-                                {
-                                    tempId,
-                                    title: `${name.trim() || "Lớp học"} - ${template.title}`,
-                                    description: `Bộ từ vựng AI cho ${template.title}`,
-                                    level: jlptLevel === "ALL" ? "N5" : jlptLevel,
-                                    cards: [...template.cards],
-                                },
-                            ];
-                        }
-                        return oldDecks;
-                    });
-                }
-                added.push({
-                    orderIndex: i + 1,
-                    title: bookFile ? template.title : `Buổi ${i + 1}: Bài học ${i + 1}`,
-                    scheduledDate: dates[i] || null,
-                    hasQuiz: false,
-                    quizDurationMinutes: 15,
-                    deckIds,
-                });
-            }
-            return [...prev.map((l, i) => ({ ...l, scheduledDate: dates[i] || null })), ...added];
-        });
+        if (bookFile && aiDecks.length > 0) {
+            applyExtractedLessons(splitCurriculumCards(aiDecks.flatMap((deck) => deck.cards), newCount));
+            return;
+        }
+        const dates = calculateDates(startDate, selectedDays, newCount);
+        setLessons((prev) => Array.from({ length: newCount }, (_, i) => ({
+            ...(prev[i] || { title: `Buổi ${i + 1}: Bài học ${i + 1}`, hasQuiz: false, quizDurationMinutes: 15, deckIds: [] }),
+            orderIndex: i + 1, scheduledDate: dates[i] || null,
+        })));
     };
 
     // Chuyển từ Bước 1 sang Bước 2: Tự động phân tích tài liệu và gán sẵn bộ thẻ cho từng buổi
     const handleNextStep = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (aiGenerating) return;
         if (!name.trim()) {
             setError("Vui lòng nhập tên lớp học.");
             return;
@@ -250,46 +195,23 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         setError(null);
 
         if (bookFile) {
+            if (bookFile.size > UPLOAD_MAX_BYTES) { setError("Tài liệu tối đa 20 MB."); return; }
+            if (bookFile.name.toLowerCase().endsWith(".pdf")) {
+                const pageError = pageRangeError(startPage, endPage);
+                if (pageError) { setError(pageError); return; }
+            }
+            setOcrStage("QUEUED");
             setAiGenerating(true);
             try {
-                // Nhận diện cấu trúc giáo trình từ tài liệu upload
-                const parsed = await parseCurriculumFromFile(bookFile);
-                const count = parsed.totalLessons;
-                const dates = calculateDates(startDate, selectedDays, count);
-
-                const generatedDecks: AiDeck[] = [];
-                const generatedLessons: CreateLessonInput[] = [];
-
-                for (let i = 0; i < count; i++) {
-                    const template = parsed.lessons[i % parsed.lessons.length];
-                    const tempId = `temp-ai-deck-${i + 1}`;
-                    const deckTitle = `${name.trim()} - ${template.title}`;
-
-                    generatedDecks.push({
-                        tempId,
-                        title: deckTitle,
-                        description: `Bộ từ vựng được AI trích xuất tự động từ tài liệu "${bookFile.name}" cho ${template.title}`,
-                        level: jlptLevel === "ALL" ? "N5" : jlptLevel,
-                        cards: [...template.cards],
-                    });
-
-                    generatedLessons.push({
-                        orderIndex: i + 1,
-                        title: template.title,
-                        scheduledDate: dates[i] || null,
-                        hasQuiz: false,
-                        quizDurationMinutes: 15,
-                        deckIds: [tempId], // TỰ ĐỘNG GÁN SẴN BỘ THẺ AI VÀO BUỔI HỌC
-                    });
-                }
-
-                setAiDecks(generatedDecks);
-                setLessons(generatedLessons);
-                setNumLessons(count);
+                const parsed = await parseCurriculumFromFile(bookFile, {
+                    userLevel: jlptLevel === "ALL" ? "N5" : jlptLevel,
+                    startPage, endPage, onStage: setOcrStage,
+                });
+                applyExtractedLessons(parsed.lessons);
                 setStep(2);
             } catch (err: any) {
                 console.error("Lỗi phân tích tài liệu:", err);
-                setError(err.message || "Không thể phân tích tài liệu.");
+                setError(extractErrorMessage(err) || err.message || "Không thể phân tích tài liệu.");
             } finally {
                 setAiGenerating(false);
             }
@@ -372,6 +294,10 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     // Xử lý tạo lớp học: Tạo thật các bộ thẻ AI vào DB trước, sau đó lưu lớp học
     const handleSubmit = async () => {
         if (!name.trim()) return;
+        if (bookFile && aiDecks.length > 0 && (Number(wordsPerLessonInput) !== wordsPerLesson || !wordsPerLessonInput.trim())) {
+            applyWordsPerLesson();
+            return;
+        }
         setSubmitting(true);
         setError(null);
         try {
@@ -471,7 +397,8 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         <>
             <Modal
                 isOpen={isOpen}
-                onClose={onClose}
+                onClose={() => { if (!aiGenerating && !submitting) onClose(); }}
+                closeOnBackdrop={!aiGenerating && !submitting}
                 title={step === 1 ? "Tạo lớp học mới (Bước 1/2)" : "Thiết kế lộ trình học (Bước 2/2)"}
                 icon="school"
                 size="2xl"
@@ -484,7 +411,10 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                 )}
 
                 {step === 1 ? (
-                    <form onSubmit={handleNextStep} className="space-y-4 text-xs">
+                    <>
+                    {aiGenerating && <DocumentExtractionProgress stage={ocrStage} filename={bookFile?.name} startPage={startPage} endPage={bookFile?.name.toLowerCase().endsWith(".pdf") ? endPage : undefined} />}
+                    <form onSubmit={handleNextStep} className={aiGenerating ? "hidden" : "text-xs"}>
+                        <fieldset disabled={aiGenerating} className="space-y-4">
                         <div>
                             <label className="block font-semibold text-slate-800 mb-1">Tên lớp học (*)</label>
                             <input
@@ -602,7 +532,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                         {/* Đính kèm sách / giáo trình */}
                         <div className="pt-2 border-t border-slate-100">
                             <label className="block font-semibold text-slate-800 mb-1">
-                                Tài liệu sách giáo trình (Tùy chọn - AI tự chia lộ trình)
+                                Tài liệu sách giáo trình (Tùy chọn - OCR và bóc tách từ vựng)
                             </label>
                             <div className="p-3.5 rounded-xl border-2 border-dashed border-slate-200 hover:border-blue-400 bg-slate-50/60 flex items-center justify-between gap-3 transition-colors">
                                 <div className="flex items-center gap-3">
@@ -613,8 +543,8 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                         </span>
                                         <span className="text-[11px] text-slate-500">
                                             {bookFile
-                                                ? `${(bookFile.size / 1024 / 1024).toFixed(2)} MB · AI sẽ tự động phân tích và tạo bộ thẻ`
-                                                : "AI sẽ tự nhận diện bài 1, bài 2... và chia buổi học & bộ thẻ hộ bạn"}
+                                                ? `${(bookFile.size / 1024 / 1024).toFixed(2)} MB · Đọc các trang đã chọn rồi bóc tách từ vựng`
+                                                : "Chọn tài liệu để OCR, nhận diện bài học và xem trước từ vựng"}
                                         </span>
                                     </div>
                                 </div>
@@ -622,7 +552,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                     {bookFile && (
                                         <button
                                             type="button"
-                                            onClick={() => setBookFile(null)}
+                                            onClick={() => { setBookFile(null); setStartPage(1); setEndPage(undefined); }}
                                             className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs cursor-pointer transition-colors flex items-center gap-1 shadow-2xs"
                                             title="Hủy chọn tài liệu này"
                                         >
@@ -634,13 +564,32 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                         <span>{bookFile ? "Thay đổi" : "Chọn file"}</span>
                                         <input
                                             type="file"
-                                            accept=".pdf,.docx,.txt,image/*"
-                                            onChange={(e) => setBookFile(e.target.files?.[0] || null)}
+                                            accept={UPLOAD_ACCEPT}
+                                            onChange={(e) => { setBookFile(e.target.files?.[0] || null); setStartPage(1); setEndPage(undefined); setError(null); }}
                                             className="hidden"
                                         />
                                     </label>
                                 </div>
                             </div>
+                            {bookFile?.name.toLowerCase().endsWith(".pdf") && (
+                                <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3">
+                                    <p className="mb-2 font-semibold text-slate-800">Trang PDF cần OCR/bóc tách</p>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <label className="text-slate-700">Từ trang
+                                            <input type="number" min={1} step={1} required value={startPage ?? ""}
+                                                onChange={(e) => setStartPage(e.target.value ? Number(e.target.value) : undefined)}
+                                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+                                        </label>
+                                        <label className="text-slate-700">Đến trang
+                                            <input type="number" min={startPage || 1} step={1} required value={endPage ?? ""}
+                                                onChange={(e) => setEndPage(e.target.value ? Number(e.target.value) : undefined)}
+                                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+                                        </label>
+                                    </div>
+                                    <p className="mt-2 text-slate-500">Nhập số trang theo thứ tự trong tệp PDF. Chỉ các trang này được đọc để chia bài học.</p>
+                                </div>
+                            )}
+
                         </div>
 
                         <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
@@ -660,7 +609,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                 {aiGenerating ? (
                                     <>
                                         <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
-                                        <span>AI đang đọc cấu trúc giáo trình...</span>
+                                        <span>{STAGE_STEPS.find((s) => s.stage === ocrStage)?.label || "Đang tải tài liệu"}...</span>
                                     </>
                                 ) : (
                                     <>
@@ -670,28 +619,17 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                 )}
                             </button>
                         </div>
+                        </fieldset>
                     </form>
+                    </>
                 ) : (
                     <div className="space-y-4 text-xs">
-                        {bookFile && (
-                            <div className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 border border-emerald-200 text-emerald-900 flex items-start gap-3 shadow-2xs">
-                                <span className="material-symbols-outlined text-[24px] text-emerald-600 shrink-0 mt-0.5">auto_awesome</span>
-                                <div className="flex-1">
-                                    <span className="font-bold block text-xs text-emerald-950">
-                                        AI đã tự động phân tích giáo trình "{bookFile.name}" và tạo sẵn {lessons.length} buổi học
-                                    </span>
-                                    <span className="text-[11px] text-emerald-700 block mt-0.5 leading-relaxed">
-                                        Đã nhận diện các bài học và bóc tách từ vựng thực tế của từng bài để tạo thành {lessons.length} bộ thẻ gán vào từng buổi học tương ứng. Bạn có thể bấm <strong className="text-emerald-900">"Xem & Sửa từ"</strong> ở từng buổi để kiểm tra / tùy chỉnh từ vựng hoặc chỉnh lại số buổi bên dưới.
-                                    </span>
-                                </div>
-                            </div>
-                        )}
 
                         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="block font-semibold text-slate-700 mb-1">
-                                        Tổng số buổi học {bookFile && <span className="text-[11px] text-emerald-600 font-normal">(AI đề xuất {numLessons} buổi)</span>}
+                                        Tổng số buổi học
                                     </label>
                                     <input
                                         type="number"
@@ -706,12 +644,27 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                         className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white"
                                     />
                                 </div>
+                                {bookFile && aiDecks.length > 0 && (
+                                    <div>
+                                        <label className="block font-semibold text-slate-700 mb-1">Số từ trong một bài</label>
+                                        <input type="number" min={1} max={500} step={1} value={wordsPerLessonInput}
+                                            onChange={(e) => setWordsPerLessonInput(e.target.value)}
+                                            onBlur={applyWordsPerLesson}
+                                            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+                                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white" />
+                                        <p className="mt-1 text-[11px] text-slate-500">Bài cuối chứa số từ còn lại.</p>
+                                    </div>
+                                )}
                                 <div>
                                     <label className="block font-semibold text-slate-700 mb-1">Ngày bắt đầu khai giảng</label>
                                     <input
                                         type="date"
                                         value={startDate}
-                                        onChange={(e) => setStartDate(e.target.value)}
+                                        onChange={(e) => {
+                                            const nextStart = e.target.value;
+                                            setStartDate(nextStart);
+                                            rescheduleLessons(nextStart, selectedDays);
+                                        }}
                                         className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white"
                                     />
                                 </div>
@@ -726,9 +679,11 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                 key={w.id}
                                                 type="button"
                                                 onClick={() => {
-                                                    setSelectedDays((prev) =>
-                                                        active ? prev.filter((d) => d !== w.id) : [...prev, w.id]
-                                                    );
+                                                    const nextDays = active
+                                                        ? selectedDays.filter((d) => d !== w.id)
+                                                        : [...selectedDays, w.id];
+                                                    setSelectedDays(nextDays);
+                                                    rescheduleLessons(startDate, nextDays);
                                                 }}
                                                 className={`w-8 h-8 rounded-lg font-bold text-xs flex items-center justify-center transition-all cursor-pointer ${
                                                     active
@@ -752,13 +707,13 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                 </div>
                                 <div>
                                     <div className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                                        <span>Công cụ phân bổ bộ thẻ thông minh</span>
+                                        <span>Phân bổ bộ thẻ vào buổi học</span>
                                         <span className="px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[10px]">
                                             Khuyên dùng
                                         </span>
                                     </div>
                                     <p className="text-[11px] text-slate-500 mt-0.5">
-                                        Chọn nhiều bộ thẻ, lọc thư mục & tự động chia đều số lượng thẻ cho {lessons.length} buổi học.
+                                        Chia đều thẻ từ các bộ đã chọn vào {lessons.length} buổi học.
                                     </p>
                                 </div>
                             </div>
@@ -938,25 +893,20 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                         </div>
 
                                                         <div className="sm:col-span-3">
-                                                            <select
+                                                            <FolderFilterDropdown
+                                                                ariaLabel="Lọc bộ thẻ theo thư mục"
                                                                 value={pickerFolderFilter}
-                                                                onChange={(e) => setPickerFolderFilter(e.target.value)}
-                                                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                                            >
-                                                                <option value="ALL">📁 Tất cả thư mục</option>
-                                                                <option value="UNASSIGNED">Chưa xếp thư mục</option>
-                                                                {allFlatFolders.map((f) => (
-                                                                    <option key={f.id} value={f.id}>
-                                                                        📁 {f.title}
-                                                                    </option>
-                                                                ))}
-                                                            </select>
+                                                                folders={folders}
+                                                                beforeFolders={CLASSROOM_FOLDER_OPTIONS}
+                                                                onChange={setPickerFolderFilter}
+                                                                fieldClassName="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
+                                                            />
                                                         </div>
 
                                                         <div className="sm:col-span-3">
-                                                            <select
+                                                            <SelectDropdown
                                                                 value={pickerSortBy}
-                                                                onChange={(e) => setPickerSortBy(e.target.value as any)}
+                                                                onValueChange={(nextValue) => setPickerSortBy(nextValue as any)}
                                                                 className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
                                                             >
                                                                 <option value="newest">Mới tạo nhất</option>
@@ -964,7 +914,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                                 <option value="cards_desc">Nhiều thẻ nhất</option>
                                                                 <option value="cards_asc">Ít thẻ nhất</option>
                                                                 <option value="title_asc">Tên A-Z</option>
-                                                            </select>
+                                                            </SelectDropdown>
                                                         </div>
                                                     </div>
 
@@ -996,7 +946,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                                         ) : (
                                                             filteredPickerDecks.map((d) => {
                                                                 const isAssigned = lesson.deckIds?.includes(d.id);
-                                                                const folderName = d.folderId ? folderMap.get(d.folderId) : null;
+                                                                const folderName = d.folderId ? folderMap.get(d.folderId)?.title : null;
                                                                 const cardCount = d.cards?.length || 0;
 
                                                                 return (
@@ -1137,25 +1087,20 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                             </div>
 
                             <div className="sm:col-span-3">
-                                <select
+                                <FolderFilterDropdown
+                                    ariaLabel="Lọc bộ thẻ theo thư mục"
                                     value={assignFolderFilter}
-                                    onChange={(e) => setAssignFolderFilter(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                >
-                                    <option value="ALL">📁 Tất cả thư mục</option>
-                                    <option value="UNASSIGNED">Chưa xếp thư mục</option>
-                                    {allFlatFolders.map((f) => (
-                                        <option key={f.id} value={f.id}>
-                                            📁 {f.title}
-                                        </option>
-                                    ))}
-                                </select>
+                                    folders={folders}
+                                    beforeFolders={CLASSROOM_FOLDER_OPTIONS}
+                                    onChange={setAssignFolderFilter}
+                                    fieldClassName="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
+                                />
                             </div>
 
                             <div className="sm:col-span-3">
-                                <select
+                                <SelectDropdown
                                     value={assignSortBy}
-                                    onChange={(e) => setAssignSortBy(e.target.value as any)}
+                                    onValueChange={(nextValue) => setAssignSortBy(nextValue as any)}
                                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
                                 >
                                     <option value="newest">Mới tạo nhất</option>
@@ -1163,7 +1108,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                     <option value="cards_desc">Nhiều thẻ nhất</option>
                                     <option value="cards_asc">Ít thẻ nhất</option>
                                     <option value="title_asc">Tên A-Z</option>
-                                </select>
+                                </SelectDropdown>
                             </div>
                         </div>
 
@@ -1216,7 +1161,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                         ) : (
                             filteredDecks.map((d) => {
                                 const isSelected = assignSelectedDeckIds.includes(d.id);
-                                const folderName = d.folderId ? folderMap.get(d.folderId) : null;
+                                const folderName = d.folderId ? folderMap.get(d.folderId)?.title : null;
                                 const cardCount = d.cards?.length || 0;
 
                                 return (
@@ -1360,11 +1305,20 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                     isOpen={Boolean(previewDeck)}
                     onClose={() => setPreviewDeck(null)}
                     deck={previewDeck}
+                    allDecks={aiDecks}
+                    onSwitch={(updatedDeck, targetId) => {
+                        setAiDecks((prev) => prev.map((deck) => deck.tempId === updatedDeck.tempId ? updatedDeck : deck));
+                        setPreviewDeck(aiDecks.find((deck) => deck.tempId === targetId) ?? null);
+                    }}
+                    onMoveCard={(updatedSource, card, targetId) => {
+                        setAiDecks((prev) => prev.map((deck) => deck.tempId === updatedSource.tempId ? updatedSource
+                            : deck.tempId === targetId ? { ...deck, cards: [...deck.cards, card] } : deck));
+                        setPreviewDeck(updatedSource);
+                    }}
                     onSave={(updatedDeck) => {
                         setAiDecks((prev) =>
                             prev.map((d) => (d.tempId === updatedDeck.tempId ? updatedDeck : d))
                         );
-                        setPreviewDeck(null);
                     }}
                 />
             )}
@@ -1376,146 +1330,94 @@ interface PreviewAiDeckModalProps {
     isOpen: boolean;
     onClose: () => void;
     deck: AiDeck | null;
+    allDecks: AiDeck[];
     onSave: (updatedDeck: AiDeck) => void;
+    onSwitch: (updatedDeck: AiDeck, targetId: string) => void;
+    onMoveCard: (updatedSource: AiDeck, card: AiCard, targetId: string) => void;
 }
 
-const PreviewAiDeckModal: React.FC<PreviewAiDeckModalProps> = ({ isOpen, onClose, deck, onSave }) => {
-    const [cards, setCards] = useState<AiCard[]>([]);
-    const [title, setTitle] = useState("");
+const PreviewAiDeckModal: React.FC<PreviewAiDeckModalProps> = ({ isOpen, onClose, deck, allDecks, onSave, onSwitch, onMoveCard }) => {
+    const [editState, setEditState] = useState<{
+        src: AiDeck | null;
+        cards: AiCard[];
+        title: string;
+        expandedCell: { row: number; field: "term" | "reading" | "meaning" } | null;
+    }>({ src: deck, cards: deck ? [...deck.cards] : [], title: deck?.title ?? "", expandedCell: null });
 
-    useEffect(() => {
-        if (deck) {
-            setCards([...deck.cards]);
-            setTitle(deck.title);
-        }
-    }, [deck]);
+    const cards = editState.src === deck ? editState.cards : (deck ? [...deck.cards] : []);
+    const title = editState.src === deck ? editState.title : (deck?.title ?? "");
+    const expandedCell = editState.src === deck ? editState.expandedCell : null;
+
+    const setCards = (updater: React.SetStateAction<AiCard[]>) =>
+        setEditState((prev) => {
+            const curCards = prev.src === deck ? prev.cards : (deck ? [...deck.cards] : []);
+            const curTitle = prev.src === deck ? prev.title : (deck?.title ?? "");
+            const curExp = prev.src === deck ? prev.expandedCell : null;
+            return { src: deck, cards: typeof updater === "function" ? updater(curCards) : updater, title: curTitle, expandedCell: curExp };
+        });
+    const setExpandedCell = (nextExp: { row: number; field: "term" | "reading" | "meaning" } | null) =>
+        setEditState((prev) => ({
+            src: deck,
+            cards: prev.src === deck ? prev.cards : (deck ? [...deck.cards] : []),
+            title: prev.src === deck ? prev.title : (deck?.title ?? ""),
+            expandedCell: nextExp,
+        }));
 
     if (!deck) return null;
-
-    const handleCardChange = (idx: number, patch: Partial<AiCard>) => {
-        setCards((prev) => {
-            const next = [...prev];
-            next[idx] = { ...next[idx], ...patch };
-            return next;
-        });
-    };
-
-    const handleDeleteCard = (idx: number) => {
-        setCards((prev) => prev.filter((_, i) => i !== idx));
-    };
-
-    const handleAddCard = () => {
-        setCards((prev) => [...prev, { term: "", reading: "", meaning: "" }]);
-    };
-
-    const handleSave = () => {
-        const validCards = cards.filter((c) => c.term.trim() && c.meaning.trim());
-        onSave({
-            ...deck,
-            title: title.trim() || deck.title,
-            cards: validCards,
-        });
+    const currentIndex = allDecks.findIndex((item) => item.tempId === deck.tempId);
+    const draft = (): AiDeck => ({ ...deck, title: title.trim() || deck.title, cards });
+    const switchTo = (targetId?: string) => { if (targetId && targetId !== deck.tempId) onSwitch(draft(), targetId); };
+    const save = () => {
+        onSave({ ...draft(), cards: cards.filter((card) => card.term.trim() && card.meaning.trim()) });
         onClose();
     };
-
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Xem & Chỉnh sửa bộ từ vựng AI" icon="auto_stories" size="3xl">
-            <div className="space-y-4 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-950">
-                    <div>
-                        <span className="font-bold block text-sm text-purple-900">{title}</span>
-                        <span className="text-[11px] text-purple-700 mt-0.5 block leading-relaxed">
-                            AI đã trích xuất {cards.length} từ vựng từ tài liệu cho bài học này. Bạn có thể sửa từ, chỉnh nghĩa hoặc xóa bớt từ trước khi tạo lớp.
-                        </span>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={handleAddCard}
-                        className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs transition-colors"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">add</span>
-                        <span>Thêm từ mới</span>
-                    </button>
+        <Modal isOpen={isOpen} onClose={onClose} title="Xem & Chỉnh sửa từ vựng" icon="auto_stories" size="5xl"
+            footer={<><button type="button" onClick={onClose} className="rounded-lg border px-4 py-2 text-sm">Đóng</button>
+                <button type="button" onClick={save} className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white">Lưu thay đổi</button></>}>
+            <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <button type="button" disabled={currentIndex <= 0} onClick={() => switchTo(allDecks[currentIndex - 1]?.tempId)} className="rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-40">← Bài trước</button>
+                    <SelectDropdown aria-label="Chuyển bài học" value={deck.tempId} onValueChange={(nextValue) => switchTo(nextValue)} className="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2 text-sm">
+                        {allDecks.map((item, index) => <option key={item.tempId} value={item.tempId}>{index + 1}. {item.title}</option>)}
+                    </SelectDropdown>
+                    <button type="button" disabled={currentIndex >= allDecks.length - 1} onClick={() => switchTo(allDecks[currentIndex + 1]?.tempId)} className="rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-40">Bài sau →</button>
                 </div>
-
-                <div className="max-h-[380px] overflow-y-auto pr-1 space-y-1.5 border border-slate-200 rounded-xl p-2 bg-slate-50/50">
-                    <div className="grid grid-cols-12 gap-2 px-2 py-1 font-bold text-slate-500 text-[11px]">
-                        <span className="col-span-1 text-center">STT</span>
-                        <span className="col-span-3">Từ vựng (Kanji)</span>
-                        <span className="col-span-3">Cách đọc (Furigana)</span>
-                        <span className="col-span-4">Nghĩa tiếng Việt</span>
-                        <span className="col-span-1 text-center">Xóa</span>
-                    </div>
-
-                    {cards.map((c, idx) => (
-                        <div
-                            key={idx}
-                            className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200/80 shadow-2xs"
-                        >
-                            <span className="col-span-1 text-center font-bold text-slate-400 text-xs">{idx + 1}</span>
-                            <div className="col-span-3">
-                                <input
-                                    type="text"
-                                    value={c.term}
-                                    onChange={(e) => handleCardChange(idx, { term: e.target.value })}
-                                    placeholder="Từ vựng / Kanji"
-                                    className="w-full px-2 py-1 rounded border border-slate-200 text-xs font-japanese font-semibold focus:border-purple-500 outline-none"
-                                />
-                            </div>
-                            <div className="col-span-3">
-                                <input
-                                    type="text"
-                                    value={c.reading || ""}
-                                    onChange={(e) => handleCardChange(idx, { reading: e.target.value })}
-                                    placeholder="Hiragana"
-                                    className="w-full px-2 py-1 rounded border border-slate-200 text-xs font-japanese focus:border-purple-500 outline-none"
-                                />
-                            </div>
-                            <div className="col-span-4">
-                                <input
-                                    type="text"
-                                    value={c.meaning}
-                                    onChange={(e) => handleCardChange(idx, { meaning: e.target.value })}
-                                    placeholder="Nghĩa tiếng Việt"
-                                    className="w-full px-2 py-1 rounded border border-slate-200 text-xs focus:border-purple-500 outline-none"
-                                />
-                            </div>
-                            <div className="col-span-1 text-center">
-                                <button
-                                    type="button"
-                                    onClick={() => handleDeleteCard(idx)}
-                                    className="w-6 h-6 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-600 transition-colors inline-flex items-center justify-center cursor-pointer font-bold"
-                                    title="Xóa từ này"
-                                >
-                                    ✕
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-
-                    {cards.length === 0 && (
-                        <div className="py-10 text-center text-slate-400 italic">
-                            Chưa có từ vựng nào trong bộ thẻ này. Hãy bấm "Thêm từ mới" ở trên.
-                        </div>
-                    )}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="font-semibold text-slate-800">{title} · {cards.length} từ</p>
+                    <button type="button" onClick={() => setCards((prev) => [...prev, { term: "", reading: "", meaning: "" }])} className="rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white">+ Thêm từ mới</button>
                 </div>
-
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-medium text-xs cursor-pointer transition-colors"
-                    >
-                        Hủy bỏ
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">check</span>
-                        <span>Lưu thay đổi ({cards.length} từ)</span>
-                    </button>
+                <div className="max-h-[58vh] overflow-auto rounded-xl border border-slate-200 bg-slate-50/50 p-2">
+                    <div className="min-w-[820px] space-y-2">
+                        <div className="grid grid-cols-12 gap-2 px-2 py-2 text-sm font-bold text-slate-500">
+                            <span className="text-center">STT</span><span className="col-span-2">Từ vựng</span><span className="col-span-2">Cách đọc</span><span className="col-span-4">Nghĩa tiếng Việt</span><span className="col-span-2">Chuyển từ</span><span className="text-center">Xóa</span>
+                        </div>
+                        {cards.map((card, row) => (
+                            <div key={row} className="grid grid-cols-12 items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
+                                <span className="text-center text-sm text-slate-400">{row + 1}</span>
+                                {(["term", "reading", "meaning"] as const).map((field) => {
+                                    const expanded = expandedCell?.row === row && expandedCell.field === field;
+                                    const label = field === "term" ? "Từ vựng" : field === "reading" ? "Cách đọc" : "Nghĩa tiếng Việt";
+                                    return <div key={field} className={expanded ? "col-span-12 order-last rounded-xl bg-purple-50 p-3" : field === "meaning" ? "col-span-4" : "col-span-2"}>
+                                        {expanded && <p className="mb-2 text-xs font-semibold text-purple-700">{label} · Bấm ra ngoài hoặc Esc để thu nhỏ</p>}
+                                        <textarea aria-label={`${label} ${row + 1}`} value={card[field] || ""} rows={expanded ? 4 : 1}
+                                            onFocus={() => setExpandedCell({ row, field })} onBlur={() => setExpandedCell(null)}
+                                            onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); } }}
+                                            onChange={(e) => setCards((prev) => prev.map((item, index) => index === row ? { ...item, [field]: e.target.value } : item))}
+                                            className={`w-full rounded-lg border border-slate-200 px-2 py-1.5 outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 ${expanded ? "min-h-[120px] resize-y text-base leading-relaxed" : "h-9 resize-none overflow-hidden text-sm"} ${field !== "meaning" ? "font-japanese" : ""}`} />
+                                    </div>;
+                                })}
+                                <SelectDropdown aria-label={`Chuyển từ ${row + 1} sang bài khác`} value="" disabled={!card.term.trim() || !card.meaning.trim() || allDecks.length < 2}
+                                    onValueChange={(nextValue) => { if (nextValue) onMoveCard({ ...draft(), cards: cards.filter((_, index) => index !== row) }, card, nextValue); }}
+                                    className="col-span-2 min-w-0 rounded-lg border bg-white px-2 py-2 text-xs disabled:opacity-40">
+                                    <option value="">Chuyển bài…</option>
+                                    {allDecks.filter((item) => item.tempId !== deck.tempId).map((item) => <option key={item.tempId} value={item.tempId}>{item.title}</option>)}
+                                </SelectDropdown>
+                                <button type="button" aria-label={`Xóa từ ${row + 1}`} onClick={() => { setExpandedCell(null); setCards((prev) => prev.filter((_, index) => index !== row)); }} className="text-center text-lg text-slate-400 hover:text-rose-600">×</button>
+                            </div>
+                        ))}
+                        {cards.length === 0 && <p className="p-6 text-center text-sm text-slate-500">Bài này chưa có từ vựng.</p>}
+                    </div>
                 </div>
             </div>
         </Modal>

@@ -90,6 +90,27 @@ export function runLearnerChecks(assert: (cond: boolean, msg: string) => void): 
 
     eq(parseReviewActivity("<html>"), null, "Response không phải object -> null (quay về suy luận)");
     eq(parseReviewActivity({ foo: 1 }), null, "Object không có trường nào dùng được -> null");
+    const detailed = parseReviewActivity({ days: [{ day: "2025-03-10", reviews: 3, words: 2, newWords: 1, quizzes: 0, reviewedDecks: [
+        { deckId: "d1", deckTitle: "N5", words: 2, reviews: 3 },
+        null,
+        { deckId: "bad", deckTitle: "Invalid", words: -1, reviews: 1 },
+    ] }] });
+    eq(JSON.stringify(detailed?.days[0].reviewedDecks),
+        JSON.stringify([{ deckId: "d1", deckTitle: "N5", words: 2, reviews: 3 }]),
+        "Giữ chi tiết bộ thẻ và số từ khác nhau; bỏ dữ liệu lỗi");
+    if (detailed) {
+        eq(detailed.days[0].newWords, 1, "Lưu số từ học mới trong ngày");
+        const stats = calcLearningStats([], {}, [], today, detailed);
+        eq(stats.reviewedToday, 2, "Tiến độ đếm 2 từ khác nhau thay vì 3 lần ôn");
+        eq(stats.studiedToday, true, "Ôn thẻ hôm nay: đã giữ chuỗi hôm nay");
+        const yesterdayOnly = calcLearningStats([], {}, [], today, { ...detailed, days: serverDays.slice(0, -1) });
+        eq(yesterdayOnly.studiedToday, false, "Có chuỗi tới hôm qua: chưa hiện chúc mừng hôm nay");
+        const quizToday = calcLearningStats([], {}, [], today, {
+            ...detailed,
+            days: [{ day: k(today), reviews: 0, quizzes: 1 }],
+        });
+        eq(quizToday.studiedToday, true, "Chỉ làm quiz hôm nay vẫn giữ chuỗi");
+    }
     const act = parseReviewActivity({
         days: [
             { day: "2025-03-10", reviews: 3, quizzes: 1 },

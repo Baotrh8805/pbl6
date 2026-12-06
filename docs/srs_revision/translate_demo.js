@@ -1,0 +1,14 @@
+const root='D:/University/PBL6/pbl6/docs/srs_revision/';
+const s=JSON.parse(fs.readFileSync(root+'demo_state.json'));
+const a=await api('/auth/login',{email:s.accounts.teacher.email,password:'DemoNihon2026!'});
+await page.evaluate(a=>{localStorage.setItem('accessToken',a.accessToken);localStorage.setItem('refreshToken',a.refreshToken)},a);
+await page.goto('http://127.0.0.1:5173/dictionary?tab=sentences');
+await page.locator('#dict-sentence-text').fill('私は学生です。日本語を勉強しています。');
+const pending=page.waitForResponse(r=>r.url().endsWith('/dictionary/translate')&&r.request().method()==='POST',{timeout:190000});
+await page.locator('#dict-sentence-text').press('Control+Enter');
+const response=await pending;
+const result=await response.json();
+fs.writeFileSync(root+'translation_result.json',JSON.stringify(result,null,2));
+await page.waitForTimeout(1000);
+await page.screenshot({path:root+'screenshots/25_translation.png'});
+console.log(JSON.stringify({status:response.status(),state:result.state,engine:result.engine,translation:result.translation,model:result.model}));

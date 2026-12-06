@@ -104,7 +104,7 @@ class LearningPathReminderJobIT extends IntegrationTest {
             }
         }
         return read(call(post(BASE + "remedial").param("date", start.toString()), token,
-                Map.of("days", days, "groupBy", "level")).andExpect(status().isCreated()));
+                Map.of("days", days, "groupBy", "deck")).andExpect(status().isCreated()));
     }
 
     /** Lộ trình ACTIVE không có thẻ nào (chèn thẳng): luôn "không có việc". */

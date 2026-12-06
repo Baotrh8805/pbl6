@@ -10,6 +10,7 @@ import com.pbl6.flashcard.model.LearningPath;
 import com.pbl6.flashcard.model.User;
 import com.pbl6.flashcard.repository.ExtractionItemRepository;
 import com.pbl6.flashcard.repository.ExtractionJobRepository;
+import com.pbl6.flashcard.service.dictionary.VietnameseMeaningService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -45,12 +46,14 @@ public class IPlusOneService {
     private final ExtractionItemRepository items;
     private final ContentAiClient ai;
     private final JdbcTemplate jdbc;
+    private final VietnameseMeaningService dictionary;
 
-    public IPlusOneService(ExtractionJobRepository jobs, ExtractionItemRepository items, ContentAiClient ai, JdbcTemplate jdbc) {
+    public IPlusOneService(ExtractionJobRepository jobs, ExtractionItemRepository items, ContentAiClient ai, JdbcTemplate jdbc, VietnameseMeaningService dictionary) {
         this.jobs = jobs;
         this.items = items;
         this.ai = ai;
         this.jdbc = jdbc;
+        this.dictionary = dictionary;
     }
 
     /**
@@ -64,7 +67,7 @@ public class IPlusOneService {
         String sent = text.length() > MAX_TEXT_CHARS ? text.substring(0, MAX_TEXT_CHARS) : text;
         List<String> known = knownLemmas(user.getId());
         String level = userLevel(job, user);
-        JsonNode res = NlpService.upstream(() -> ai.iPlusOne(sent, known, level, assumeLevelKnown, limit));
+        JsonNode res = dictionary.enrich(user.getId(), NlpService.upstream(() -> ai.iPlusOne(sent, known, level, assumeLevelKnown, limit)));
 
         // Từ đích -> item từ vựng của job (vị trí nhỏ nhất thắng): lemma khớp term trước, rồi tới dạng gặp trong câu
         Map<String, UUID> byTerm = new HashMap<>();

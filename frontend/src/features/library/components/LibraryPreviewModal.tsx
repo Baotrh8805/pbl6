@@ -6,6 +6,7 @@ import { deckShareUrl } from "@/lib/deckUtils";
 import { useCopyToClipboard } from "@/lib/clipboard";
 import { DeckPreviewModal } from "@/features/decks/components/DeckPreviewModal";
 import { DeckRatings } from "@/features/decks/components/DeckRatings";
+import { formatRatingAverage } from "@/lib/ratingUtils";
 import { ReportDeckModal } from "./ReportDeckModal";
 import { useReportedByMe } from "../useReportedByMe";
 import { saveActionOf } from "../librarySave";
@@ -37,6 +38,7 @@ export const LibraryPreviewModal: React.FC<LibraryPreviewModalProps> = ({ deck, 
     <DeckPreviewModal
       isOpen
       onClose={onClose}
+      deckId={deck.id}
       title={deck.title}
       level={deck.level}
       description={deck.description ?? undefined}
@@ -48,30 +50,36 @@ export const LibraryPreviewModal: React.FC<LibraryPreviewModalProps> = ({ deck, 
         const action = saveActionOf(deck);
         return action.kind === "open" ? action.href : null;
       })()}
-      extra={
-        <div className="mb-3">
-          <DeckRatings deckId={deck.id} isOwner={deck.mine} onChanged={(r) => onRated(deck.id, r)} />
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+      headerMeta={
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {deck.ratingsCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-800 text-xs font-semibold tabular-nums">
+                <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-amber-500">star</span>
+                {formatRatingAverage(deck.rating)}
+              </span>
+            )}
             <button
               type="button"
               onClick={handleCopyLink}
               title="Sao chép liên kết tới bộ thẻ này"
-              className="inline-flex items-center gap-1 text-body-sm text-on-surface-variant hover:text-primary underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-8 px-2.5 rounded-lg border border-surface-container-high bg-surface-container-lowest hover:bg-surface-container text-xs font-medium text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
                 {copied ? "check" : "link"}
               </span>
-              {copied ? "Đã chép liên kết" : "Sao chép liên kết"}
+              {copied ? "Đã chép" : "Sao chép link"}
             </button>
             {!deck.mine && (
               <button
                 type="button"
                 onClick={() => setReportOpen(true)}
                 disabled={reported}
-                className="inline-flex items-center gap-1 text-body-sm text-on-surface-variant hover:text-error underline disabled:no-underline disabled:opacity-60 cursor-pointer"
+                title={reported ? "Bạn đã báo cáo bộ thẻ này" : "Báo cáo bộ thẻ vi phạm"}
+                className="inline-flex items-center gap-1.5 min-h-8 px-2.5 rounded-lg border border-surface-container-high bg-surface-container-lowest hover:bg-rose-50 hover:border-rose-200 text-xs font-medium text-on-surface-variant hover:text-error disabled:opacity-60 disabled:hover:bg-surface-container-lowest disabled:hover:text-on-surface-variant transition-colors cursor-pointer"
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">flag</span>
-                {reported ? "Đã báo cáo" : "Báo cáo bộ thẻ này"}
+                <span aria-hidden="true" className="material-symbols-outlined text-[15px]">flag</span>
+                {reported ? "Đã báo cáo" : "Báo cáo"}
               </button>
             )}
           </div>
@@ -80,13 +88,17 @@ export const LibraryPreviewModal: React.FC<LibraryPreviewModalProps> = ({ deck, 
             {copied ? "Đã chép liên kết" : ""}
           </p>
           {copyError && (
-            <p role="alert" className="mt-1 text-xs text-error font-medium break-all">
+            <p role="alert" className="text-xs text-error font-medium break-all">
               Không thể sao chép tự động. Hãy chọn và chép thủ công:{" "}
               <span className="font-mono font-normal select-all">{shareLink}</span>
             </p>
           )}
         </div>
       }
+      ratingsTab={{
+        label: `Đánh giá (${deck.ratingsCount})`,
+        content: <DeckRatings deckId={deck.id} isOwner={deck.mine} onChanged={(r) => onRated(deck.id, r)} />,
+      }}
     />
     <ReportDeckModal deckId={deck.id} isOpen={reportOpen} onClose={() => setReportOpen(false)} onReported={markReported} />
     </>

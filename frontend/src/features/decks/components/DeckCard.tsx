@@ -1,21 +1,22 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { BookOpen, CalendarClock, CircleCheck, Clock3, Layers } from "lucide-react";
 import type { Deck } from "@/types/api.types";
-import { canEditDeck, deckSourceLabel } from "@/lib/deckUtils";
+import { canEditDeck, deckSourceLabel, type DeckProgress } from "@/lib/deckUtils";
 import { relativeDayLabel } from "@/lib/timeLabel";
 import { deckUpdatedAt } from "../deckListUtils";
 
 export interface DeckCardProps {
   deck: Deck;
-  /** Thẻ đã học đến hạn trong bộ (0 = không có nợ ôn). */
-  dueCount?: number;
-  /** Đang xem trong một thư mục: menu có "Đưa ra khỏi thư mục". */
-  inFolder?: boolean;
+  isNew?: boolean;
+  progress?: Pick<DeckProgress, "due" | "newCards">;
+  /** ID thư mục cha hiện tại để gắn vào URL và chuyển hướng quay lại */
+  folderId?: string;
   onDelete?: (deck: Deck) => void;
   onRemoveFromFolder?: (deck: Deck) => void;
 }
 
-const chip = "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap";
+const chip = "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 whitespace-nowrap";
 const menuItem = "w-full text-left px-3 py-2 text-xs flex items-center gap-2 cursor-pointer font-medium";
 
 const LEVEL_BADGES: Record<string, string> = {
@@ -26,16 +27,34 @@ const LEVEL_BADGES: Record<string, string> = {
   N1: "bg-purple-100 text-purple-900 border-purple-300",
 };
 
-/**
- * Thẻ bộ thẻ hiện đại (chuẩn COLOR_GUIDELINES.md):
- * - Badge cấp độ JLPT chuẩn màu (N5 xanh, N4 ngọc, N3 cam, N2 đỏ, N1 tím)
- * - Nút 1-click CTA trực tiếp ("Ôn ngay" cam AAA hoặc "Học tiếp" xanh dịu)
- * - Menu thao tác phụ ⋯ gọn gàng
- */
+const amberStatus = {
+  borderAccent: "[--deck-border-accent:theme(colors.amber.400)]",
+  iconColor: "bg-amber-100 text-amber-800",
+  actionColor: "bg-amber-100 hover:bg-amber-200 text-amber-900",
+};
+
+const DECK_STATUS = {
+  mixed: { ...amberStatus, icon: CalendarClock, label: "Đến hạn và có thẻ mới" },
+  due: { ...amberStatus, icon: Clock3, label: "Có thẻ đến hạn" },
+  new: {
+    icon: BookOpen, label: "Có thẻ mới", borderAccent: "[--deck-border-accent:theme(colors.blue.400)]",
+    iconColor: "bg-blue-100 text-blue-700", actionColor: "bg-blue-50 hover:bg-blue-100 text-blue-700",
+  },
+  done: {
+    icon: CircleCheck, label: "Xong hôm nay", borderAccent: "[--deck-border-accent:theme(colors.emerald.400)]",
+    iconColor: "bg-emerald-100 text-emerald-700", actionColor: "bg-emerald-50 hover:bg-emerald-100 text-emerald-800",
+  },
+  empty: {
+    icon: Layers, label: "Chưa có thẻ", borderAccent: "[--deck-border-accent:theme(colors.slate.400)]",
+    iconColor: "bg-slate-100 text-slate-600", actionColor: "bg-slate-100 hover:bg-slate-200 text-slate-700",
+  },
+};
+
 export const DeckCard: React.FC<DeckCardProps> = ({
   deck,
-  dueCount = 0,
-  inFolder = false,
+  isNew = false,
+  progress,
+  folderId,
   onDelete,
   onRemoveFromFolder,
 }) => {
@@ -71,40 +90,85 @@ export const DeckCard: React.FC<DeckCardProps> = ({
   const id = encodeURIComponent(deck.id);
   const updated = relativeDayLabel(deckUpdatedAt(deck));
   const owner = deck.access === "owner";
+  const isReference = deck.deckType === "reference";
   const hasCards = deck.cards.length > 0;
+  const editable = canEditDeck(deck);
+  const dueCount = progress?.due ?? 0;
+  const newCount = progress?.newCards ?? 0;
+  const statusKey = !hasCards ? "empty" : !progress ? null
+    : dueCount > 0 ? (newCount > 0 ? "mixed" : "due")
+    : newCount > 0 ? "new" : "done";
+  const status = statusKey ? DECK_STATUS[statusKey] : null;
+  const StatusIcon = status?.icon;
+  const borderClass = status
+    ? `border-[1.5px] border-transparent [background:linear-gradient(white,white)_padding-box,linear-gradient(to_right,var(--deck-border-accent),theme(colors.slate.200)_30%)_border-box] ${status.borderAccent}`
+    : "border border-slate-200/90 bg-white";
+  const actionLabel = !hasCards ? "Thêm thẻ" : dueCount > 0 ? `Ôn tập (${dueCount})` : newCount > 0 ? `Học (${newCount})` : "Ôn tập";
   const levelClass = LEVEL_BADGES[deck.level] ?? "bg-slate-100 text-slate-800 border-slate-200";
 
+  const folderReturnParam = folderId ? encodeURIComponent(`/folders?folderId=${encodeURIComponent(folderId)}`) : "";
+  const deckPath = folderId ? `/decks/${id}?folderId=${encodeURIComponent(folderId)}` : `/decks/${id}`;
+
+  const studyUrl = `/decks/${id}/study${folderReturnParam ? `?returnTo=${folderReturnParam}` : ""}`;
+  const quizUrl = `/decks/${id}/quiz${folderReturnParam ? `?returnTo=${folderReturnParam}` : ""}`;
+  const actionUrl = hasCards ? studyUrl : `/decks/${id}/add-cards`;
+
   return (
-    <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all shadow-xs group ${open ? "z-30" : ""}`}>
+    <li className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-2xl hover:shadow-md transition-all shadow-xs group ${borderClass} ${isNew ? "ring-2 ring-emerald-400" : ""} ${open ? "z-30" : ""}`}>
       <div>
-        {/* Header row: JLPT Level, Card count, Due indicator, Source badge, Actions */}
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className={`${chip} ${levelClass}`}>
+        {/* Nhãn bộ thẻ bên trái, quyền hiển thị và thao tác bên phải. */}
+        <div className="flex items-start justify-between gap-2 mb-2.5">
+          <div className="flex min-w-0 flex-wrap items-start gap-1.5">
+            <span className={`${chip} text-[11px] font-bold ${levelClass}`}>
               {deck.level}
             </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
+            <span className={`${chip} text-[11px] font-medium bg-slate-100 text-slate-600 border-slate-200/60`}>
               {deck.cards.length} thẻ
             </span>
-            {dueCount > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                {dueCount} đến hạn
+            {isReference && (
+              <span
+                title="Bộ thẻ tham chiếu: dùng chung thẻ và đồng bộ tiến độ SRS với bộ gốc"
+                className={`${chip} text-[10px] font-semibold bg-indigo-50 text-indigo-700 border-indigo-200/70`}
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[11px]">link</span>
+                Tham chiếu
+              </span>
+            )}
+            {!owner && (
+              <span className={`${chip} text-[10px] font-semibold bg-purple-50 text-purple-700 border-purple-200/60`}>
+                <span aria-hidden="true" className="material-symbols-outlined text-[11px]">group</span>
+                {deckSourceLabel(deck) === "Cá nhân" ? "Cộng đồng" : deckSourceLabel(deck)}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {owner ? (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                Cá nhân
-              </span>
-            ) : (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
-                {deckSourceLabel(deck)}
+          <div className="flex h-7 shrink-0 items-start gap-1.5">
+            {owner && (
+              deck.visibility === "public" ? (
+                <span className={`${chip} text-[10px] font-semibold bg-blue-50 text-blue-700 border-blue-200/60`}>
+                  <span className="material-symbols-outlined text-[11px]">public</span>
+                  Công khai
+                </span>
+              ) : (
+                <span className={`${chip} text-[10px] font-semibold bg-slate-100 text-slate-700 border-slate-200/60`}>
+                  <span className="material-symbols-outlined text-[11px]">lock</span>
+                  Riêng tư
+                </span>
+              )
+            )}
+
+            {status && StatusIcon && (
+              <span
+                role="img"
+                aria-label={status.label}
+                title={status.label}
+                className={`relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md ${status.iconColor}`}
+              >
+                <StatusIcon size={16} aria-hidden="true" />
               </span>
             )}
 
-            <div className={`relative ${open ? "z-40" : "z-10"}`} ref={menuRef}>
+            <div className={`relative flex ${open ? "z-40" : "z-10"}`} ref={menuRef}>
               <button
                 ref={buttonRef}
                 type="button"
@@ -130,24 +194,24 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => go(`/decks/${id}/study${dueCount === 0 ? "?cram=1" : ""}`)}
+                        onClick={() => go(studyUrl)}
                         className={`${menuItem} text-slate-800 hover:bg-slate-50`}
                       >
                         <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-blue-600">play_arrow</span>
-                        {dueCount > 0 ? `Ôn ${dueCount} thẻ đến hạn` : "Ôn lại cả bộ"}
+                        {actionLabel}
                       </button>
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => go(`/decks/${id}/quiz`)}
+                        onClick={() => go(quizUrl)}
                         className={`${menuItem} text-slate-800 hover:bg-slate-50`}
                       >
                         <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-indigo-600">quiz</span>
-                        Kiểm tra
+                        Kiểm tra Quiz
                       </button>
                     </>
                   )}
-                  {canEditDeck(deck) && (
+                  {editable && (
                     <button
                       type="button"
                       role="menuitem"
@@ -158,7 +222,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       Chỉnh sửa
                     </button>
                   )}
-                  {owner && (
+                  {owner && !isReference && (
                     <button
                       type="button"
                       role="menuitem"
@@ -169,7 +233,7 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       Chia sẻ
                     </button>
                   )}
-                  {inFolder && owner && onRemoveFromFolder && (
+                  {folderId && owner && onRemoveFromFolder && (
                     <button
                       type="button"
                       role="menuitem"
@@ -180,19 +244,36 @@ export const DeckCard: React.FC<DeckCardProps> = ({
                       Đưa ra khỏi thư mục
                     </button>
                   )}
-                  {owner && onDelete && (
-                    <>
-                      <div role="separator" className="my-1 border-t border-slate-100" />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => { setOpen(false); onDelete(deck); }}
-                        className={`${menuItem} text-rose-600 hover:bg-rose-50`}
-                      >
-                        <span aria-hidden="true" className="material-symbols-outlined text-[16px]">delete</span>
-                        Xoá bộ thẻ
-                      </button>
-                    </>
+                  {owner ? (
+                    onDelete && (
+                      <>
+                        <div role="separator" className="my-1 border-t border-slate-100" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { setOpen(false); onDelete(deck); }}
+                          className={`${menuItem} text-rose-600 hover:bg-rose-50`}
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">delete</span>
+                          Xoá bộ thẻ
+                        </button>
+                      </>
+                    )
+                  ) : (
+                    onDelete && (
+                      <>
+                        <div role="separator" className="my-1 border-t border-slate-100" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { setOpen(false); onDelete(deck); }}
+                          className={`${menuItem} text-rose-600 hover:bg-rose-50`}
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">bookmark_remove</span>
+                          Bỏ theo dõi
+                        </button>
+                      </>
+                    )
                   )}
                 </div>
               )}
@@ -203,15 +284,15 @@ export const DeckCard: React.FC<DeckCardProps> = ({
         {/* Title & Description */}
         <h2 className="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-blue-600 transition-colors">
           <Link
-            to={`/decks/${id}`}
+            to={deckPath}
             className="focus:outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-blue-500"
           >
             {deck.title}
           </Link>
         </h2>
-        <p className="text-xs text-slate-500 line-clamp-2 mt-1">
-          {deck.description || "Chưa có mô tả"}
-        </p>
+        {deck.description?.trim() && (
+          <p className="text-xs text-slate-500 line-clamp-2 mt-1">{deck.description}</p>
+        )}
       </div>
 
       {/* 1-Click Action Footer (relative z-10 so clicks don't hit link) */}
@@ -220,34 +301,13 @@ export const DeckCard: React.FC<DeckCardProps> = ({
           {updated ? `Cập nhật ${updated}` : `${deck.cards.length} thẻ`}
         </span>
 
-        {hasCards && (
-          dueCount > 0 ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/decks/${id}/study`);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
-              title="Ôn các thẻ đến hạn hôm nay"
-            >
-              <span>Ôn ngay ({dueCount})</span>
-              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/decks/${id}/study?cram=1`);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer"
-              title="Ôn lại toàn bộ thẻ trong bộ"
-            >
-              <span>Ôn tập</span>
-              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">arrow_forward</span>
-            </button>
-          )
+        {(hasCards || editable) && (
+          <Link
+            to={actionUrl}
+            className={`px-3 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-colors ${status?.actionColor ?? DECK_STATUS.empty.actionColor}`}
+          >
+            {actionLabel}
+          </Link>
         )}
       </div>
     </li>

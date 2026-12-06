@@ -50,7 +50,7 @@ export const AdminKnowledgeDetailPage: React.FC = () => {
   const [entryQuery, setEntryQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
 
-  if (loading) return <p className="text-on-surface-variant p-space-md">Đang tải nguồn tri thức...</p>;
+  if (loading) return <p className="text-on-surface-variant p-space-md">Đang tải nguồn tri thức…</p>;
   if (error || !src) {
     return (
       <section className="flex flex-col gap-space-lg pb-space-xl">
@@ -72,7 +72,7 @@ export const AdminKnowledgeDetailPage: React.FC = () => {
       title: archived ? `Dùng lại nguồn "${src.title}"?` : `Lưu trữ nguồn "${src.title}"?`,
       message: archived
         ? "Nguồn được đưa trở lại danh sách tham chiếu khi kiểm tra mâu thuẫn."
-        : "Nguồn lưu trữ không còn được dùng để đối chiếu khi bóc tách; dữ liệu được giữ nguyên và có thể dùng lại.",
+        : "Nguồn lưu trữ không còn được dùng để đối chiếu khi Quét tài liệu; dữ liệu được giữ nguyên và có thể dùng lại.",
       confirmLabel: archived ? "Dùng lại" : "Lưu trữ",
       tone: archived ? "info" : "warning",
       action: () => (archived ? activateKnowledgeSource(src.id) : archiveKnowledgeSource(src.id)),
@@ -145,7 +145,7 @@ export const AdminKnowledgeDetailPage: React.FC = () => {
           </div>
           <div className="p-2.5 rounded-xl bg-surface-container-low/50 border border-surface-container-high/40 min-w-0">
             <dt className="text-outline text-label-sm font-semibold">Người tải</dt>
-            <dd className="font-semibold text-on-surface mt-0.5 truncate">{src.uploadedByEmail ?? "—"}</dd>
+            <dd className="font-semibold text-on-surface mt-0.5 truncate">{src.uploadedByEmail ?? "N/A"}</dd>
           </div>
           <div className="p-2.5 rounded-xl bg-surface-container-low/50 border border-surface-container-high/40">
             <dt className="text-outline text-label-sm font-semibold">Tạo lúc</dt>
@@ -163,9 +163,8 @@ export const AdminKnowledgeDetailPage: React.FC = () => {
           title="Các mục đã trích"
           icon="list_alt"
           className="xl:col-span-7 min-w-0"
-          description={`${(src.entryCount ?? entries.length).toLocaleString("vi-VN")} mục${
-            src.entryCount !== undefined && src.entryCount > entries.length ? ` · hiện ${entries.length} mục đầu` : ""
-          }`}
+          description={`${(src.entryCount ?? entries.length).toLocaleString("vi-VN")} mục${src.entryCount !== undefined && src.entryCount > entries.length ? ` · hiện ${entries.length} mục đầu` : ""
+            }`}
         >
           {entries.length === 0 ? (
             <p className="text-on-surface-variant italic py-2 text-center">Chưa trích được mục nào từ nguồn này.</p>
@@ -185,7 +184,7 @@ export const AdminKnowledgeDetailPage: React.FC = () => {
               </p>
               {/* relative: caption sr-only (position:absolute) lấy vùng cuộn làm khối chứa, như AdminTableShell. */}
               <div className="relative overflow-x-auto rounded-xl border border-surface-container-high">
-                <table className="w-full text-body-sm [&_th]:text-left [&_th]:px-3 [&_th]:py-2 [&_th]:text-label-sm [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-outline [&_th]:font-bold [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_tbody_tr]:border-t [&_tbody_tr]:border-surface-container-high">
+                <table className="w-full text-body-sm [&_th]:text-left [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:text-outline [&_th]:font-semibold [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_tbody_tr]:border-t [&_tbody_tr]:border-surface-container-high">
                   <caption className="sr-only">Các mục trích từ nguồn tri thức</caption>
                   <thead>
                     <tr>

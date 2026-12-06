@@ -154,7 +154,7 @@ export const RadicalCardsPanel: React.FC<RadicalCardsPanelProps> = ({ result, mn
                     <div className="min-w-0 flex flex-col gap-0.5">
                       {c.hanViet && <HanVietBadge hanViet={c.hanViet} className="flex-wrap" />}
                       <span className="text-body-sm text-on-surface-variant break-words">
-                        {c.meaningEn ?? <span className="text-outline">Chưa có nghĩa</span>}
+                        {c.meaningVi?.trim() || <span className="text-outline">Không tải được nghĩa tiếng Việt.</span>}
                       </span>
                       <span className="text-label-sm text-outline">
                         {c.strokeCount != null ? `${c.strokeCount} nét` : "Chưa rõ số nét"}

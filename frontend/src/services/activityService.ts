@@ -1,5 +1,26 @@
 // Nhật ký học theo ngày cho dashboard cá nhân (A5, hợp đồng đợt 2 §7). Tách khỏi studyService (làn khác giữ tệp đó).
 import { apiClient } from "./apiClient.ts";
+
+export interface ReviewedCardHistory {
+    cardId: string;
+    deckId: string;
+    deckTitle: string;
+    term: string;
+    reading: string | null;
+    meaning: string;
+    reviews: number;
+    againCount?: number;
+    hardCount?: number;
+    goodCount?: number;
+    easyCount?: number;
+    lastGrade?: string | null;
+    reactionMs?: number;
+}
+
+export const fetchReviewedCards = async (day: string): Promise<ReviewedCardHistory[]> => {
+    const tz = browserTimeZone();
+    return (await apiClient.get<ReviewedCardHistory[]>("/reviews/activity/cards", { params: { day, ...(tz ? { tz } : {}) } })).data;
+};
 import { parseReviewActivity } from "../lib/learningStats.ts";
 import type { ReviewActivity } from "../types/learner.types.ts";
 

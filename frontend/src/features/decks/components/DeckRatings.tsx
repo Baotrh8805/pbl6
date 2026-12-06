@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { extractErrorMessage } from "@/services/apiClient";
 import { fetchDeckRatings } from "@/services/libraryService";
 import type { DeckRatingItem, LibraryRating } from "@/types/api.types";
@@ -30,7 +31,7 @@ export const DeckRatings: React.FC<DeckRatingsProps> = ({ deckId, isOwner, onCha
     const [moreError, setMoreError] = useState<string | null>(null);
     const extra = more.reload === reload ? more : { reload, items: [], page: 0 };
 
-    if (loading) return <p className="text-on-surface-variant">Đang tải đánh giá...</p>;
+    if (loading) return <DeckRatingsSkeleton showForm={!isOwner} />;
     if (error || !data) return <p className="text-error">{error}</p>;
 
     const items = [...data.items, ...extra.items];
@@ -132,3 +133,47 @@ export const DeckRatings: React.FC<DeckRatingsProps> = ({ deckId, isOwner, onCha
         </section>
     );
 };
+
+const DeckRatingsSkeleton: React.FC<{ showForm: boolean }> = ({ showForm }) => (
+    <div role="status" aria-busy="true" aria-label="Đang tải đánh giá" className="flex flex-col gap-3">
+        {/* Hàng tổng hợp điểm đánh giá */}
+        <div className="flex items-center gap-3">
+            <Skeleton className="h-5 w-20" />
+            <Skeleton className="h-5 w-36" />
+        </div>
+
+        {/* Form chấm sao & nhận xét */}
+        {showForm && (
+            <div className="p-4 rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-3">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-6 w-36" />
+                <Skeleton className="h-20 w-full rounded-lg bg-slate-100" />
+                <div className="flex items-center justify-between">
+                    <Skeleton className="h-3.5 w-10" />
+                    <Skeleton className="h-8 w-24 rounded-lg" />
+                </div>
+            </div>
+        )}
+
+        {/* Danh sách bình luận */}
+        <ul className="flex flex-col gap-2">
+            {[0, 1].map((i) => (
+                <li
+                    key={i}
+                    className="flex gap-3 p-space-sm sm:p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high"
+                >
+                    <Skeleton className="shrink-0 w-9 h-9 rounded-full" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex items-center gap-2">
+                            <Skeleton className="h-4 w-28" />
+                            <Skeleton className="h-3.5 w-20" />
+                        </div>
+                        <Skeleton className="h-3.5 w-full bg-slate-100" />
+                        <Skeleton className="h-3.5 w-2/3 bg-slate-100" />
+                    </div>
+                </li>
+            ))}
+        </ul>
+        <span className="sr-only">Đang tải đánh giá...</span>
+    </div>
+);

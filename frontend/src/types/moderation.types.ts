@@ -38,13 +38,6 @@ export interface ModerationQueueItem {
     hidden: boolean;
 }
 
-export interface ModerationCounts {
-    open: number;
-    flagged: number;
-    blocked: number;
-    pending: number;
-}
-
 /** Mục từ nhạy cảm: admin (công tắc) | jmdict (nhãn vulg / X / derog / sens / sl) | none. */
 export interface ModerationSensitive {
     value: boolean;

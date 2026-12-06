@@ -1,5 +1,5 @@
 // Chuyển từ ghép của sơ đồ chữ Hán sang node từ của bản đồ Hán-Việt để tái dùng hộp "Thêm vào bộ thẻ" (AddWordToDeckModal,
-// wordToCardDto): nghĩa Việt trước, rồi nghĩa Anh; thiếu cả hai thì modal tự rơi về âm Hán-Việt / cách đọc. Tách khỏi file
+// wordToCardDto): dùng nghĩa Việt từ kho dùng chung. Tách khỏi file
 // component để Fast Refresh không phàn nàn.
 import type { HanVietWordNode } from "../../types/api.types.ts";
 
@@ -18,7 +18,7 @@ export const toHanVietWord = (w: {
         type: "word",
         label,
         reading: w.reading ?? "",
-        meaning: w.meaningVi ?? w.meaningEn ?? "",
+        meaning: w.meaningVi?.trim() || "",
         level: w.jlpt ?? null,
         hanViet: w.hanViet ?? "",
     };

@@ -1,262 +1,120 @@
-import React, { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect, useId, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
-import { Ruby } from "@/lib/ja";
 import { useAsync } from "@/lib/useAsync";
-import { splitContent } from "@/lib/cardContent";
-import {
-  GROUP_TABS,
-  REASON_HINTS,
-  REASON_LABELS,
-  REMEDIAL_MIN_CARDS,
-  WEAKNESS_DAYS,
-  WEAK_PREVIEW_COUNT,
-  groupLabel,
-  reasonCounts,
-} from "@/lib/insightUtils";
+import { GROUP_TABS, REASON_HINTS, REASON_LABELS, REASON_ORDER, REMEDIAL_MIN_CARDS, TYPE_LABELS, WEAKNESS_DAYS,
+  emptyWeaknessFilters, filterWeakCards, groupLabel, weaknessFilterGroups, normalizeWeaknessFilters, mergeWeaknessPool, type WeaknessFilters } from "@/lib/insightUtils";
 import { fetchWeaknesses } from "@/services/insightService";
-import type { WeaknessGroupBy, WeaknessReason } from "@/types/api.types";
+import type { WeakCard, WeaknessGroupBy, WeaknessReason, WeaknessResponse } from "@/types/api.types";
 import { CreateRemedialModal } from "./CreateRemedialModal";
+import { WeaknessFilterDropdown } from "./WeaknessFilterDropdown";
+import { WeaknessWordCard } from "./WeaknessWordCard";
+import { WeaknessWordDetails } from "./WeaknessWordDetails";
+import { readWeaknessViewState, weaknessPage } from "../weaknessViewState";
 
-interface WeaknessCardProps {
-  /** ?remedial=1 (mục "Bổ khuyết" của Học gì tiếp): mở sẵn modal khi đủ thẻ yếu. */
-  autoOpenRemedial?: boolean;
-  /** Gọi một lần sau khi đã xử lý autoOpenRemedial (mở được hay không) để trang gỡ tham số khỏi URL. */
-  onAutoOpenHandled?: () => void;
-}
+const filterTag = "inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-400";
+interface Props { autoOpenRemedial?: boolean; onAutoOpenHandled?: () => void; fullPage?: boolean }
 
-/** Số nhóm hiện trong một tab; còn lại gộp thành "+N nhóm" (chữ Hán có thể rất nhiều nhóm). */
-const GROUP_PREVIEW = 12;
-
-const REASON_TONE: Record<WeaknessReason, string> = {
-  lapses: "bg-error-container text-on-error-container",
-  low_ease: "bg-tertiary-fixed text-on-tertiary-fixed-variant",
-  slow: "bg-[#FEF3C7] text-[#B45309]",
-  quiz_wrong: "bg-primary-fixed text-on-primary-fixed",
-  low_recall: "bg-error/10 text-error",
-};
-
-const tabId = (base: string, key: WeaknessGroupBy) => `${base}-tab-${key}`;
-const panelId = (base: string, key: WeaknessGroupBy) => `${base}-panel-${key}`;
-
-// Điểm yếu 30 ngày (spec §3.7): tổng số thẻ cần củng cố, lý do (hay quên / khó nhớ / chậm / sai quiz), cách gom theo cấp /
-// loại / chữ Hán / bộ thẻ và 8 thẻ yếu nhất; nút tạo lộ trình bổ khuyết chỉ bật khi server báo đủ thẻ (canRemedial).
-export const WeaknessCard: React.FC<WeaknessCardProps> = ({ autoOpenRemedial = false, onAutoOpenHandled }) => {
-  const baseId = useId();
-  const headingId = `${baseId}-heading`;
+export const WeaknessCard: React.FC<Props> = ({ autoOpenRemedial = false, onAutoOpenHandled, fullPage = false }) => {
+  const base = useId();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [initial] = useState(() => readWeaknessViewState(location.state?.weakness));
   const [reload, setReload] = useState(0);
-  const [tab, setTab] = useState<WeaknessGroupBy>("level");
+  const result = useAsync(() => fetchWeaknesses(WEAKNESS_DAYS), [reload]);
+  const data = result.data;
+  const [filterState, setFilters] = useState<WeaknessFilters>(initial.filters);
+  const filters = normalizeWeaknessFilters(filterState);
+  const [page, setPage] = useState(initial.page);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(initial.selected));
+  const [scope, setScope] = useState<"filtered" | "selected">(initial.scope);
+  const [mergePaths, setMergePaths] = useState<Set<string>>(() => new Set(initial.mergePaths));
   const [modalOpen, setModalOpen] = useState(false);
-  const tabRefs = useRef<Partial<Record<WeaknessGroupBy, HTMLButtonElement | null>>>({});
-  const { data, error, loading } = useAsync(() => fetchWeaknesses(WEAKNESS_DAYS), [reload]);
-  const canRemedial = data?.canRemedial ?? false;
-
-  // Mở modal theo URL chỉ sau khi đã biết có đủ thẻ yếu hay không (điều chỉnh state ngay trong render, không cần effect);
-  // tham số gỡ đi thì đặt lại cờ để lần bấm "Bổ khuyết" sau (cùng trang) vẫn mở được.
-  const [autoHandled, setAutoHandled] = useState(false);
-  if (autoOpenRemedial && !loading && !autoHandled) {
-    setAutoHandled(true);
-    if (canRemedial) setModalOpen(true);
-  } else if (!autoOpenRemedial && autoHandled) {
-    setAutoHandled(false);
+  const [detailCard, setDetailCard] = useState<WeakCard | null>(null);
+  const [autoOpenSeen, setAutoOpenSeen] = useState(false);
+  const hasAutoRequest = (autoOpenRemedial || location.state?.openRemedial === true) && !!data;
+  if (hasAutoRequest !== autoOpenSeen) {
+    setAutoOpenSeen(hasAutoRequest);
+    if (hasAutoRequest && (data?.canRemedial || initial.mergePaths.length > 0)) setModalOpen(true);
   }
-  // Dù mở được hay không vẫn báo trang gỡ ?remedial=1 để F5 / Back không mở lại modal ngoài ý muốn.
   useEffect(() => {
-    if (autoOpenRemedial && autoHandled) onAutoOpenHandled?.();
-  }, [autoOpenRemedial, autoHandled, onAutoOpenHandled]);
+    if (autoOpenRemedial && data) onAutoOpenHandled?.();
+  }, [autoOpenRemedial, data, onAutoOpenHandled]);
+  useEffect(() => {
+    const refresh = () => {
+      if (!modalOpen) setReload((v) => v + 1);
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [modalOpen]);
 
-  // Mẫu tablist WAI-ARIA: ←/→ (vòng quanh), Home/End chuyển tab và dời focus theo.
-  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const keys = GROUP_TABS.map((t) => t.key);
-    const i = keys.indexOf(tab);
-    let next: WeaknessGroupBy | undefined;
-    if (e.key === "ArrowRight") next = keys[(i + 1) % keys.length];
-    else if (e.key === "ArrowLeft") next = keys[(i - 1 + keys.length) % keys.length];
-    else if (e.key === "Home") next = keys[0];
-    else if (e.key === "End") next = keys[keys.length - 1];
-    if (!next) return;
-    e.preventDefault();
-    setTab(next);
-    tabRefs.current[next]?.focus();
+  const { cards: pool, mergedIds } = mergeWeaknessPool(data?.cards ?? [], data?.pendingCards ?? [], mergePaths);
+  const filtered = filterWeakCards(pool, filters);
+  const pagination = weaknessPage(filtered.length, page);
+  const visibleCards = fullPage ? filtered.slice(pagination.from, pagination.to) : filtered.slice(0, 8);
+  const picked = scope === "selected" ? pool.filter((c) => selected.has(c.cardId)) : filtered;
+  const needsMerge = picked.some((c) => c.remedialPathId && !mergePaths.has(c.remedialPathId));
+  const canCreate = picked.length >= REMEDIAL_MIN_CARDS && !needsMerge;
+  const preview: WeaknessResponse | null = data ? { ...data, total: picked.length, cards: picked,
+    groups: Object.fromEntries(GROUP_TABS.map((t) => [t.key, weaknessFilterGroups(picked, t.key)])) as WeaknessResponse["groups"], canRemedial: canCreate } : null;
+  const update = (patch: Partial<WeaknessFilters>) => { setFilters((f) => ({ ...normalizeWeaknessFilters(f), ...patch })); setPage(1); };
+  const reset = () => { setFilters(emptyWeaknessFilters()); setPage(1); };
+  const toggleReason = (r: WeaknessReason) => update({ reasons: filters.reasons.includes(r) ? filters.reasons.filter((v) => v !== r) : [...filters.reasons, r] });
+  const toggleFacet = (by: WeaknessGroupBy, value: string) => update({ [by]: filters[by].includes(value) ? filters[by].filter(v => v !== value) : [...filters[by], value] });
+  const hasFilters = filters.reasons.length > 0 || GROUP_TABS.some(t => filters[t.key].length > 0) || !!filters.query;
+  const viewState = { filters, selected: [...selected], mergePaths: [...mergePaths], scope, page: pagination.page };
+  const openFullList = () => {
+    navigate(location.pathname + location.search, { replace: true, state: { ...location.state, weakness: viewState } });
+    navigate("/roadmap/weaknesses", { state: { weakness: viewState } });
   };
 
-  const groups = data?.groups[tab] ?? [];
-
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-space-sm min-w-0"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="font-title-md text-title-md text-on-surface flex items-center gap-2">
-          <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-tertiary">troubleshoot</span>
-          Điểm yếu
-        </h2>
-        <span className="text-label-sm text-outline">{WEAKNESS_DAYS} ngày gần đây</span>
+  return <section aria-labelledby={`${base}-title`} className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-4 min-w-0">
+    {fullPage && <Link to="/roadmap" state={{ weakness: viewState }} className="self-start text-sm font-medium text-blue-700 hover:underline">← Về lộ trình</Link>}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 id={`${base}-title`} className="text-title-md font-semibold flex items-center gap-2"><span aria-hidden="true" className="material-symbols-outlined text-primary">troubleshoot</span>Điểm yếu</h2>
+      <span className="text-xs text-outline">{WEAKNESS_DAYS} ngày gần đây · <button type="button" onClick={() => setReload((v) => v+1)} className="text-primary hover:underline">Cập nhật</button></span>
+    </div>
+    {result.loading ? <p aria-live="polite" className="text-sm text-outline">Đang phân tích điểm yếu…</p> : result.error || !data ? <p role="alert" className="text-sm text-error">Không tải được điểm yếu: {result.error ?? "Dữ liệu trống"}</p> : <>
+      <p className="text-sm" aria-live="polite"><strong className="text-2xl text-tertiary">{pool.length}</strong> từ cần củng cố{mergedIds.size > 0 && ` · ${pool.length-mergedIds.size} từ hiện tại + ${mergedIds.size} từ còn tồn đã gộp`}</p>
+      {!!data.pendingPaths?.length && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 flex flex-col gap-2 text-sm text-amber-950">
+        <p className="font-semibold">Bạn còn {data.pendingPaths.length} lộ trình củng cố chưa hoàn thành · {data.pendingPaths.reduce((n,p) => n+p.remaining,0)} từ cần củng cố.</p>
+        {data.pendingPaths.map((p) => <div key={p.pathId} className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 pt-2">
+          <div><Link className="font-semibold underline" to={`/roadmap/${encodeURIComponent(p.pathId)}`}>{p.title}</Link><span> · {p.remaining} từ{p.overdue ? " · Quá hạn chưa hoàn thành" : ""}</span>{p.transferred > 0 && <span> · Đã chuyển {p.transferred} từ</span>}</div>
+          <div className="flex flex-wrap items-center gap-3"><Link className="underline" to={`/roadmap/${encodeURIComponent(p.pathId)}`}>{p.overdue ? "Học bù / cân lại / kéo dài" : "Tiếp tục học"}</Link>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={mergePaths.has(p.pathId)} onChange={(e) => { setMergePaths((prev) => { const next = new Set(prev); if(e.target.checked) next.add(p.pathId); else next.delete(p.pathId); return next; }); setPage(1); }} />Gộp phần còn tồn</label></div>
+        </div>)}
+      </div>}
+      <input type="search" value={filters.query} onChange={(e) => update({ query: e.target.value })} aria-label="Tìm trong các từ yếu" placeholder="Tìm từ, cách đọc hoặc nghĩa tiếng Việt…" className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" />
+      <div className="relative grid grid-cols-5 gap-1.5 sm:gap-2">
+        <WeaknessFilterDropdown label="Lý do" allLabel="Tất cả lý do" selected={filters.reasons} onClear={() => update({ reasons: [] })} onToggle={value => toggleReason(value as WeaknessReason)}
+          options={REASON_ORDER.map(r => {
+            const eligible = filterWeakCards(pool, { ...filters, reasons: [] });
+            const n = eligible.filter(c => c.reasons.includes(r)).length;
+            const pending = eligible.filter(c => mergedIds.has(c.cardId) && c.reasons.includes(r)).length;
+            return { value: r, label: REASON_LABELS[r], count: n, hint: `${REASON_HINTS[r]}${pending ? ` · Gồm ${pending} từ còn tồn đã gộp` : ""}` };
+          })} />
+        {GROUP_TABS.map(t => <WeaknessFilterDropdown key={t.key} label={t.label} selected={filters[t.key]} onClear={() => update({ [t.key]: [] })} onToggle={value => toggleFacet(t.key, value)}
+          options={weaknessFilterGroups(filterWeakCards(pool, { ...filters, [t.key]: [] }), t.key).map(g => ({ value: g.key, label: groupLabel(t.key, g), count: g.count }))} />)}
       </div>
-
-      {loading ? (
-        <div aria-busy="true" aria-live="polite" className="flex flex-col gap-2">
-          <span className="sr-only">Đang phân tích điểm yếu...</span>
-          <div className="h-8 w-40 rounded-lg bg-surface-container-low animate-pulse" />
-          <div className="h-24 rounded-xl bg-surface-container-low animate-pulse" />
-        </div>
-      ) : error || !data ? (
-        <p role="alert" className="p-3 rounded-lg bg-error/10 border border-error/20 text-error text-body-sm">
-          Không tải được điểm yếu: {error ?? "dữ liệu trống"}{" "}
-          <button type="button" onClick={() => setReload((n) => n + 1)} className="underline font-semibold">
-            Thử lại
-          </button>
-        </p>
-      ) : data.total === 0 ? (
-        <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-container-low text-body-sm text-on-surface-variant">
-          <span aria-hidden="true" className="material-symbols-outlined text-[24px] text-secondary">verified</span>
-          <span>Chưa thấy thẻ nào cần củng cố trong {WEAKNESS_DAYS} ngày qua. Cứ giữ nhịp ôn đều nhé!</span>
-        </div>
-      ) : (
-        <>
-          <p className="text-body-md text-on-surface">
-            <strong className="font-headline-sm text-headline-sm font-bold text-tertiary tabular-nums">{data.total}</strong>{" "}
-            thẻ cần củng cố
-          </p>
-
-          <ul aria-label="Lý do" className="flex flex-wrap gap-1.5">
-            {reasonCounts(data.cards).map(({ reason, count }) => (
-              <li
-                key={reason}
-                title={REASON_HINTS[reason]}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label-sm font-semibold ${REASON_TONE[reason]}`}
-              >
-                {REASON_LABELS[reason]}
-                <span className="tabular-nums">· {count}</span>
-                <span className="sr-only"> thẻ ({REASON_HINTS[reason]})</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="flex flex-col gap-2">
-            <div
-              role="tablist"
-              aria-label="Gom thẻ yếu theo"
-              onKeyDown={onTabKeyDown}
-              className="flex gap-1 overflow-x-auto p-1 rounded-xl bg-surface-container-low"
-            >
-              {GROUP_TABS.map((t) => {
-                const selected = t.key === tab;
-                return (
-                  <button
-                    key={t.key}
-                    ref={(el) => {
-                      tabRefs.current[t.key] = el;
-                    }}
-                    id={tabId(baseId, t.key)}
-                    role="tab"
-                    type="button"
-                    aria-selected={selected}
-                    aria-controls={selected ? panelId(baseId, t.key) : undefined}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => setTab(t.key)}
-                    className={`flex-1 shrink-0 inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-9 rounded-lg text-label-md whitespace-nowrap transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      selected
-                        ? "bg-surface-container-lowest text-primary font-semibold shadow-sm"
-                        : "text-on-surface-variant hover:bg-surface-container"
-                    }`}
-                  >
-                    {t.label}
-                    <span className="text-label-sm text-outline tabular-nums">{data.groups[t.key].length}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div role="tabpanel" id={panelId(baseId, tab)} aria-labelledby={tabId(baseId, tab)}>
-              {groups.length === 0 ? (
-                <p className="text-label-sm text-outline">Không có nhóm nào.</p>
-              ) : (
-                <ul className="flex flex-wrap gap-1.5">
-                  {groups.slice(0, GROUP_PREVIEW).map((g) => (
-                    <li
-                      key={g.key}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-low border border-surface-container-high text-label-md text-on-surface max-w-full"
-                    >
-                      <span lang={tab === "kanji" ? "ja" : undefined} className={`truncate ${tab === "kanji" ? "font-japanese text-body-md" : ""}`}>
-                        {groupLabel(tab, g)}
-                      </span>
-                      <span className="text-label-sm font-semibold text-outline tabular-nums">{g.count}</span>
-                    </li>
-                  ))}
-                  {groups.length > GROUP_PREVIEW && (
-                    <li className="inline-flex items-center px-2.5 py-1 text-label-sm text-outline">
-                      +{groups.length - GROUP_PREVIEW} nhóm
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <h3 className="text-label-md font-semibold text-on-surface-variant">
-              {Math.min(WEAK_PREVIEW_COUNT, data.cards.length)} thẻ yếu nhất
-            </h3>
-            <ul className="flex flex-col divide-y divide-surface-container-high rounded-xl border border-surface-container-high overflow-hidden">
-              {data.cards.slice(0, WEAK_PREVIEW_COUNT).map((c) => (
-                <li key={c.cardId} className="flex flex-col gap-1 px-3 py-2 bg-surface-container-lowest">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <span className="text-body-lg font-semibold text-on-surface font-japanese break-all">
-                      <Ruby term={c.term} reading={c.reading ?? undefined} />
-                    </span>
-                    <span className="flex flex-wrap gap-1">
-                      {c.reasons.map((r) => (
-                        <span
-                          key={r}
-                          title={REASON_HINTS[r]}
-                          className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${REASON_TONE[r]}`}
-                        >
-                          {REASON_LABELS[r]}
-                        </span>
-                      ))}
-                    </span>
-                  </div>
-                  <p className="text-body-sm text-on-surface-variant break-words">
-                    {splitContent(c.meaning).head || <span className="text-outline">Chưa có nghĩa</span>}
-                    {c.deckId && (
-                      <>
-                        {" · "}
-                        <Link to={`/decks/${encodeURIComponent(c.deckId)}`} className="text-label-sm text-primary hover:underline">
-                          {c.deckTitle ?? "Bộ thẻ"}
-                        </Link>
-                      </>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </>
-      )}
-
-      {data && (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            disabled={!canRemedial}
-            onClick={() => setModalOpen(true)}
-            aria-describedby={!canRemedial ? `${baseId}-remedial-hint` : undefined}
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">healing</span>
-            Tạo lộ trình bổ khuyết
-          </Button>
-          {!canRemedial && (
-            <span id={`${baseId}-remedial-hint`} className="text-label-sm text-outline">
-              Cần ít nhất {REMEDIAL_MIN_CARDS} thẻ yếu (hiện có {data.total}).
-            </span>
-          )}
-        </div>
-      )}
-
-      <CreateRemedialModal isOpen={modalOpen} onClose={() => setModalOpen(false)} weakness={data ?? null} />
-    </section>
-  );
+      {hasFilters && <div className="flex flex-wrap items-center gap-2 text-xs"><span>Đang lọc:</span>{filters.reasons.map(r=><button type="button" key={r} className={filterTag} onClick={()=>toggleReason(r)}>{REASON_LABELS[r]} ×</button>)}{GROUP_TABS.flatMap(t=>filters[t.key].map(value=><button type="button" key={`${t.key}:${value}`} className={filterTag} onClick={()=>toggleFacet(t.key,value)}>{t.label}: {t.key==="kind"?(TYPE_LABELS[value]??value):t.key==="deck"?(pool.find(c=>c.deckId===value)?.deckTitle??"Bộ thẻ"):value} ×</button>))}{filters.query && <button type="button" className={filterTag} onClick={()=>update({query:""})}>Từ khóa: {filters.query} ×</button>}<button type="button" onClick={reset} className="text-primary underline">Xóa tất cả bộ lọc</button></div>}
+      <div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{filtered.length} từ phù hợp{mergedIds.size > 0 && <span className="ml-1 font-normal text-on-surface-variant">({filtered.filter(c=>mergedIds.has(c.cardId)).length} từ còn tồn)</span>}</strong><div className="flex gap-3"><button type="button" className="text-primary hover:underline" onClick={()=>{setSelected(new Set(filtered.map((c)=>c.cardId)));setScope("selected");}}>Chọn tất cả kết quả</button><button type="button" className="text-primary hover:underline" onClick={()=>setSelected(new Set())}>Bỏ chọn</button></div></div>
+      {!filtered.length ? <p className="text-sm text-outline">{hasFilters?"Không có từ phù hợp. Hãy bỏ bớt bộ lọc.":data.pendingPaths?.length?"Các từ đang chờ củng cố đã được xếp vào những lộ trình ở trên.":"Chưa có từ cần củng cố. Tiếp tục giữ nhịp ôn của bạn."}</p> : <ul className={`grid gap-3 sm:grid-cols-2 ${fullPage ? "xl:grid-cols-4" : ""}`}>
+        {visibleCards.map(card => <WeaknessWordCard key={card.cardId} card={card} selected={selected.has(card.cardId)} onSelect={checked => {
+          setSelected(previous => { const next = new Set(previous); if (checked) next.add(card.cardId); else next.delete(card.cardId); return next; });
+          setScope("selected");
+        }} onReason={toggleReason} onDetails={() => setDetailCard(card)} />)}
+      </ul>}
+      {!fullPage && filtered.length > 0 && <button type="button" className="self-start rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100" onClick={openFullList}>Xem danh sách đầy đủ · {filtered.length} từ →</button>}
+      {fullPage && filtered.length > 0 && <nav aria-label="Trang danh sách từ cần củng cố" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <span className="text-sm text-slate-500">{pagination.from + 1}–{pagination.to} / {filtered.length} từ</span>
+        <div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}>Trước</Button>
+          <span className="text-sm">Trang {pagination.page} / {pagination.pages}</span><Button variant="outline" size="sm" disabled={pagination.page === pagination.pages} onClick={() => setPage(pagination.page + 1)}>Sau</Button></div>
+      </nav>}
+      <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="font-semibold mb-2">Từ đưa vào lộ trình mới</legend><label className="flex items-center gap-1.5"><input type="radio" name={`${base}-scope`} checked={scope==="filtered"} onChange={()=>setScope("filtered")}/>Toàn bộ kết quả đã lọc ({filtered.length})</label><label className="flex items-center gap-1.5"><input type="radio" name={`${base}-scope`} checked={scope==="selected"} onChange={()=>setScope("selected")}/>Các từ đã đánh dấu ({pool.filter((c)=>selected.has(c.cardId)).length})</label></fieldset>
+      {needsMerge && <p role="status" className="text-xs text-amber-800">Có từ đã được xếp lịch. Chọn “Gộp phần còn tồn” ở lộ trình tương ứng để chuyển sang kế hoạch mới, tránh học trùng.</p>}
+      <div className="flex flex-wrap items-center gap-2"><Button type="button" size="sm" disabled={!canCreate} onClick={()=>setModalOpen(true)}>Tạo lộ trình từ {picked.length} từ</Button><span className="text-xs text-outline">{picked.length<REMEDIAL_MIN_CARDS?"Chọn ít nhất 1 từ để tạo lộ trình.":picked.length>150?"Bạn có thể chọn số từ muốn học ở bước tiếp theo (tối đa 150 từ mỗi lộ trình).":"Bạn sẽ xem lại số từ và lộ trình nguồn trước khi tạo."}</span></div>
+    </>}
+    <CreateRemedialModal isOpen={modalOpen} onClose={()=>setModalOpen(false)} weakness={preview} cardIds={picked.map((c)=>c.cardId)} mergePathIds={[...mergePaths]} initialRequest={location.state?.remedialConfig} returnState={{ ...location.state, weakness: viewState }} />
+    {detailCard && <WeaknessWordDetails card={detailCard} onClose={() => setDetailCard(null)} />}
+  </section>;
 };

@@ -12,8 +12,9 @@ import type {
 import { JLPT_LEVELS } from "../../lib/deckUtils.ts";
 
 export const UPLOAD_ACCEPT = ".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp";
-export const UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
+export const UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
 export const TEXT_MAX_CHARS = 50_000;
+export const canViewExtractionDiagnostics = (role: string | null | undefined): boolean => role === "ADMIN" || role === "SUPER_ADMIN";
 
 /** Khoá "chưa rõ cấp" dùng chung cho chip lọc và stats.byLevel. */
 export const UNKNOWN_LEVEL = "unknown";
@@ -85,7 +86,7 @@ export function defaultOptions(userLevel: string | undefined): ExtractionOptions
   return {
     userLevel: userLevel && (JLPT_LEVELS as readonly string[]).includes(userLevel) ? userLevel : "N5",
     levelFilter: "all",
-    includeGrammar: true,
+    includeGrammar: false,
     includeFurigana: true,
     includeHanViet: true,
     meaningLang: "vi",
@@ -105,7 +106,8 @@ export function loadSavedOptions(userLevel: string | undefined): ExtractionOptio
     const raw = localStorage.getItem(OPTIONS_KEY);
     if (!raw) return base;
     const saved = JSON.parse(raw) as Partial<ExtractionOptions>;
-    return { ...base, ...saved, userLevel: userLevel ? base.userLevel : (saved.userLevel ?? base.userLevel) };
+    return { ...base, ...saved, includeGrammar: false, startPage: undefined, endPage: undefined,
+      userLevel: userLevel ? base.userLevel : (saved.userLevel ?? base.userLevel) };
   } catch {
     return base;
   }
@@ -119,21 +121,21 @@ export function saveOptions(options: ExtractionOptions): void {
   }
 }
 
-/** Lý do Gemini lỗi (ai-service) -> câu hiển thị cho người dùng. */
+/** Lý do dịch vụ trích xuất lỗi -> câu hiển thị cho người dùng. */
 export const geminiReasonText = (reason: string): string =>
   reason === "quota"
-    ? "AI (Gemini) đã hết hạn mức"
+    ? "Chức năng xử lý tự động đã hết hạn mức"
     : reason === "no_api_key"
-      ? "Chưa cấu hình khoá Gemini"
-      : "AI (Gemini) đang gặp lỗi";
+      ? "Chức năng xử lý tự động chưa sẵn sàng"
+      : "Chức năng xử lý tự động đang gặp lỗi";
 
-/** Câu cảnh báo OCR hạ cấp (meta.ocrDegraded); null khi không hạ cấp. Cùng ý với cảnh báo ở bản nháp lộ trình. */
+/** Câu cảnh báo nhận dạng hạ cấp (meta.ocrDegraded); null khi không hạ cấp. */
 export function ocrDegradedNotice(
   meta: Pick<ExtractionTextMeta, "ocrDegraded" | "ocrDegradedPages" | "pages"> | null | undefined
 ): string | null {
   if (!meta?.ocrDegraded) return null;
   const where = meta.pages > 1 ? `${meta.ocrDegradedPages ?? 1}/${meta.pages} trang` : "Ảnh";
-  return `${where} chưa được AI soát lại (dịch vụ AI quá tải); văn bản dưới đây là bản OCR thô, có thể sai chữ — hãy đối chiếu và sửa rồi phân tích lại.`;
+  return `${where} chưa được soát lỗi tự động; văn bản dưới đây có thể sai chữ — hãy kiểm tra và sửa rồi phân tích lại.`;
 }
 
 export const formatBytes = (bytes: number): string =>
@@ -142,9 +144,13 @@ export const formatBytes = (bytes: number): string =>
 export const formatDateTime = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "";
 
-/** Nghĩa hiển thị: ưu tiên tiếng Việt (bước ENRICH), không có thì tiếng Anh (JMdict). */
+/** Ưu tiên nghĩa Việt; dùng nghĩa Anh khi chưa dịch được. */
 export const itemMeaning = (item: Pick<ExtractionItem, "meaningVi" | "meaningEn">): string =>
   item.meaningVi?.trim() || item.meaningEn?.trim() || "";
+
+/** Loại mục OCR không có định nghĩa; vẫn giữ mục có nghĩa Anh khi dịch Việt thất bại. */
+export const hasItemMeaning = (item: Pick<ExtractionItem, "meaningVi" | "meaningEn">): boolean =>
+  itemMeaning(item).length > 0;
 
 /** Cấp trong chuỗi nguồn "jlpt_list:N4" -> "N4"; không có dấu ':' -> nguyên chuỗi. */
 const sourceLevel = (src: string): string => src.slice(src.indexOf(":") + 1);

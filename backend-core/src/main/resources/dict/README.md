@@ -38,3 +38,11 @@
   Hán đọc âm On (～光 こう, ～国 こく, 初～ しょ…) hoặc câu cố định (お元気で, お待ちください…) mà JMdict không có mục riêng: giữ khoá
   `w:jlpt:` (vẫn tra được như mục riêng).
 
+
+# Kho nghĩa dùng chung bổ sung (13–14/11/2026)
+
+- `reference_meaning_vi.csv`: nghĩa máy dịch bổ sung từ gloss tiếng Anh của JMdict và Unihan/bảng sửa nghĩa Kanji hiện có. Giữ mã mục, dạng viết, cách đọc và gloss gốc để đối chiếu. Đây là dữ liệu `MACHINE`, không phải bản được quản trị viên kiểm duyệt. Giấy phép nguồn JMdict/Unihan vẫn áp dụng cho dữ liệu gốc.
+- `kanji_meaning_vi.csv`: các bản sửa nghĩa chữ Hán, ưu tiên trước file bổ sung. Loader sửa cả dòng `MACHINE/SEED` đã nạp từ trước; không thay nghĩa của quản trị viên hoặc bản `VERIFIED`.
+- Các trang tra từ, Hán–Việt, sơ đồ, thẻ chữ Hán/bộ thủ, sổ tay và bóc tách dùng chung `dict_meanings`. Nghĩa thiếu được bổ sung qua `/api/dict/meanings-vi` và lưu theo mã mục. Chỉ gloss tham chiếu được gửi tới nguồn dịch; không gửi toàn bộ tài liệu, câu ví dụ hay dữ liệu tài khoản trong luồng này. Dịch câu vẫn dùng model cục bộ riêng.
+- Chạy tiếp tác vụ CSV tại thư mục `ai-service`: `venv/Scripts/python.exe -X utf8 scripts/backfill_vietnamese_glosses.py`. Có thể giới hạn bằng `--max-batches 5`. Script bỏ qua mã đã có nghĩa, ghi từng lô xuống đĩa và dừng sau ba lô lỗi liên tiếp. Mất mạng hoặc dừng tiến trình không làm mất các lô đã ghi.
+- Nguồn dịch nghĩa tham chiếu hiện là dịch vụ dịch công khai của Google (`translate.googleapis.com`); không yêu cầu khóa Gemini. Khả năng bổ sung mục chưa lưu phụ thuộc kết nối và khả dụng của nguồn dịch. Các nghĩa đã nạp vẫn đọc trực tiếp từ CSDL.

@@ -24,9 +24,8 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Nạp nghĩa tiếng Việt dịch sẵn (spec 2026-10-26 §4.3, §6.3) vào dict_meanings với status MACHINE / source SEED, để hàng chờ admin
- * thấy và người học có nghĩa Việt ngay. Hai file trong classpath dict/: jlpt_meaning_vi.csv (nạp trước, thắng khi trùng khoá) rồi
- * jmdict_common_meaning_vi.csv. Chỉ chèn dòng chưa có (ON CONFLICT DO NOTHING) nên KHÔNG BAO GIỜ đè bản admin đã sửa; đủ số dòng
- * seed thì bỏ qua cả lượt (khởi động lại không quét lại 37 nghìn dòng trên Supabase).
+ * thấy và người học có nghĩa Việt ngay. Ba file trong classpath dict/: JLPT, JMdict common và example words, theo thứ tự đó.
+ * Đối chiếu các khoá thực sự có trong DB rồi chỉ chèn dòng thiếu (ON CONFLICT DO NOTHING), không đè bản admin đã sửa.
  * Tắt bằng app.dictionary.seed.enabled=false (test tích hợp nạp file nhỏ bằng {@link #load(List)}).
  */
 @Component
@@ -34,7 +33,7 @@ public class DictionarySeedLoader {
 
     private static final Logger log = LoggerFactory.getLogger(DictionarySeedLoader.class);
     public static final List<String> DEFAULT_FILES = List.of("dict/jlpt_meaning_vi.csv", "dict/jmdict_common_meaning_vi.csv",
-            "dict/jmdict_example_words_meaning_vi.csv");
+            "dict/jmdict_example_words_meaning_vi.csv", "dict/kanji_meaning_vi.csv", "dict/reference_meaning_vi.csv");
     private static final int BATCH = 1000;
 
     private final DictionaryStore store;
@@ -58,9 +57,10 @@ public class DictionarySeedLoader {
         });
     }
 
-    /** Nạp các file theo thứ tự; trả số dòng mới chèn. Đủ khoá rồi (số dòng SEED ≥ số khoá trong file) → 0. */
+    /** Nạp các file theo thứ tự; trả số dòng mới chèn. Đủ mọi khoá rồi → không gửi lại các lô INSERT. */
     public int load(List<Resource> files) throws IOException {
         Map<String, String[]> rows = new java.util.LinkedHashMap<>();
+        List<String[]> reviewed=new ArrayList<>();
         for (Resource r : files) {
             if (!r.exists()) continue;
             try (Reader reader = new BufferedReader(new InputStreamReader(r.getInputStream(), StandardCharsets.UTF_8))) {
@@ -81,13 +81,16 @@ public class DictionarySeedLoader {
                     if (k == null || m == null || DictionaryKeys.tryParse(k) == null || rows.containsKey(k)) continue;
                     rows.put(k, new String[]{k, get(row, col.get("expression")), get(row, col.get("reading")),
                             normLevel(get(row, col.get("level"))), m});
+                    if("kanji_meaning_vi.csv".equals(r.getFilename())) reviewed.add(rows.get(k));
                 }
             }
         }
-        if (rows.isEmpty() || store.countSeed() >= rows.size()) return 0;
+        if (rows.isEmpty()) return 0;
+        Set<String> existing = store.meaningKeys();
         int inserted = 0;
         List<String[]> batch = new ArrayList<>(BATCH);
         for (String[] r : rows.values()) {
+            if (existing.contains(r[0])) continue;
             batch.add(r);
             if (batch.size() == BATCH) {
                 inserted += store.insertSeed(batch);
@@ -95,6 +98,7 @@ public class DictionarySeedLoader {
             }
         }
         if (!batch.isEmpty()) inserted += store.insertSeed(batch);
+        if(!reviewed.isEmpty()) inserted+=store.correctSeedMeanings(reviewed);
         return inserted;
     }
 

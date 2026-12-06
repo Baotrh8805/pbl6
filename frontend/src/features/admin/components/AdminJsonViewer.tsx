@@ -19,7 +19,7 @@ export const AdminJsonViewer: React.FC<AdminJsonViewerProps> = ({
   const [copied, setCopied] = useState(false);
 
   if (data === null || data === undefined || (typeof data === "object" && Object.keys(data as object).length === 0)) {
-    return <span className="text-outline text-label-sm italic">—</span>;
+    return <span className="text-outline text-label-sm font-mono">N/A</span>;
   }
 
   const jsonString = JSON.stringify(data, null, 2);
@@ -37,7 +37,7 @@ export const AdminJsonViewer: React.FC<AdminJsonViewerProps> = ({
   };
 
   return (
-    <details className="group rounded-lg border border-surface-container-high bg-surface-container-low/40 p-1.5 text-label-sm transition-all">
+    <details className="group rounded-lg border border-surface-container-high bg-surface-container-low/40 p-1.5 text-label-sm">
       <summary className="flex items-center justify-between gap-2 cursor-pointer select-none font-mono text-outline hover:text-on-surface">
         <span className={`truncate min-w-0 ${summaryClassName} font-mono`} title={jsonString}>
           {summary}

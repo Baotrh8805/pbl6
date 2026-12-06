@@ -113,7 +113,7 @@ public class ModerationService {
         Instant until = users.findById(uid).map(User::getCommentLockedUntil).orElse(null);
         if (until != null && until.isAfter(Instant.now())) {
             throw new CodedStatusException(HttpStatus.TOO_MANY_REQUESTS, CODE_LOCKED, "Bạn tạm thời không thể bình luận tới "
-                    + LOCK_FMT.format(until.atZone(zone)) + " (bị AI chặn " + ModerationPolicy.LOCK_AFTER + " lần trong 24 giờ).");
+                    + LOCK_FMT.format(until.atZone(zone)) + ".");
         }
     }
 

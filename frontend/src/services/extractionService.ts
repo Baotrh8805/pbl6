@@ -73,7 +73,7 @@ export const patchExtractionItems = async (id: string, patches: ExtractionItemPa
 
 /** Tạo bộ thẻ từ các item đã chọn; trả về danh sách deck vừa tạo (1 hoặc 2). */
 export const createDecksFromExtraction = async (id: string, dto: CreateDecksFromExtractionDto): Promise<Deck[]> =>
-    (await apiClient.post<Deck[]>(`${jobUrl(id)}/decks`, dto)).data;
+    (await apiClient.post<Deck[]>(`${jobUrl(id)}/decks`, dto, { timeout: 120_000 })).data;
 
 export const deleteExtraction = async (id: string): Promise<void> => {
     await apiClient.delete(jobUrl(id));

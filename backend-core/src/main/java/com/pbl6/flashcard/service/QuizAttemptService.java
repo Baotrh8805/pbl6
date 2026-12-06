@@ -182,8 +182,9 @@ public class QuizAttemptService {
         }
 
         if (!rateCounted && replaced == null) rateLimiter.checkCreate(uid);
-        QuizService.Sources sources = new QuizService.Sources(conjugations, bank.load(deckId, types));
-        List<QuizService.Built> built = QuizService.build(deck.getCards(), size, random, types, sources);
+        List<Flashcard> resolvedCards = deckService.resolveCards(uid, deck);
+        QuizService.Sources sources = new QuizService.Sources(conjugations, bank.load(deck, resolvedCards, types));
+        List<QuizService.Built> built = QuizService.build(resolvedCards, size, random, types, sources);
         if (replaced != null) {
             // Đề mới cũng thiếu câu (bộ ít nghĩa có câu bị admin ẩn, bộ chỉ còn 1 thẻ...): nộp ra cũng không tính cho chương, nên
             // đóng lượt đang làm chẳng được gì — chấm dở một bài kiểm tra / mất lượt luyện tập rồi phát một đề cũng không qua được,
@@ -191,7 +192,7 @@ public class QuizAttemptService {
             if (built.size() < chapterSize) return state(replaced, now, true);
             if (!rateCounted) rateLimiter.checkCreate(uid);
         }
-        List<QuizService.Item> items = bank.persist(deckId, built);
+        List<QuizService.Item> items = bank.persist(deck, resolvedCards, built);
         if (items.isEmpty()) {
             // Không phát được đề: lượt đang mở (nếu có) giữ nguyên — đóng nó mà không có lượt mới thay thì chỉ mất bài đang làm
             return new AttemptState(null, deckId, mode, false, false, false, null, null, 0, null, now, List.of());
@@ -224,7 +225,7 @@ public class QuizAttemptService {
         Deck deck = deckService.readable(uid, deckId);
         if (attemptRepository.findOpen(uid, deckId, Instant.now()).isPresent()) return null;
         List<VerbCard> out = new ArrayList<>();
-        for (Flashcard c : deck.getCards()) {
+        for (Flashcard c : deckService.resolveCards(uid, deck)) {
             if (QuizCapabilities.isVerbCandidate(c)) out.add(new VerbCard(c.getId(), c.getTerm(), c.getReading()));
         }
         Collections.shuffle(out, random);
@@ -283,7 +284,8 @@ public class QuizAttemptService {
     /** Vài câu mẫu để xem trước bộ đề: không mở lượt làm, không tính điểm, không ghi ngân hàng câu hỏi. */
     @Transactional(readOnly = true)
     public List<QuizService.Question> quizPreview(Long uid, String deckId, int size) {
-        return QuizService.buildQuiz(deckService.readable(uid, deckId).getCards(), size, random);
+        Deck deck = deckService.readable(uid, deckId);
+        return QuizService.buildQuiz(deckService.resolveCards(uid, deck), size, random);
     }
 
     // ---------- trả lời ----------

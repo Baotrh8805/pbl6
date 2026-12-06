@@ -10,8 +10,12 @@ interface DashboardSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   metrics?: UserMetrics;
-  currentLevel?: string;
-  displayName?: string;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  width?: number;
+  isResizing?: boolean;
+  onStartResize?: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onResetWidth?: () => void;
 }
 
 interface NavItemConfig {
@@ -22,15 +26,12 @@ interface NavItemConfig {
   renderBadge?: (ctx: {
     isActive: boolean;
     metrics?: UserMetrics;
-    currentLevel?: string;
   }) => React.ReactNode;
 }
 
 interface NavSectionConfig {
   id: string;
   title: string;
-  tag?: string;
-  tagColor?: string;
   items: NavItemConfig[];
 }
 
@@ -40,8 +41,8 @@ const LibraryCountBadge: React.FC<{ isActive: boolean }> = ({ isActive }) => {
   if (error) return null;
   return (
     <span
-      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors ${
-        isActive ? "bg-white/20 text-white border-white/30" : "bg-blue-50 text-blue-700 border-blue-200/70"
+      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors shrink-0 ${
+        isActive ? "bg-white/20 text-white border-white/30" : "bg-surface-container text-on-surface-variant border-outline-variant/60"
       }`}
     >
       {data ? `${data.allCount} bộ` : "…"}
@@ -57,8 +58,8 @@ const RoadmapTodayBadge: React.FC<{ isActive: boolean }> = ({ isActive }) => {
   if (total <= 0) return null;
   return (
     <span
-      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors ${
-        isActive ? "bg-white/20 text-white border-white/30" : "bg-blue-50 text-blue-700 border-blue-200/70"
+      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold border transition-colors shrink-0 ${
+        isActive ? "bg-white/20 text-white border-white/30" : "bg-ai-soft text-ai border-ai-border"
       }`}
     >
       {total} thẻ
@@ -109,71 +110,57 @@ const DueDecksBadge: React.FC<{ isActive: boolean; metrics?: UserMetrics }> = ({
 const SECTIONS: NavSectionConfig[] = [
   {
     id: "personal",
-    title: "Bản Thân & Học Tập",
-    tag: "Cá nhân",
-    tagColor: "text-emerald-700 bg-emerald-50 border-emerald-200/60",
+    title: "Bản thân & Học tập",
     items: [
-      { to: "/", icon: "dashboard", label: "Tổng Quan", end: true },
+      { to: "/", icon: "dashboard", label: "Tổng quan", end: true },
       {
         to: "/decks",
         icon: "style",
-        label: "Bộ Thẻ Của Tôi",
+        label: "Bộ thẻ của tôi",
         // Rà soát 27/10: badge đếm BỘ THẺ có thẻ đã học đến hạn (không phải số thẻ) và bấm vào mở thẳng danh sách bộ thẻ cần
         // ôn (/decks?filter=due). Không có bộ nào đến hạn mà còn thẻ mới thì nhắc nhẹ "{m} mới".
         renderBadge: ({ isActive, metrics }) => <DueDecksBadge isActive={isActive} metrics={metrics} />,
       },
-      { to: "/folders", icon: "folder", label: "Thư Mục Học" },
-      { to: "/extractions", icon: "document_scanner", label: "Bóc Tách AI" },
+      { to: "/folders", icon: "folder", label: "Thư mục học" },
+      { to: "/extractions", icon: "document_scanner", label: "Quét tài liệu" },
     ],
   },
   {
     id: "practice",
-    title: "Luyện Thi & Thử Thách",
-    tag: "Luyện thi",
-    tagColor: "text-amber-700 bg-amber-50 border-amber-200/60",
+    title: "Luyện thi & Thử thách",
     items: [
       {
         to: "/roadmap",
         icon: "alt_route",
-        label: "Lộ Trình Học Tập",
+        label: "Lộ trình học tập",
         renderBadge: ({ isActive }) => <RoadmapTodayBadge isActive={isActive} />,
       },
       {
         to: "/classrooms",
         icon: "school",
-        label: "Lớp Học",
+        label: "Lớp học",
       },
       {
         to: "/quiz",
         icon: "quiz",
-        label: "Phòng Thi Quiz",
-        renderBadge: ({ isActive }) => (
-          <span
-            className={`w-2 h-2 rounded-full ${
-              isActive ? "bg-emerald-300" : "bg-emerald-500 ring-2 ring-emerald-100"
-            }`}
-            title="Đang hoạt động"
-          />
-        ),
+        label: "Phòng thi Quiz",
       },
     ],
   },
   {
     id: "community",
-    title: "Cộng Đồng & Khám Phá",
-    tag: "Cộng đồng",
-    tagColor: "text-blue-700 bg-blue-50 border-blue-200/60",
+    title: "Cộng đồng & Khám phá",
     items: [
       {
         to: "/library",
         icon: "auto_stories",
-        label: "Thư Viện Cộng Đồng",
+        label: "Thư viện",
         renderBadge: ({ isActive }) => <LibraryCountBadge isActive={isActive} />,
       },
       // Từ điển (spec 2026-10-26): tra từ vựng + Hán tự & bộ thủ + bản đồ Hán-Việt + sổ tay, bình luận, báo lỗi
-      { to: "/dictionary", icon: "menu_book", label: "Từ Điển" },
-      // Đồ thị tri thức Neo4j + GraphRAG (spec 2026-10-27): khám phá quan hệ từ – chữ Hán – ngữ pháp, gợi ý, hỏi đáp
-      { to: "/graph", icon: "account_tree", label: "Sơ Đồ Chữ Hán" },
+      { to: "/dictionary", icon: "menu_book", label: "Từ điển" },
+      // Sơ đồ chữ Hán (spec 2026-10-30): cấu tạo chữ, thành phần chỉ âm, họ chữ, từ ghép
+      { to: "/graph", icon: "account_tree", label: "Sơ đồ chữ Hán" },
     ],
   },
 ];
@@ -182,10 +169,14 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   mobileOpen,
   onCloseMobile,
   metrics,
-  currentLevel = "N5",
-  displayName = "Học viên",
+  collapsed = false,
+  onToggleCollapse,
+  width = 256,
+  isResizing = false,
+  onStartResize,
+  onResetWidth,
 }) => {
-  const initial = displayName.trim().charAt(0).toUpperCase() || "H";
+  const effectiveWidth = collapsed ? 68 : width;
 
   return (
     <>
@@ -199,26 +190,69 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       )}
 
       <aside
-        className={`fixed left-0 top-16 bottom-0 w-64 bg-surface-container-lowest/95 backdrop-blur-md shadow-[1px_0_8px_rgba(4,21,52,0.03)] z-40 flex flex-col justify-between p-3.5 border-r border-surface-container-high/40 transition-transform duration-300 md:translate-x-0 ${
+        style={{ "--sidebar-w": `${effectiveWidth}px` } as React.CSSProperties}
+        className={`fixed left-0 top-16 bottom-0 w-64 md:w-[var(--sidebar-w)] bg-surface-container-lowest/95 backdrop-blur-md shadow-[1px_0_8px_rgba(4,21,52,0.03)] z-40 flex flex-col justify-between ${
+          collapsed ? "md:p-2 p-3.5" : "p-3.5"
+        } border-r border-surface-container-high/40 ${
+          isResizing ? "transition-none select-none" : "transition-[transform,width] duration-200"
+        } md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
+        {/* Thanh kéo chỉnh độ rộng sidebar khi đang mở */}
+        {!collapsed && onStartResize && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Kéo để chỉnh độ rộng thanh bên"
+            title="Kéo để chỉnh độ rộng (nhấp đúp để đặt lại)"
+            onPointerDown={onStartResize}
+            onDoubleClick={onResetWidth}
+            className="hidden md:flex items-center justify-center group/resize absolute top-0 right-0 bottom-0 w-2 cursor-col-resize hover:bg-primary/10 active:bg-primary/20 transition-colors z-40"
+          >
+            <span
+              aria-hidden="true"
+              className="w-1 h-8 rounded-full bg-outline-variant/70 opacity-0 group-hover/resize:opacity-100 group-active/resize:bg-primary transition-opacity"
+            />
+          </div>
+        )}
+
+        {/* Nút đóng/mở kiểu Gemini ở đầu sidebar trên desktop */}
+        {onToggleCollapse && (
+          <div
+            className={`hidden md:flex items-center shrink-0 mb-2 ${
+              collapsed ? "justify-center" : "justify-between px-1"
+            }`}
+          >
+            {!collapsed && (
+              <span className="text-[11px] font-bold tracking-wider uppercase text-outline/80 px-1">
+                Menu
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+              title={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <SidebarPanelIcon collapsed={collapsed} />
+            </button>
+          </div>
+        )}
+
         {/* Navigation list */}
         <div className="overflow-y-auto space-y-4 pr-0.5 flex-1 select-none">
           {SECTIONS.map((section, idx) => (
             <div key={section.id}>
               {idx > 0 && <div className="border-t border-surface-container-high/40 my-3" />}
 
-              <div className="px-2 pb-1.5 flex items-center justify-between text-[11px] font-bold tracking-wider uppercase text-outline">
-                <span>{section.title}</span>
-                {section.tag && (
-                  <span
-                    className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border normal-case tracking-normal ${section.tagColor}`}
-                  >
-                    {section.tag}
-                  </span>
-                )}
-              </div>
+              {!collapsed && (
+                <div className="px-2 pb-1.5 text-[11px] font-bold tracking-wider uppercase text-outline truncate">
+                  {section.title}
+                </div>
+              )}
 
               <nav className="space-y-0.5" aria-label={section.title}>
                 {section.items.map((item) => (
@@ -226,9 +260,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     key={item.to}
                     to={item.to}
                     end={item.end}
+                    title={collapsed ? item.label : undefined}
                     onClick={onCloseMobile}
                     className={({ isActive }) =>
-                      `flex items-center justify-between px-3 py-2 rounded-lg transition-all text-[13px] font-medium ${
+                      `flex items-center ${collapsed ? "md:justify-center md:px-2 justify-between px-3" : "justify-between px-3"} py-2 rounded-lg transition-all text-[13px] font-medium ${
                         isActive
                           ? "bg-primary-container text-on-primary shadow-sm font-semibold"
                           : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -246,11 +281,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           >
                             {item.icon}
                           </span>
-                          <span className="truncate">{item.label}</span>
+                          <span className={`truncate ${collapsed ? "md:hidden" : ""}`}>{item.label}</span>
                         </div>
                         {item.renderBadge && (
-                          <div className="shrink-0 ml-1.5">
-                            {item.renderBadge({ isActive, metrics, currentLevel })}
+                          <div className={`shrink-0 ml-1.5 ${collapsed ? "md:hidden" : ""}`}>
+                            {item.renderBadge({ isActive, metrics })}
                           </div>
                         )}
                       </>
@@ -262,10 +297,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ))}
         </div>
 
-        {/* Chân Sidebar: Mini Streak Widget & Profile link */}
-        <div className="shrink-0 pt-3 border-t border-surface-container-high/50 space-y-2 bg-surface-container-lowest">
-          {/* Mini Streak Widget */}
-          <div className="lg:hidden bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-orange-200/70 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-xs">
+        <div className={`shrink-0 pt-3 border-t border-surface-container-high/50 bg-surface-container-lowest lg:hidden ${collapsed ? "md:hidden" : ""}`}>
+          <div className="bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-orange-200/70 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="material-symbols-outlined text-[22px] text-amber-600 select-none shrink-0" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">local_fire_department</span>
               <div className="min-w-0">
@@ -287,57 +320,30 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               Học tiếp
             </NavLink>
           </div>
-
-          {/* Profile & Setting Link */}
-          <NavLink
-            to="/profile"
-            onClick={onCloseMobile}
-            className={({ isActive }) =>
-              `flex items-center justify-between p-2 rounded-xl transition-all ${
-                isActive
-                  ? "bg-primary-container text-on-primary shadow-sm"
-                  : "hover:bg-surface-container text-on-surface"
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ring-2 ${
-                      isActive
-                        ? "bg-white text-primary ring-white/30"
-                        : "bg-primary text-white ring-blue-100"
-                    }`}
-                  >
-                    {initial}
-                  </div>
-                  <div className="text-left min-w-0">
-                    <div className="text-xs font-bold truncate max-w-[125px]">
-                      {displayName}
-                    </div>
-                    <div
-                      className={`text-[10px] truncate ${
-                        isActive ? "text-on-primary/80" : "text-outline"
-                      }`}
-                    >
-                      Trang cá nhân &bull; {currentLevel}
-                    </div>
-                  </div>
-                </div>
-                <span
-                  className={`material-symbols-outlined text-[18px] shrink-0 ${
-                    isActive ? "text-on-primary/80" : "text-outline"
-                  }`}
-                  aria-hidden="true"
-                >
-                  chevron_right
-                </span>
-              </>
-            )}
-          </NavLink>
         </div>
       </aside>
     </>
   );
 };
+
+const SidebarPanelIcon: React.FC<{ collapsed: boolean }> = ({ collapsed }) => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <line x1="9" y1="4" x2="9" y2="20" />
+    {collapsed ? (
+      <path d="M13.5 9.5L16 12l-2.5 2.5" />
+    ) : (
+      <path d="M16 9.5L13.5 12l2.5 2.5" />
+    )}
+  </svg>
+);

@@ -136,8 +136,26 @@ public class QuestionBankService {
         Set<String> kinds = new HashSet<>();
         kinds.add(QuizService.kind(QuizService.MEANING));
         for (String t : types) kinds.add(QuizService.kind(t));
+        return toBankMap(questions.findByDeckIdAndKindIn(deckId, kinds));
+    }
+
+    /** Nạp ngân hàng cho bộ thẻ (hỗ trợ cả bộ tham chiếu qua tập cardId gốc). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<String, List<QuizService.BankEntry>> load(Deck deck, List<Flashcard> resolvedCards, Collection<String> types) {
+        if (deck == null || !deck.isReference()) {
+            return load(deck != null ? deck.getId() : null, types);
+        }
+        if (resolvedCards == null || resolvedCards.isEmpty()) return Map.of();
+        Set<String> kinds = new HashSet<>();
+        kinds.add(QuizService.kind(QuizService.MEANING));
+        for (String t : types) kinds.add(QuizService.kind(t));
+        List<String> cardIds = resolvedCards.stream().map(Flashcard::getId).distinct().toList();
+        return toBankMap(questions.findByCardIdInAndKindIn(cardIds, kinds));
+    }
+
+    private static Map<String, List<QuizService.BankEntry>> toBankMap(List<QuizQuestion> rows) {
         Map<String, List<QuizService.BankEntry>> out = new HashMap<>();
-        for (QuizQuestion q : questions.findByDeckIdAndKindIn(deckId, kinds)) {
+        for (QuizQuestion q : rows) {
             out.computeIfAbsent(q.getCardId(), k -> new ArrayList<>()).add(new QuizService.BankEntry(q.getId().toString(),
                     q.getCardId(), q.getKind(), q.getPrompt(), q.getOptions(), q.getCorrect(), q.getExtra(),
                     QuizQuestion.HIDDEN.equals(q.getStatus())));
@@ -152,6 +170,23 @@ public class QuestionBankService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<QuizService.Item> persist(String deckId, List<QuizService.Built> built) {
+        return persist(deckId, Map.of(), built);
+    }
+
+    /** Lưu ngân hàng cho bộ thẻ; với bộ tham chiếu, deck_id của câu hỏi luôn ghi về bộ gốc của thẻ. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<QuizService.Item> persist(Deck deck, List<Flashcard> resolvedCards, List<QuizService.Built> built) {
+        Map<String, String> originDeckByCardId = Map.of();
+        if (deck.isReference() && resolvedCards != null) {
+            originDeckByCardId = new HashMap<>();
+            for (Flashcard c : resolvedCards) {
+                if (c.getDeck() != null) originDeckByCardId.putIfAbsent(c.getId(), c.getDeck().getId());
+            }
+        }
+        return persist(deck.getId(), originDeckByCardId, built);
+    }
+
+    private List<QuizService.Item> persist(String fallbackDeckId, Map<String, String> originDeckByCardId, List<QuizService.Built> built) {
         Map<QuizService.Built, String> ids = new IdentityHashMap<>();
         Set<QuizService.Built> dropped = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<QuizService.Built> unstored = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -169,7 +204,8 @@ public class QuestionBankService {
                 else dropped.add(b);
                 continue;
             }
-            Stored row = insertOrFind(deckId, d);
+            String targetDeckId = originDeckByCardId.getOrDefault(d.cardId(), fallbackDeckId);
+            Stored row = insertOrFind(targetDeckId, d);
             if (row == null) unstored.add(b); // không đọc lại được dòng vừa va chạm (không xảy ra): phát, không gắn id
             else if (row.hidden()) dropped.add(b);
             else ids.put(b, row.id());

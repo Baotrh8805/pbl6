@@ -20,6 +20,13 @@ jobs:
           java-version: "17"
           cache: maven
       - run: mvn -B test
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: "24"
+      - run: npm run e2e
+        if: ${{ !cancelled() }}
+        working-directory: .
       # B6: báo cáo độ phủ JaCoCo (target/site/jacoco/index.html) kèm theo lần chạy; không đặt ngưỡng
       - uses: actions/upload-artifact@v4
         if: always()

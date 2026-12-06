@@ -34,7 +34,7 @@ export function AdminStatusTabs<K extends string>({ label, tabs, active, hrefFor
             key={t.key}
             to={hrefFor(t.key)}
             aria-current={isActive ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 active:scale-[0.98] ${
               isActive
                 ? "bg-surface-container-lowest text-primary shadow-xs"
                 : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"

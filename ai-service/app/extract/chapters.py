@@ -649,9 +649,35 @@ def _continues(a: Optional[str], b: Optional[str]) -> bool:
     return bool(ca and cb and ca[:2] == cb[:2] and na is not None and nb is not None and na + 1 == nb)
 
 
+def _ocr_contents_end(lines: list[str]) -> Optional[int]:
+    """OCR contents can contain exercise/CD lines and corrupted UNIT numbers.
+
+    Do not treat these entries as body chapters. Require an explicit contents marker,
+    at least three UNIT/lesson entries and an unambiguous start of the vocabulary body.
+    Keep line offsets intact for extraction provenance.
+    """
+    marker = next((i for i, line in enumerate(lines[:250])
+                   if line.strip().casefold() in _TOC_MARKERS), None)
+    if marker is None:
+        return None
+    entries = 0
+    for i in range(marker + 1, min(len(lines), marker + 200)):
+        line = lines[i].strip()
+        if re.match(r"^(?:unit|lesson|chapter)\s*[0-9０-９IOS]+", line, re.I):
+            entries += 1
+        if entries >= 3 and (re.fullmatch(r"step\s*1", line, re.I)
+                             or re.match(r"^1\s*[ぁ-ゖ]+[一-龯]", line)):
+            return i
+    return None
+
+
 def split_chapters_ex(text: str, blocks: Optional[list[dict]]) -> SplitResult:
     lines = text.split("\n")
     n = len(lines)
+    contents_end = _ocr_contents_end(lines)
+    if contents_end is not None:
+        lines = [""] * contents_end + lines[contents_end:]
+        text = "\n".join(lines)
     heads, had_toc, dup = _find_heads(lines, blocks)
     heads, before_one = _drop_before_first_one(lines, heads)
     if len(heads) < 2:

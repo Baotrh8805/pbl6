@@ -67,7 +67,7 @@ public class AdminContentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, DECK_NOT_FOUND)));
         boolean showCards = Deck.PUBLIC.equals(row.visibility()) || row.openReports() > 0;
         List<CardResponse> cards = showCards
-                ? decks.findById(id).orElseThrow().getCards().stream().map(CardResponse::of).toList()
+                ? deckService.resolveCards(null, decks.findById(id).orElseThrow()).stream().map(CardResponse::of).toList()
                 : null;
         return Detail.of(row, cards);
     }

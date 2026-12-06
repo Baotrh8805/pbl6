@@ -41,6 +41,7 @@ public class Notification {
     public static final String MOD_COMMENT_BLOCKED = "MOD_COMMENT_BLOCKED";
     public static final String MOD_COMMENT_RESTORED = "MOD_COMMENT_RESTORED";
     public static final String MOD_COMMENT_LOCKED = "MOD_COMMENT_LOCKED";
+    public static final String MOD_COMMENT_UNLOCKED = "MOD_COMMENT_UNLOCKED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

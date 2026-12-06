@@ -109,7 +109,7 @@ class ConflictIT extends IntegrationTest {
     @BeforeEach
     void stubAi() {
         Mockito.reset(ai, contentAi);
-        Mockito.when(ai.extractText(any(), any(), any(), any(), any())).thenAnswer(inv -> {
+        Mockito.when(ai.extractText(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
             String text = inv.getArgument(2);
             return new AiDtos.TextResult(text, Map.of("engine", "text", "sourceType", "text", "pages", 1), List.of());
         });

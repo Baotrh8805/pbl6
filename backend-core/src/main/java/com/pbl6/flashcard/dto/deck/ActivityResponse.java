@@ -16,6 +16,26 @@ import java.util.List;
 public record ActivityResponse(List<Day> days, long dueToday, long newCards, long learnedTotal, long masteredTotal,
                                int currentStreak, int maxStreak) {
 
-    /** day: "YYYY-MM-DD"; reviews = số lượt ôn (review_logs, mọi nguồn: lật thẻ, quiz luyện tập, học nhanh), quizzes = số bài đã nộp. */
-    public record Day(LocalDate day, long reviews, long quizzes) {}
+    /** reviews counts attempts; words counts distinct cards; newWords counts first recorded study days. */
+    public record Day(LocalDate day, long reviews, long quizzes, long words, long newWords, List<DeckReview> reviewedDecks) {}
+
+    /** words = distinct cards reviewed in this deck on this local day; reviews includes repeats. */
+    public record DeckReview(String deckId, String deckTitle, long words, long reviews, long newWords,
+                             long againCount, long hardCount, long goodCount, long easyCount, long durationMs) {
+        // Constructor tương thích ngược nếu cần
+        public DeckReview(String deckId, String deckTitle, long words, long reviews, long newWords) {
+            this(deckId, deckTitle, words, reviews, newWords, 0, 0, 0, 0, 0);
+        }
+    }
+
+    public record ReviewedCard(String cardId, String deckId, String deckTitle, String term,
+                               String reading, String meaning, long reviews,
+                               long againCount, long hardCount, long goodCount, long easyCount,
+                               String lastGrade, long reactionMs) {
+        // Constructor tương thích ngược nếu cần
+        public ReviewedCard(String cardId, String deckId, String deckTitle, String term,
+                            String reading, String meaning, long reviews) {
+            this(cardId, deckId, deckTitle, term, reading, meaning, reviews, 0, 0, 0, 0, null, 0);
+        }
+    }
 }

@@ -32,3 +32,11 @@ Tab Dịch luôn dùng model này, không dùng cache hay Gemini/M2M100 dự ph�
 
 Hướng dẫn chạy, cấu hình CPU/GPU và kết quả kiểm tra câu dài:
 [translation-local.md](../../docs/validation/translation-local.md).
+
+Tăng tốc CPU bằng bản sao F16 GGUF của model đã train: xem
+[TRANSLATION.md](../TRANSLATION.md). Không cần train lại hoặc thay model gốc.
+
+OCR tiếng Nhật: đặt `jpn.traineddata`, `jpn_vert.traineddata` trong `models/tessdata/`.
+Dữ liệu chính thức: [tesseract-ocr/tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (Apache-2.0).
+Dịch vụ tự dùng thư mục này nếu chưa đặt `TESSDATA_PREFIX`; có thể chép thêm `eng`, `osd`, `vie`
+từ bản Tesseract đã cài để giữ các ngôn ngữ hiện có và nhận dạng hướng trang.

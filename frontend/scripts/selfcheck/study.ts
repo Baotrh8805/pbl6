@@ -1,8 +1,10 @@
 // Self-check thao tác trang học (spec docs/Plan/specs/2026-10-25-thao-tac-hoc-the-design.md). scripts/selfCheck.ts gọi
 // runStudyChecks(assert). Chỉ hàm thuần; import tương đối + đuôi .ts để node chạy trực tiếp.
 import {
+  DECK_SESSION_MAX_AGE_MS,
   HARDEST_LIMIT,
   SAVED_SESSION_MAX_AGE_MS,
+  deckSessionKey,
   emptyStats,
   formatDuration,
   parseSavedSession,
@@ -17,6 +19,8 @@ import {
   type KeyInput,
   type KeyState,
 } from "../../src/features/study/studyUtils.ts";
+import { parseSavedSwipeSession, swipeSessionKey } from "../../src/features/study/swipeSession.ts";
+import { selectQuizCelebration, selectStudyCelebration } from "../../src/lib/celebrations.ts";
 
 type Assert = (cond: boolean, msg: string) => void;
 
@@ -32,6 +36,15 @@ const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
 });
 
 export function runStudyChecks(assert: Assert) {
+  assert(selectQuizCelebration(49, 100) === "quiz-try-again", "Quiz dưới 50%: động viên ôn thêm");
+  assert(selectQuizCelebration(1, 2) === "quiz-progress", "Quiz đúng 50%: ghi nhận tiến bộ");
+  assert(selectQuizCelebration(79, 99) === "quiz-progress", "Quiz dưới 80% vẫn dùng mức giữa dù làm tròn thành 80%");
+  assert(selectQuizCelebration(4, 5) === "quiz-excellent", "Quiz đúng 80%: lời khen cao nhất");
+  assert(selectStudyCelebration(false, 0) === "study-complete", "Hoàn thành buổi học một phần: dùng lời khen buổi học");
+  assert(selectStudyCelebration(true, 0) === "deck-perfect", "Học hết bộ không lặp từ: Hiyoko giơ thẻ tích");
+  assert(selectStudyCelebration(true, 3) === "study-complete", "Từ 1 đến 3 từ cần lặp: dùng lời khen buổi học");
+  assert(selectStudyCelebration(true, 4) === "deck-review", "Học hết bộ và hơn 3 từ cần lặp: nhắc ôn lại");
+
   // §3.3 thẻ "Lại" gặp lại sau 3 thẻ; ít hơn thì về cuối
   assert(requeueAgain(["a", "b", "c", "d", "e", "f"]).join("") === "bcdaef", "Lại: chèn sau 3 thẻ");
   assert(requeueAgain(["a", "b", "c", "d"]).join("") === "bcda", "Lại: còn đúng 3 thẻ -> về cuối");
@@ -58,6 +71,8 @@ export function runStudyChecks(assert: Assert) {
   assert(studyKeyAction(key(" "), { ...hidden, audioGate: true })?.kind === "openAudio", "Space ở cổng Nghe = mở cổng");
   const oneHidden = studyKeyAction(key("1"), hidden);
   assert(oneHidden === null, "Chưa lật: không cho chọn 1-4 chấm điểm");
+  const oneFlippedBack = studyKeyAction(key("1"), { ...hidden, hasFlipped: true });
+  assert(oneFlippedBack?.kind === "grade" && oneFlippedBack.grade === "again", "Đã lật rồi lật lại mặt đầu thì phím 1 vẫn chấm được");
   const four = studyKeyAction(key("4"), shown);
   assert(four?.kind === "grade" && four.grade === "easy", "Đã lật: 4 = Dễ");
   assert(studyKeyAction(key("z"), hidden)?.kind === "undo", "Z = hoàn tác");
@@ -66,6 +81,12 @@ export function runStudyChecks(assert: Assert) {
   assert(studyKeyAction(key("Z", { ctrlKey: true, shiftKey: true }), shown) === null, "Ctrl+Shift+Z không phải hoàn tác");
   assert(studyKeyAction(key("r", { ctrlKey: true }), shown) === null, "Ctrl+R để trình duyệt tải lại");
   assert(studyKeyAction(key("R"), shown)?.kind === "replay", "R = nghe lại");
+  assert(studyKeyAction(key("e"), hidden)?.kind === "edit", "E mở sửa khi chưa lật thẻ");
+  assert(studyKeyAction(key("E"), shown)?.kind === "edit", "E mở sửa khi đã lật thẻ");
+  assert(studyKeyAction(key("e", { repeat: true }), shown) === null, "Giữ E không mở sửa lặp lại");
+  assert(studyKeyAction(key("e", { ctrlKey: true }), shown) === null, "Không chiếm Ctrl+E của trình duyệt");
+  assert(studyKeyAction(key("e", { metaKey: true }), shown) === null, "Không chiếm Cmd+E");
+  assert(studyKeyAction(key("e", { altKey: true }), shown) === null, "Không chiếm Alt+E");
   assert(studyKeyAction(key("?", { shiftKey: true }), shown)?.kind === "help", "? = bảng phím tắt");
 
   // Bộ đếm + tổng kết
@@ -102,6 +123,12 @@ export function runStudyChecks(assert: Assert) {
   assert(back?.ids.join("") === "bc" && back.size === 5, "Phiên dở: bỏ thẻ đã xoá + trùng, giữ size");
   assert(back?.stats.again.c === 2, "Phiên dở: giữ số lần Lại");
   assert(parseSavedSession(raw, valid, now - 1000 + SAVED_SESSION_MAX_AGE_MS + 1) === null, "Phiên dở quá 12 giờ bị bỏ");
+  assert(parseSavedSession(raw, valid, now + DECK_SESSION_MAX_AGE_MS / 2, DECK_SESSION_MAX_AGE_MS)?.ids.join("") === "bc",
+    "Phiên Học sâu được khôi phục vào hôm sau");
+  assert(parseSavedSession(raw, valid, now + DECK_SESSION_MAX_AGE_MS, DECK_SESSION_MAX_AGE_MS) === null,
+    "Phiên Học sâu quá 48 giờ hết hạn");
+  assert(deckSessionKey(" a@example.test ", "deck") === deckSessionKey("A@example.test", "deck") &&
+    deckSessionKey("a@example.test", "deck") !== deckSessionKey("b@example.test", "deck"), "Bản lưu theo từng tài khoản");
   assert(parseSavedSession("{hỏng", valid, now) === null, "JSON hỏng -> null");
   assert(parseSavedSession(null, valid, now) === null, "Không có bản lưu -> null");
   assert(parseSavedSession(serializeSession({ ids: ["x"], size: 1, stats, savedAt: now }), valid, now) === null,
@@ -110,4 +137,17 @@ export function runStudyChecks(assert: Assert) {
     "Thiếu mức chấm trong stats -> null");
   assert(parseSavedSession(serializeSession({ ids: ["a", "b"], size: 1, stats, savedAt: now }), valid, now)?.size === 2,
     "size không nhỏ hơn số thẻ còn lại");
+
+  const swipe = { round: 2, ids: ["d", "c", "removed"], knownIds: ["a"], unknownIds: ["b", "removed"], elapsedMs: 4000, resume: true };
+  const swipeBack = parseSavedSwipeSession(JSON.stringify(swipe), ["a", "b", "c", "d", "added"]);
+  assert(swipeBack?.ids.join("") === "dc" && swipeBack.knownIds.join("") === "a" && swipeBack.unknownIds.join("") === "b" &&
+    swipeBack.round === 2 && swipeBack.elapsedMs === 4000 && swipeBack.resume, "Lướt tiếp đúng thứ tự và giữ kết quả sau khi mở lại");
+  const completedSwipe = parseSavedSwipeSession(JSON.stringify({ ...swipe, ids: [], resume: false }), ["a", "b", "c"]);
+  assert(completedSwipe?.ids.length === 0 && completedSwipe.knownIds.length === 1 && completedSwipe.unknownIds.length === 1 &&
+    !completedSwipe.resume, "Giữ tổng kết vòng lướt, kể cả khi đã chuyển chế độ");
+  assert(parseSavedSwipeSession(JSON.stringify(swipe), ["unrelated"]) === null &&
+    parseSavedSwipeSession("{hỏng", ["a"]) === null, "Bỏ bản lưu không còn thẻ hoặc bị hỏng");
+  assert(swipeSessionKey(" A@example.test ", "deck-a") === swipeSessionKey("a@example.test", "deck-a") &&
+    swipeSessionKey("a@example.test", "deck-a") !== swipeSessionKey("b@example.test", "deck-a") &&
+    swipeSessionKey("a@example.test", "deck-a") !== swipeSessionKey("a@example.test", "deck-b"), "Vòng lướt lưu riêng theo tài khoản và bộ thẻ");
 }

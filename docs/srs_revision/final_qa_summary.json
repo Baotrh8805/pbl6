@@ -1,0 +1,25 @@
+{
+  "pages": 338,
+  "chapter_headings": [
+    {
+      "page": 28,
+      "heading": "CHƯƠNG 1. KHẢO SÁT BÀI TOÁN"
+    },
+    {
+      "page": 60,
+      "heading": "CHƯƠNG 2. ĐẶC TẢ YÊU CẦU BÀI TOÁN"
+    },
+    {
+      "page": 166,
+      "heading": "CHƯƠNG 3. THIẾT KẾ CHƯƠNG TRÌNH"
+    },
+    {
+      "page": 308,
+      "heading": "CHƯƠNG 4. KẾT QUẢ MINH HỌA"
+    }
+  ],
+  "blank_pages": [
+    14
+  ],
+  "field_errors": []
+}

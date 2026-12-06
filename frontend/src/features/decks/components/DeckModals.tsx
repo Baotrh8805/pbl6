@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useState, useId } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -275,10 +276,10 @@ const FolderForm: React.FC<FolderFormProps> = ({
             Thư mục cha (di chuyển)
           </label>
           {/* Thụt lề bằng khoảng trắng = cây chọn, 0 dòng JS. Đích không hợp lệ đã bị loại khỏi danh sách. */}
-          <select
+          <SelectDropdown
             id={parentSelectId}
             value={parentId}
-            onChange={(e) => setParentId(e.target.value)}
+            onValueChange={(nextValue) => setParentId(nextValue)}
             className={selectClass}
           >
             <option value="">— Thư mục gốc —</option>
@@ -288,7 +289,7 @@ const FolderForm: React.FC<FolderFormProps> = ({
                 {t.title}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </div>
       )}
 
@@ -316,14 +317,14 @@ const FolderForm: React.FC<FolderFormProps> = ({
         <label htmlFor={levelId} className={fieldLabelClass}>
           Trình độ JLPT (không bắt buộc)
         </label>
-        <select id={levelId} value={level} onChange={(e) => setLevel(e.target.value)} className={selectClass}>
+        <SelectDropdown id={levelId} value={level} onValueChange={(nextValue) => setLevel(nextValue)} className={selectClass}>
           <option value="">— Không chọn —</option>
           {JLPT_LEVELS.map((lvl) => (
             <option key={lvl} value={lvl}>
               {lvl}
             </option>
           ))}
-        </select>
+        </SelectDropdown>
       </div>
 
       <div className="flex flex-col gap-1.5 text-left">

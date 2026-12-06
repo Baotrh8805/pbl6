@@ -24,6 +24,40 @@ def _head(line):
     return heading_title(normalize(line))
 
 
+def test_ocr_contents_with_exercises_are_not_body_chapters():
+    text = """CONTENTS
+UNIT01名詞A 1で120
+CD 02て09
+練習問題1て71
+UNIT02動抽A 121て220
+CD 10て17
+練習問題121て170
+UNIT03形容詞A 259298
+まとめイ形容詞299...310
+UNITIカタカナB796—83S
+CD 59て62
+6
+
+Step 1
+1だんせい男性 男性の友人。
+2じょせい女性 女性の友人。
+"""
+    result = _ex(text)
+    assert result.detected is False
+    assert len(result.chapters) == 1
+    assert "男性" in result.chapters[0].text
+    assert "女性" in result.chapters[0].text
+    assert "UNIT" not in result.chapters[0].text
+    assert "練習問題" not in result.chapters[0].text
+
+
+def test_ocr_contents_keeps_genuine_body_chapters_after_step():
+    text = "CONTENTS\nUNIT01名詞A 120\nCD 02\nUNIT02動詞A 220\nCD 10\nUNIT03形容詞 298\nStep 1\nUnit 1: 人\n男性\n女性\nUnit 2: 学校\n先生\n学生"
+    result = _ex(text)
+    assert result.detected
+    assert [c.title for c in result.chapters] == ["Unit1:人", "Unit2:学校"] or [c.title for c in result.chapters] == ["Unit 1: 人", "Unit 2: 学校"]
+
+
 def test_heading_title_patterns():
     for line in ["第1課", "第２章 かいもの", "第三課", "Lesson 3 Greetings", "Bài 1: Chào hỏi", "Unit 2"]:
         assert _head(line) == normalize(line)

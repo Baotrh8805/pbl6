@@ -1,5 +1,5 @@
 """Sơ đồ chữ Hán cho trang /graph (spec 2026-10-30 §3.4): cấu tạo (thành phần, bộ thủ, thành phần chỉ âm, họ chữ cùng chỉ âm)
-và từ ghép, dựng hoàn toàn từ dữ liệu tĩnh — kanji_parts.csv (KanjiVG), Unihan, danh sách JLPT, JMdict nếu có — không cần Neo4j.
+và từ ghép, dựng hoàn toàn từ dữ liệu tĩnh — kanji_parts.csv (KanjiVG), Unihan, danh sách JLPT, JMdict nếu có.
 
 Tâm sơ đồ là một chữ Hán; người dùng có thể gõ âm Hán-Việt: một chữ → tâm ngay, nhiều chữ → ``candidates`` để frontend cho
 chọn. Nhãn trung thực (D2): chữ cùng họ chỉ âm nhưng không trùng âm On với thành phần chỉ âm (待 không đọc ジ) nối bằng cạnh

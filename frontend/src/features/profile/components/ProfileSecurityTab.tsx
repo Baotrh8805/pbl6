@@ -127,7 +127,7 @@ export const ProfileSecurityTab: React.FC = () => {
                         Phiên đăng nhập
                     </h2>
                     <p className="text-body-sm text-on-surface-variant mt-0.5">
-                        Đăng xuất khỏi trình duyệt này. Tiến độ học đã được lưu trên máy chủ.
+                        Kết thúc phiên đăng nhập hiện tại.
                     </p>
                 </div>
                 <Button

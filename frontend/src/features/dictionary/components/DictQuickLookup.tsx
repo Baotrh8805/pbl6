@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { extractErrorMessage } from "@/services/apiClient";
 import { fetchDictEntry, searchDictionary, tokenizeForDictionary } from "@/services/dictionaryService";
 import type { DictEntry, DictKey, DictToken } from "@/types/dictionary.types";
@@ -56,7 +57,7 @@ export const DictPopover: React.FC<{
 
   const head = entry ? headOf(entry) : null;
   const meaning = entry ? primaryMeaning(entry) : null;
-  return (
+  return createPortal(
     <div
       ref={boxRef}
       role="dialog"
@@ -93,7 +94,8 @@ export const DictPopover: React.FC<{
           )}
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
 

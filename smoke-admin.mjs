@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:8082/api";
 const pw = "Secret123!";
+const expectAi = process.env.PBL6_SMOKE_WITH_AI;
 
 async function api(token, method, path, body) {
     const res = await fetch(`${BASE}${path}`, {
@@ -286,6 +287,11 @@ await section("nguồn tri thức chuẩn: tải văn bản -> list -> chi tiế
     form.append("level", "N5");
     const res = await fetch(`${BASE}/admin/knowledge-sources`, { method: "POST", headers: { Authorization: `Bearer ${s.adminToken}` }, body: form });
     const body = await res.text();
+    if (res.status === 503 && expectAi !== "1") {
+        const list = await api(s.adminToken, "GET", "/admin/knowledge-sources");
+        assert.equal(list.status, 200, list.text);
+        return;
+    }
     assert.ok([200, 201].includes(res.status), `tải nguồn: ${res.status} ${body}`);
     const src = JSON.parse(body);
     assert.ok(src.id, "thiếu id nguồn");
@@ -334,9 +340,12 @@ await section("dịch câu (V39, D33): POST /dictionary/translate 200 có state 
     let r = await api(s.alice.token, "POST", "/dictionary/translate", { text: "ご飯を食べました。" });
     assert.ok([200, 503].includes(r.status), `dịch: ${r.status} ${r.text}`);
     if (r.status === 200) {
-        assert.ok(["OK", "OFF", "LIMIT", "AI_DOWN"].includes(r.data.state), `state = ${r.data.state}`);
+        assert.ok(["OK", "OFF", "LIMIT", "AI_DOWN", "UNAVAILABLE"].includes(r.data.state), `state = ${r.data.state}`);
         assert.equal(r.data.direction, "ja-vi", "có chữ Nhật -> ja-vi");
-        assert.ok(Array.isArray(r.data.tokens) && r.data.tokens.length > 0, "phân tích câu luôn có (kể cả khi không dịch được)");
+        assert.ok(Array.isArray(r.data.tokens), "tokens phải là mảng");
+        if (expectAi === "1" || !["UNAVAILABLE", "BUSY"].includes(r.data.state)) {
+            assert.ok(r.data.tokens.length > 0, "AI đã nhận câu thì trả kết quả phân tích");
+        }
         assert.ok(typeof r.data.aiLeft === "number" && typeof r.data.aiLimit === "number", "aiLeft / aiLimit");
         assert.equal(typeof r.data.cached, "boolean");
         assert.equal(r.data.reason, undefined, "reason không lộ ra client");

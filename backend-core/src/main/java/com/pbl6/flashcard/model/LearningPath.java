@@ -57,6 +57,8 @@ public class LearningPath {
 
     @Column(name = "chapters_detected")
     private Boolean chaptersDetected;
+    @Column(name = "manual_layout", nullable = false)
+    private boolean manualLayout;
 
     @Column(name = "error_message", length = 500)
     private String errorMessage;
@@ -122,6 +124,8 @@ public class LearningPath {
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
     public Boolean getChaptersDetected() { return chaptersDetected; }
     public void setChaptersDetected(Boolean chaptersDetected) { this.chaptersDetected = chaptersDetected; }
+    public boolean isManualLayout() { return manualLayout; }
+    public void setManualLayout(boolean manualLayout) { this.manualLayout = manualLayout; }
     public String getErrorMessage() { return errorMessage; }
     public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
     public Instant getCreatedAt() { return createdAt; }

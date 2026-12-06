@@ -65,19 +65,22 @@ export const ProfileInfoTab: React.FC = () => {
     const isPreset = (DAILY_GOAL_PRESETS as readonly number[]).includes(settings.dailyGoalWords);
 
     return (
-        <div className="grid gap-space-lg lg:grid-cols-2">
-            <SectionCard title="Thông tin cá nhân" description="Tên hiển thị trên thanh điều hướng và bộ thẻ bạn chia sẻ.">
-                <NameForm
-                    key={userProfile?.fullName ?? ""}
-                    email={userProfile?.email ?? userEmail ?? ""}
-                    fullName={userProfile?.fullName ?? ""}
-                    onStatus={setNameStatus}
-                    onSaved={refreshProfile}
-                />
-                <StatusMessage status={nameStatus} />
-            </SectionCard>
+        <div className="grid gap-space-lg lg:grid-cols-12 items-start">
+            <div className="lg:col-span-5">
+                <SectionCard title="Thông tin cá nhân" description="Tên hiển thị trên thanh điều hướng và bộ thẻ bạn chia sẻ.">
+                    <NameForm
+                        key={userProfile?.fullName ?? ""}
+                        email={userProfile?.email ?? userEmail ?? ""}
+                        fullName={userProfile?.fullName ?? ""}
+                        onStatus={setNameStatus}
+                        onSaved={refreshProfile}
+                    />
+                    <StatusMessage status={nameStatus} />
+                </SectionCard>
+            </div>
 
-            <SectionCard title="Trình độ JLPT mục tiêu" description="Dùng để gợi ý lộ trình và bộ thẻ phù hợp.">
+            <div className="lg:col-span-7 flex flex-col gap-space-lg">
+                <SectionCard title="Trình độ JLPT mục tiêu" description="Dùng để gợi ý lộ trình và bộ thẻ phù hợp.">
                 <div
                     role="group"
                     aria-label="Chọn trình độ JLPT"
@@ -93,14 +96,14 @@ export const ProfileInfoTab: React.FC = () => {
                                 aria-pressed={active}
                                 disabled={!!pendingLevel}
                                 onClick={() => void changeLevel(lvl)}
-                                className={`flex flex-col items-center gap-0.5 py-3 px-1 rounded-lg border transition-all cursor-pointer disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                className={`flex flex-col items-center justify-start gap-1 min-w-0 py-3 px-1.5 rounded-lg border transition-all cursor-pointer disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                                     active
                                         ? "bg-primary text-on-primary border-primary shadow-md"
                                         : "bg-surface-container-low text-on-surface-variant border-surface-container-high hover:bg-surface-container"
                                 } ${pendingLevel === lvl ? "animate-pulse" : ""}`}
                             >
-                                <span className="font-headline-sm text-headline-sm font-bold">{lvl}</span>
-                                <span className="text-[11px] leading-tight text-center opacity-80 hidden sm:block">
+                                <span className="font-headline-sm text-headline-sm font-bold leading-none">{lvl}</span>
+                                <span className="w-full text-[11px] leading-snug text-center opacity-80 hidden sm:block whitespace-normal text-balance break-words">
                                     {getLevelDescription(lvl)}
                                 </span>
                             </button>
@@ -115,7 +118,7 @@ export const ProfileInfoTab: React.FC = () => {
                 <StatusMessage status={levelStatus} />
             </SectionCard>
 
-            <SectionCard title="Mục tiêu mỗi ngày" description="Số thẻ bạn muốn ôn mỗi ngày; lưu trên trình duyệt này.">
+            <SectionCard title="Mục tiêu mỗi ngày" description="Số thẻ bạn muốn ôn mỗi ngày.">
                 <div role="group" aria-label="Chọn nhanh mục tiêu" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {DAILY_GOAL_PRESETS.map((g) => {
                         const active = g === settings.dailyGoalWords;
@@ -175,7 +178,8 @@ export const ProfileInfoTab: React.FC = () => {
                     </button>
                 </p>
                 <StatusMessage status={goalStatus} />
-            </SectionCard>
+                </SectionCard>
+            </div>
         </div>
     );
 };

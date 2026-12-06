@@ -1,3 +1,4 @@
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useEffect } from "react";
 import {
   CATEGORIES,
@@ -207,10 +208,10 @@ export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
             <label htmlFor="library-category-select" className="text-[11px] text-on-surface-variant uppercase tracking-wider font-semibold">
               Chủ đề:
             </label>
-            <select
+            <SelectDropdown
               id="library-category-select"
               value={selectedCategory || "all"}
-              onChange={(e) => onCategoryChange(e.target.value)}
+              onValueChange={(nextValue) => onCategoryChange(nextValue)}
               className="bg-surface-container-low px-2.5 py-1 rounded-lg text-on-surface font-label-md text-xs cursor-pointer hover:bg-surface-container border border-surface-container-high/40 outline-none transition-colors"
             >
               {CATEGORIES.map((cat) => (
@@ -218,7 +219,7 @@ export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
                   {cat.label}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
         </div>
 
@@ -227,11 +228,11 @@ export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
           <label htmlFor="library-sort" className="text-xs text-on-surface-variant">
             Sắp xếp:
           </label>
-          <select
+          <SelectDropdown
             id="library-sort"
             value={sortOption}
-            onChange={(e) => {
-              if (isSortOption(e.target.value)) onSortChange(e.target.value);
+            onValueChange={(nextValue) => {
+              if (isSortOption(nextValue)) onSortChange(nextValue);
             }}
             className="bg-surface-container-low px-2.5 py-1 rounded-lg text-on-surface font-label-md text-xs cursor-pointer hover:bg-surface-container border border-surface-container-high/40 outline-none transition-colors"
           >
@@ -240,7 +241,7 @@ export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
                 {o.label}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         </div>
       </div>
 

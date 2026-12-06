@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { DictKey, DictTranslateDirection } from "@/types/dictionary.types";
 import { TRANSLATE_MAX_CHARS, detectTranslateDirection, looksLikeSentence, translateDirectionLabel } from "../dictUtils";
-import { SentenceResults } from "./SentencesTab";
 import { TranslateDirectionPicker, TranslationPanel } from "./TranslateTab";
 
 /** Cụm tìm câu ví dụ: kho câu chỉ nhận ≤ 64 ký tự, dài hơn thì không tìm (đó là câu cần dịch, không phải cụm). */
@@ -41,6 +40,7 @@ export const SentenceTranslateTab: React.FC<{
     setDir(direction);
   }
   const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState(false);
 
   // gõ xong 350 ms mới tìm câu ví dụ (và đẩy lên URL, thay mục lịch sử hiện tại)
   useEffect(() => {
@@ -55,7 +55,7 @@ export const SentenceTranslateTab: React.FC<{
   const stale = !!text && trimmed !== text;
 
   const submit = () => {
-    if (!trimmed) return;
+    if (!trimmed || pending) return;
     const next = trimmed.slice(0, TRANSLATE_MAX_CHARS);
     if (next === text && dir === direction) setAttempt((n) => n + 1); // cùng câu: bấm Dịch lại vẫn gửi lại (vd. sau BUSY / lỗi mạng)
     else onTranslate(next, dir);
@@ -87,7 +87,7 @@ export const SentenceTranslateTab: React.FC<{
             }
           }}
           aria-describedby="dict-sentence-hint"
-          placeholder="食べた, ăn cơm… để xem câu ví dụ — hoặc dán cả câu rồi bấm Dịch"
+          placeholder="Nhập câu tiếng Nhật hoặc tiếng Việt rồi bấm Dịch…"
           className="w-full bg-transparent px-1 py-1 text-body-md leading-relaxed focus:outline-none resize-y"
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -96,7 +96,7 @@ export const SentenceTranslateTab: React.FC<{
             {trimmed && dir === "auto" ? `${translateDirectionLabel(previewDir)} · ` : ""}
             {input.length}/{TRANSLATE_MAX_CHARS} · Ctrl + Enter để dịch
           </span>
-          <Button type="submit" variant="primary" size="sm" disabled={!trimmed}>
+          <Button type="submit" variant="primary" size="sm" disabled={!trimmed || pending} isLoading={pending}>
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">g_translate</span>
             Dịch
           </Button>
@@ -108,15 +108,15 @@ export const SentenceTranslateTab: React.FC<{
           <div className="rounded-2xl bg-surface-container-low p-4 flex gap-3">
             <span aria-hidden="true" className="material-symbols-outlined text-primary">format_quote</span>
             <p className="text-on-surface-variant">
-              <span className="font-semibold text-on-surface block">Gõ một cụm</span>
-              (食べた, ご飯を, ăn cơm, eat…) để xem ngay các câu ví dụ có cụm đó, kèm bản dịch.
+              <span className="font-semibold text-on-surface block">Nhập câu cần dịch</span>
+              Dịch Nhật ↔ Việt, xem furigana và cách đọc romaji của câu tiếng Nhật.
             </p>
           </div>
           <div className="rounded-2xl bg-surface-container-low p-4 flex gap-3">
             <span aria-hidden="true" className="material-symbols-outlined text-primary">g_translate</span>
             <p className="text-on-surface-variant">
               <span className="font-semibold text-on-surface block">Dán cả câu rồi bấm Dịch</span>
-              Model HY-MT dịch Nhật ↔ Việt từng câu, kèm phân tích từng cụm (cách đọc, JLPT, nghĩa từ điển).
+              Dịch Nhật ↔ Việt từng câu kèm phân tích cụm từ (cách đọc, JLPT, nghĩa từ điển).
             </p>
           </div>
         </div>
@@ -125,7 +125,7 @@ export const SentenceTranslateTab: React.FC<{
       {trimmed && !text && looksLikeSentence(trimmed) && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary/5 border border-primary/20 px-4 py-3 text-body-sm">
           <span aria-hidden="true" className="material-symbols-outlined text-primary">lightbulb</span>
-          <span className="flex-1 min-w-0">Có vẻ đây là cả câu. Bấm Dịch để AI dịch và phân tích từng cụm.</span>
+          <span className="flex-1 min-w-0">Bấm Dịch để dịch và phân tích từng cụm từ trong câu này.</span>
           <Button type="button" size="sm" variant="primary" onClick={submit}>Dịch câu này</Button>
         </div>
       )}
@@ -136,16 +136,15 @@ export const SentenceTranslateTab: React.FC<{
             <p role="status" className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
               <span aria-hidden="true" className="material-symbols-outlined text-[16px]">history</span>
               Bản dịch dưới đây là của câu trước.
-              <button type="button" onClick={submit} disabled={!trimmed} className="font-semibold text-primary hover:underline">
+              <button type="button" onClick={submit} disabled={!trimmed || pending} className="font-semibold text-primary hover:underline">
                 Dịch câu đang nhập
               </button>
             </p>
           )}
-          <TranslationPanel text={text} direction={direction} attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onOpen={onOpen} />
+          <TranslationPanel text={text} direction={direction} attempt={attempt} onRetry={() => setAttempt((n) => n + 1)} onPendingChange={setPending} onOpen={onOpen} />
         </section>
       )}
 
-      <SentenceResults query={search} onOpen={onOpen} />
     </div>
   );
 };

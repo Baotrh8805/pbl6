@@ -142,9 +142,10 @@ export async function runLearningPathChecks(assert: (cond: boolean, msg: string)
     "LP-15: xác nhận xoá thẻ nói rõ thẻ rời lịch lộ trình; bộ thường giữ câu cũ"
   );
   assert(
-    deleteDeckMessage("Bài 1", null) === 'Bộ thẻ "Bài 1" và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn.' &&
+    deleteDeckMessage("Bài 1", null) ===
+      'Bộ thẻ "Bài 1" và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn. Nếu bộ thẻ thuộc lộ trình học, chỉ các từ vựng của bộ này rời khỏi lộ trình; các từ vựng khác và lộ trình vẫn được giữ nguyên.' &&
       deleteDeckMessage("Bài 1", link) ===
-        'Bộ thẻ "Bài 1" và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn; mọi thẻ của chương này rời lịch của lộ trình «Minna bài 1–5».',
+        'Bộ thẻ "Bài 1" và toàn bộ thẻ từ vựng bên trong sẽ bị xoá vĩnh viễn; mọi thẻ của chương này rời lịch của lộ trình «Minna bài 1–5». Các từ vựng thuộc bộ thẻ khác và lộ trình học vẫn được giữ nguyên.',
     "LP-15: xác nhận xoá cả bộ của một chương cũng nhắc lộ trình (nặng hơn xoá một thẻ); bộ thường giữ câu cũ"
   );
 

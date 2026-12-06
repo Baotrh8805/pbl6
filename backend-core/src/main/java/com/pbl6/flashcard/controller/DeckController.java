@@ -6,6 +6,7 @@ import com.pbl6.flashcard.dto.deck.DeckRequest.Card;
 import com.pbl6.flashcard.dto.deck.DeckResponse;
 import com.pbl6.flashcard.dto.deck.DeckResponse.CardResponse;
 import com.pbl6.flashcard.dto.deck.DistractorsResponse;
+import com.pbl6.flashcard.dto.deck.MergeDecksRequest;
 import com.pbl6.flashcard.dto.deck.QuizCapabilitiesResponse;
 import com.pbl6.flashcard.dto.deck.ShareMemberResponse;
 import com.pbl6.flashcard.dto.deck.ShareRequest;
@@ -88,6 +89,36 @@ public class DeckController {
                                                   @RequestBody(required = false) CloneRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(deckService.cloneDeck(uid(me), deckId, req != null ? req.folderId() : null));
+    }
+
+    /** Ghép nhiều bộ thẻ thành bộ thẻ mới hoặc gộp vào một bộ thẻ có sẵn. */
+    @PostMapping("/merge")
+    public ResponseEntity<DeckResponse> mergeDecks(@AuthenticationPrincipal CustomUserDetails me,
+                                                   @Valid @RequestBody MergeDecksRequest req) {
+        return ResponseEntity.ok(deckService.mergeDecks(uid(me), req));
+    }
+
+    @GetMapping("/merge/duplicates")
+    public List<MergeDecksRequest.DuplicateGroup> mergeDuplicates(@AuthenticationPrincipal CustomUserDetails me,
+            @RequestParam @Size(min = 1, max = 50) List<String> sourceDeckIds,
+            @RequestParam(required = false) String mergeMode) {
+        return deckService.previewMergeDuplicates(uid(me), sourceDeckIds, mergeMode);
+    }
+
+    /** Ghi danh học trực tiếp bộ thẻ công khai dưới dạng lối tắt (VIEWER). Không nhân bản thẻ. */
+    @PostMapping("/{deckId}/enroll")
+    public ResponseEntity<DeckResponse> enrollDeck(@AuthenticationPrincipal CustomUserDetails me,
+                                                   @PathVariable String deckId) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(deckService.enrollDeck(uid(me), deckId));
+    }
+
+    /** Bỏ theo dõi / gỡ lối tắt bộ thẻ cộng đồng khỏi danh sách học. */
+    @DeleteMapping("/{deckId}/enroll")
+    public ResponseEntity<Void> unenrollDeck(@AuthenticationPrincipal CustomUserDetails me,
+                                             @PathVariable String deckId) {
+        deckService.unenrollDeck(uid(me), deckId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{deckId}/shares")

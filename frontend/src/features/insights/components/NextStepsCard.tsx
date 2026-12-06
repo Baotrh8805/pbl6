@@ -90,14 +90,14 @@ export const NextStepsCard: React.FC<NextStepsCardProps> = ({ compact = false, e
           <span>Không còn việc gì đang chờ. Hãy tạo lộ trình mới hoặc khám phá Thư viện cộng đồng.</span>
         </div>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="flex flex-col gap-2 min-w-0">
           {shown.map((item, i) => {
             const meta = NEXT_STEP_META[item.kind];
             return (
-              <li key={`${item.kind}-${item.to}-${i}`}>
+              <li key={`${item.kind}-${item.to}-${i}`} className="min-w-0">
                 <Link
                   to={item.to}
-                  className="group flex items-center gap-3 p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="group flex items-center gap-3 p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary min-w-0 w-full"
                 >
                   <span
                     aria-hidden="true"
@@ -107,7 +107,7 @@ export const NextStepsCard: React.FC<NextStepsCardProps> = ({ compact = false, e
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-label-sm text-on-surface-variant">{meta.label}</span>
-                    <span className="block text-body-md font-semibold text-on-surface break-words group-hover:text-primary">{item.title}</span>
+                    <span className="block text-body-md font-semibold text-on-surface line-clamp-2 break-words group-hover:text-primary">{item.title}</span>
                   </span>
                   {item.count > 0 && (
                     <span className="shrink-0 px-2 py-0.5 rounded-full bg-surface-container-lowest border border-surface-container-high text-label-sm font-semibold text-on-surface-variant tabular-nums whitespace-nowrap">

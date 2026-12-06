@@ -1,0 +1,109 @@
+NihonGen AI
+notifications
+1
+local_fire_department
+0 Ngày
+N5 - Nhập Môn
+arrow_drop_down
+Giáo viên minh họa
+Target JLPT N5
+GH
+BẢN THÂN & HỌC TẬP
+Cá nhân
+dashboard
+Tổng Quan
+style
+Bộ Thẻ Của Tôi
+8 mới
+folder
+Thư Mục Học
+document_scanner
+Bóc Tách AI
+LUYỆN THI & THỬ THÁCH
+Luyện thi
+alt_route
+Lộ Trình Học Tập
+school
+Lớp Học
+quiz
+Phòng Thi Quiz
+CỘNG ĐỒNG & KHÁM PHÁ
+Cộng đồng
+auto_stories
+Thư Viện Cộng Đồng
+10 bộ
+menu_book
+Từ Điển
+account_tree
+Sơ Đồ Chữ Hán
+G
+Giáo viên minh họa
+Trang cá nhân • N5
+chevron_right
+← Danh sách lớp học
+Chủ lớp / Giáo viên
+edit_calendar
+Chỉnh sửa lớp học
+N5
+lock
+Lớp riêng tư
+Tiếng Nhật N5 — Lớp minh họa
+
+Học từ vựng, ôn tập và kiểm tra theo từng buổi học.
+
+Giáo viên: Giáo viên minh họa
+·
+Sĩ số: 2 / 30 học viên
+MÃ THAM GIA LỚP
+N5-UQE4
+content_copy
+link
+Copy link mời
+settings
+edit_calendar
+Chỉnh sửa lớp học
+calendar_month
+Lộ trình buổi học (2)
+group
+Học viên (2)
+leaderboard
+Bảng xếp hạng
+campaign
+Bảng tin
+Bạn là giáo viên. Bạn có thể thêm buổi học, tạo bài kiểm tra riêng (30 câu) hoặc theo dõi tiến độ.
+quiz
+Tạo bài kiểm tra
+add
+Thêm buổi học mới
+1
+Buổi 1 — Trường học và học tập
+quiz
+Quiz 5 câu (15p)
+Ngày: 2026-11-09
+1 bộ thẻ gán kèm
+group
+0 / 2 bạn xong bài
+arrow_forward
+play_arrow
+Học ngay
+quiz
+Kiểm tra từ vựng buổi 1
+5 câu ngẫu nhiên · 15p
+Chưa hoàn thành bài kiểm tra
+groups
+0 bạn đã nộp bài
+play_arrow
+Làm kiểm tra ngay
+delete
+2
+Buổi 2 — Ôn tập từ vựng
+Ngày: 2026-11-11
+1 bộ thẻ gán kèm
+group
+0 / 2 bạn xong bài
+arrow_forward
+play_arrow
+Học ngay
+Buổi này chưa có bài kiểm tra
+add
+Tạo bài kiểm tra (30 câu)

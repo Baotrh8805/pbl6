@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchDeck, createDeck, updateDeck, addCardsBatch, suggestDeckLevel, type SuggestLevelResult } from "@/services/deckService";
 import { fetchFolders } from "@/services/folderService";
-import type { CardDto, Deck, DeckVisibility } from "@/types/api.types";
+import { deckCreationDestination } from "@/features/decks/deckCreationFeedback";
+import type { CardDto, Deck, DeckVisibility, FolderNode } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { ImportCardsModal } from "@/features/decks/components/ImportCardsModal";
 import { CardRowsEditor } from "@/features/decks/editor/CardRowsEditor";
 import { DeckInfoFields } from "@/features/decks/editor/DeckInfoFields";
@@ -15,7 +17,6 @@ import {
   toValidCardDtos,
   type EditorCard,
 } from "@/features/decks/editor/editorCards";
-import { flattenFolders } from "@/features/folders/components/folderTree";
 import { useDeckLearningPath } from "@/features/roadmap/useDeckLearningPath";
 import { DeckPathNotice } from "@/features/roadmap/components/DeckPathNotice";
 import { extractErrorMessage } from "@/services/apiClient";
@@ -38,20 +39,9 @@ export const DeckEditorPage: React.FC<DeckEditorPageProps> = ({ mode }) => {
     [deckId]
   );
   const { data: folderTree } = useAsync(fetchFolders, []);
-  const folders = useMemo(
-    () => flattenFolders(folderTree ?? []).map((f) => ({ id: f.id, title: f.path })),
-    [folderTree]
-  );
 
   if (deckId && deckState.loading) {
-    return (
-      <div className="py-16 text-center text-on-surface-variant flex flex-col items-center gap-3">
-        <span aria-hidden="true" className="material-symbols-outlined text-[36px] animate-spin text-primary">
-          progress_activity
-        </span>
-        <p>Đang tải thông tin bộ thẻ...</p>
-      </div>
-    );
+    return <DeckEditorSkeleton />;
   }
 
   // Không mở form khi chưa tải được bộ thẻ: form trống + "Lưu" sẽ gửi danh sách thẻ mới
@@ -75,7 +65,7 @@ export const DeckEditorPage: React.FC<DeckEditorPageProps> = ({ mode }) => {
       deckId={deckId}
       deck={deckState.data ?? null}
       initialFolderId={searchParams.get("folderId") || ""}
-      folders={folders}
+      folders={folderTree ?? []}
       isAddCardsMode={isAddCardsMode}
       isEditing={isEditing}
     />
@@ -86,7 +76,7 @@ interface DeckEditorFormProps {
   deckId?: string;
   deck: Deck | null;
   initialFolderId: string;
-  folders: Array<{ id: string; title: string }>;
+  folders: FolderNode[];
   isAddCardsMode: boolean;
   isEditing: boolean;
 }
@@ -94,6 +84,7 @@ interface DeckEditorFormProps {
 function initialCards(deck: Deck | null, isAddCardsMode: boolean): EditorCard[] {
   // Chế độ "Thêm thẻ": chỉ hiện ô trống mới, không hiện thẻ cũ
   if (!deck) return createEmptyCards(isAddCardsMode ? 3 : 5);
+  if (deck.deckType === "reference") return deck.cards.map(toEditorCard);
   if (isAddCardsMode || deck.cards.length === 0) return createEmptyCards(3);
   return deck.cards.map(toEditorCard);
 }
@@ -132,6 +123,15 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
   const [folderId, setFolderId] = useState(deck ? deck.folderId || "" : initialFolderId);
   // Quyền truy cập (27/10): chỉ chủ bộ thẻ đổi; người được chia sẻ quyền sửa không thấy khối này
   const ownsAccess = !deck || deck.access === "owner";
+  const isReferenceDeck = deck?.deckType === "reference";
+  const sourceLabelsByCardId = useMemo(() => {
+    if (!deck || !isReferenceDeck) return undefined;
+    const map: Record<string, string> = {};
+    for (const c of deck.cards) {
+      if (c.sourceDeckTitle) map[c.id] = c.sourceDeckTitle;
+    }
+    return map;
+  }, [deck, isReferenceDeck]);
   const [visibility, setVisibility] = useState<DeckVisibility>(deck?.visibility ?? "private");
   const [openShareAfter, setOpenShareAfter] = useState(false);
   const [cards, setCards] = useState<EditorCard[]>(() => initialCards(deck, isAddCardsMode));
@@ -232,6 +232,18 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
   };
 
   const handleRemoveCard = (index: number) => {
+    if (isReferenceDeck) {
+      if (cards.length <= 1) {
+        void dialog.alert({
+          title: "Không thể gỡ thẻ cuối cùng",
+          message: "Bộ thẻ tham chiếu cần giữ lại ít nhất 1 thẻ. Nếu không dùng nữa, bạn có thể xoá bộ thẻ này.",
+          tone: "warning",
+        });
+        return;
+      }
+      setCards((prev) => prev.filter((_, i) => i !== index));
+      return;
+    }
     if (cards.length <= 1) {
       // Chỉ còn 1 thẻ: làm trống thay vì xoá
       setCards([createEmptyCard()]);
@@ -278,7 +290,7 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
     // Chỉ gửi thẻ có Thuật ngữ + Định nghĩa (đã bỏ _key)
     const validCards = toValidCardDtos(cards);
 
-    if (validCards.length === 0) {
+    if (!isReferenceDeck && validCards.length === 0) {
       setErrorMessage("Bộ thẻ cần có ít nhất 1 thẻ hoàn chỉnh (có Thuật ngữ và Định nghĩa).");
       return;
     }
@@ -295,6 +307,7 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
     setIsSaving(true);
     try {
       let savedDeckId = deckId;
+      let createdDeck: Deck | null = null;
       if (isAddCardsMode && deckId) {
         // Thêm thẻ trước (thao tác chính); thông tin chung chỉ ghi khi thật sự đổi và không gửi cards
         // để không đè thẻ cũ. Hai request tách rời -> giảm tối đa request thứ hai.
@@ -309,10 +322,14 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
       } else {
         const res = await createDeck({ ...info, cards: validCards, allowDuplicate });
         savedDeckId = res.id;
+        createdDeck = res;
       }
 
       if (shouldStudyImmediately && savedDeckId) {
         navigate(`/decks/${encodeURIComponent(savedDeckId)}/study`);
+      } else if (createdDeck && !openShareAfter) {
+        const destination = deckCreationDestination([createdDeck]);
+        navigate(destination.pathname, { state: destination.state });
       } else if (savedDeckId) {
         navigate(`/decks/${encodeURIComponent(savedDeckId)}${openShareAfter && ownsAccess ? "?share=1" : ""}`);
       } else {
@@ -334,10 +351,33 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
 
   const isUpdate = isAddCardsMode || isEditing;
 
+  if (isReferenceDeck && isAddCardsMode && deckId) {
+    return (
+      <div className="max-w-3xl mx-auto py-12 px-4">
+        <div className="p-6 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-indigo-950 space-y-3">
+          <div className="flex items-center gap-2 font-bold text-base">
+            <span className="material-symbols-outlined text-indigo-600">info</span>
+            <span>Không hỗ trợ thêm thẻ trực tiếp vào bộ thẻ tham chiếu</span>
+          </div>
+          <p className="text-sm text-indigo-900">
+            Bộ thẻ "{deck?.title}" đang tham chiếu tới các bộ thẻ gốc. Vui lòng thêm hoặc sửa thẻ ở bộ thẻ gốc tương ứng.
+          </p>
+          <Link
+            to={`/decks/${encodeURIComponent(deckId)}`}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+          >
+            <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+            Quay lại bộ thẻ
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-5xl mx-auto pb-24 space-y-6">
       {/* Thanh trên: quay lại + nút lưu */}
-      <div className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md py-3 border-b border-surface-container-high/60 flex items-center justify-between gap-4">
+      <div className="sticky top-16 z-30 bg-surface/90 backdrop-blur-md py-3 border-b border-surface-container-high/60 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Link
             to={deckId ? `/decks/${deckId}` : "/decks"}
@@ -427,7 +467,7 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
         level={level}
         onLevelChange={handleLevelChange}
         folderId={folderId}
-        {...(ownsAccess && !isAddCardsMode
+        {...(ownsAccess && !isAddCardsMode && !isReferenceDeck
           ? { visibility, onVisibilityChange: setVisibility, openShareAfter, onOpenShareAfterChange: setOpenShareAfter }
           : {})}
         onFolderIdChange={setFolderId}
@@ -438,32 +478,50 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
         onManualAnalyze={() => void runLevelAnalysis(title, cards, false)}
       />
 
+      {isReferenceDeck && (
+        <div className="p-4 rounded-xl bg-indigo-50/80 border border-indigo-200 text-indigo-950 text-xs sm:text-sm flex items-start gap-2.5">
+          <span aria-hidden="true" className="material-symbols-outlined text-indigo-600 text-[20px] shrink-0 mt-0.5">link</span>
+          <div>
+            <p className="font-bold">Bộ thẻ tham chiếu (Dùng chung thẻ & tiến độ SRS gốc)</p>
+            <p className="text-indigo-900/90 mt-0.5">
+              Bạn có thể sửa thông tin bộ thẻ hoặc gỡ thẻ khỏi danh sách tham chiếu. Để sửa chữ, cách đọc hay định nghĩa, vui lòng chỉnh sửa tại bộ thẻ gốc.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Thanh công cụ */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-surface-container-low/40 border border-surface-container-high/60">
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsImportModalOpen(true)}
-            className="cursor-pointer bg-surface-container-lowest"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">table_rows</span>
-            + Nhập
-          </Button>
+        {!isReferenceDeck ? (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsImportModalOpen(true)}
+              className="cursor-pointer bg-surface-container-lowest"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">table_rows</span>
+              + Nhập
+            </Button>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleClearAllCards}
-            className="text-outline hover:text-error cursor-pointer"
-            title="Xóa tất cả các thẻ"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">delete_sweep</span>
-            Xóa hết
-          </Button>
-        </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleClearAllCards}
+              className="text-outline hover:text-error cursor-pointer"
+              title="Xóa tất cả các thẻ"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">delete_sweep</span>
+              Xóa hết
+            </Button>
+          </div>
+        ) : (
+          <div className="text-xs text-slate-600 font-medium">
+            Danh sách thẻ đang tham chiếu từ bộ gốc (bấm biểu tượng gỡ liên kết để bỏ khỏi bộ này)
+          </div>
+        )}
 
         <div className="text-xs font-semibold text-outline tracking-wider uppercase">
           Tổng cộng: {cards.length} thẻ
@@ -476,6 +534,8 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
         onInsertAfter={handleInsertCardAfter}
         onRemove={handleRemoveCard}
         onAdd={handleAddCard}
+        referenceMode={isReferenceDeck}
+        sourceLabelsByCardId={sourceLabelsByCardId}
       />
 
       {/* Thanh lưu cuối trang */}
@@ -514,3 +574,67 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
     </div>
   );
 };
+
+const DeckEditorSkeleton: React.FC = () => (
+  <div role="status" aria-busy="true" aria-label="Đang tải thông tin bộ thẻ" className="max-w-5xl mx-auto pb-24 space-y-6">
+    {/* Thanh trên */}
+    <div className="py-3 border-b border-surface-container-high/60 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-2.5">
+        <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-44" />
+          <Skeleton className="h-3.5 w-56 hidden sm:block bg-slate-100" />
+        </div>
+      </div>
+      <div className="flex items-center gap-2.5">
+        <Skeleton className="h-9 w-28 rounded-xl" />
+        <Skeleton className="h-9 w-32 rounded-xl" />
+      </div>
+    </div>
+
+    {/* Thông tin chung */}
+    <div className="rounded-2xl bg-surface-container-lowest border border-surface-container-high p-5 space-y-4">
+      <Skeleton className="h-5 w-36" />
+      <div className="space-y-2">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-3.5 w-20" />
+        <Skeleton className="h-20 w-full rounded-xl bg-slate-100" />
+      </div>
+    </div>
+
+    {/* Danh sách thẻ */}
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-8 w-28 rounded-xl" />
+      </div>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="rounded-2xl bg-surface-container-lowest border border-surface-container-high p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-4 w-12" />
+            <Skeleton className="h-6 w-6 rounded-lg" />
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+            <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+            <Skeleton className="h-10 w-full rounded-xl bg-slate-100" />
+          </div>
+        </div>
+      ))}
+    </div>
+    <span className="sr-only">Đang tải thông tin bộ thẻ...</span>
+  </div>
+);

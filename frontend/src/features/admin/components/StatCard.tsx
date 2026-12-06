@@ -8,6 +8,7 @@ export interface StatCardProps {
   tone?: "default" | "success" | "warn";
   icon?: string;
   delta?: { value: number; label?: string } | null;
+  className?: string;
 }
 
 export const StatCard: React.FC<StatCardProps> = ({
@@ -17,6 +18,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   tone = "default",
   icon,
   delta,
+  className = "",
 }) => {
   const isNumeric = typeof value === "number";
   const animatedValue = useCountUp(isNumeric ? value : 0);
@@ -38,11 +40,11 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border p-space-md bg-surface-container-lowest shadow-xs hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex flex-col justify-between ${toneBorder}`}
+      className={`admin-stat-card-item rounded-xl border p-3.5 bg-surface-container-lowest shadow-xs transition-colors duration-150 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-95 aria-disabled:opacity-50 ${toneBorder} ${className}`}
     >
       <div>
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 text-label-sm uppercase tracking-wider text-outline font-bold break-words">
+          <div className="min-w-0 text-xs font-semibold text-outline break-words">
             {label}
           </div>
           {icon && (
@@ -56,20 +58,23 @@ export const StatCard: React.FC<StatCardProps> = ({
         </div>
 
         <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
-          <div className={`font-headline-sm text-headline-sm font-bold tracking-tight ${toneValueColor}`}>
+          <div className={`font-headline-sm text-headline-sm font-bold tracking-tight tabular-nums ${toneValueColor}`}>
             {displayValue}
           </div>
 
           {delta && delta.value !== 0 && (
             <span
-              className={`text-label-sm font-semibold px-1.5 py-0.5 rounded-md ${
+              className={`inline-flex items-center gap-0.5 text-label-sm font-semibold px-1.5 py-0.5 rounded-md ${
                 delta.value > 0
                   ? "bg-secondary-container/30 text-secondary"
                   : "bg-error/10 text-error"
               }`}
               title={delta.label || `Biến động: ${delta.value > 0 ? "+" : ""}${delta.value}%`}
             >
-              {delta.value > 0 ? `+${delta.value}%` : `${delta.value}%`}
+              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+                {delta.value > 0 ? "trending_up" : "trending_down"}
+              </span>
+              <span>{delta.value > 0 ? `+${delta.value}%` : `${delta.value}%`}</span>
             </span>
           )}
         </div>

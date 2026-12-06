@@ -94,7 +94,7 @@ public class ApiExceptionHandler {
     /** Upload vượt spring.servlet.multipart.max-file-size: 413 với thông điệp rõ ràng thay vì 500. */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> onTooLarge(MaxUploadSizeExceededException e) {
-        return error(HttpStatus.PAYLOAD_TOO_LARGE, "File vượt quá 15 MB.");
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "File vượt quá 20 MB.");
     }
 
     /** @PreAuthorize từ chối bên trong controller: 403, không để rơi vào onOther thành 500. */
