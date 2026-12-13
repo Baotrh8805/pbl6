@@ -1,19 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
 
-// Tiêu đề trang Thư viện + 2 lối tắt (đóng góp bộ thẻ / bộ thẻ của tôi).
-// deckCount: tổng bộ thẻ công khai thật (allCount của server); chưa tải -> không hiện con số.
-export const LibraryHeader: React.FC<{ deckCount?: number | null }> = ({ deckCount }) => (
+// Tiêu đề trang Thư viện + lối tắt đóng góp bộ thẻ ("Bộ thẻ của tôi" đã có ở sidebar).
+export const LibraryHeader: React.FC = () => (
   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <h1 className="font-headline-lg text-headline-lg font-bold text-primary tracking-tight">
         Thư viện cộng đồng
       </h1>
-      {deckCount != null && (
-        <span className="text-on-surface-variant font-label-sm text-xs">
-          {deckCount.toLocaleString("vi-VN")} bộ thẻ công khai
-        </span>
-      )}
     </div>
 
     <div className="flex items-center gap-3 self-start lg:self-auto shrink-0">
@@ -23,13 +17,6 @@ export const LibraryHeader: React.FC<{ deckCount?: number | null }> = ({ deckCou
       >
         <span aria-hidden="true" className="material-symbols-outlined text-[18px]">publish</span>
         <span>Đóng Góp Bộ Thẻ Mới</span>
-      </Link>
-      <Link
-        to="/decks"
-        className="flex items-center gap-2 px-space-md py-2.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-md hover:bg-primary-container transition-all"
-      >
-        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">folder_special</span>
-        <span>Bộ Thẻ Của Tôi</span>
       </Link>
     </div>
   </div>

@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useLocation } from "react-router-dom";
+import { libraryStudyUrl } from "@/features/library/libraryParams";
 import { fetchDeck } from "@/services/deckService";
 import type { LibraryDeck, LibraryRating } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
@@ -21,6 +23,7 @@ interface LibraryPreviewModalProps {
 // Xem trước bộ thẻ Thư viện: thẻ tải từ API khi mở, kèm đánh giá (sao + bình luận).
 export const LibraryPreviewModal: React.FC<LibraryPreviewModalProps> = ({ deck, onClose, onSave, onRated }) => {
   const { data, error, loading } = useAsync(() => fetchDeck(deck.id), [deck.id]);
+  const { search } = useLocation();
   const [reportOpen, setReportOpen] = useState(false);
   const [reported, markReported] = useReportedByMe(deck.id, !deck.mine);
   // Bộ thẻ Thư viện luôn công khai -> ai có tài khoản mở liên kết đều xem được (D2).
@@ -39,6 +42,7 @@ export const LibraryPreviewModal: React.FC<LibraryPreviewModalProps> = ({ deck, 
       isOpen
       onClose={onClose}
       deckId={deck.id}
+      studyHref={libraryStudyUrl(deck.id, search)}
       title={deck.title}
       level={deck.level}
       description={deck.description ?? undefined}

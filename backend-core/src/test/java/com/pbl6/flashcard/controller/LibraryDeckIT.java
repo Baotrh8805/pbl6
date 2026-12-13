@@ -96,6 +96,10 @@ class LibraryDeckIT extends IntegrationTest {
         sorted.sort((a, b) -> b - a);
         assertEquals(sorted, counts, "sắp theo số thẻ giảm dần");
 
+        jdbc.update("UPDATE decks SET created_at = now() + interval '1 day' WHERE id = 'lib-it-brse-words'");
+        JsonNode newest = read(call(get(LIBRARY).param("sort", "newest"), token, null).andExpect(status().isOk()));
+        assertEquals("lib-it-brse-words", ids(newest).get(0), "Mới nhất: bộ tạo sau cùng lên đầu");
+
         JsonNode p0 = read(call(get(LIBRARY).param("size", "3"), token, null));
         JsonNode p1 = read(call(get(LIBRARY).param("size", "3").param("page", "1"), token, null));
         assertEquals(3, p0.get("items").size());

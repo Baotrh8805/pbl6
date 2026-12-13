@@ -13,6 +13,8 @@ export interface DeckPreviewModalProps {
   description?: string;
   cards: CardDto[];
   deckId?: string;
+  /** Link nút "Học Trực Tiếp"; mặc định trang học của deckId. */
+  studyHref?: string;
   onSaveToFolder?: () => void;
   /** Đã lưu bộ này (Thư viện): hiện "Đã lưu · Mở" tới bản đã lưu thay cho nút lưu. */
   savedHref?: string | null;
@@ -36,6 +38,7 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
   description,
   cards,
   deckId,
+  studyHref,
   onSaveToFolder,
   savedHref,
   loading,
@@ -70,7 +73,7 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
           </button>
           {deckId && (
             <Link
-              to={`/decks/${encodeURIComponent(deckId)}/study`}
+              to={studyHref ?? `/decks/${encodeURIComponent(deckId)}/study`}
               onClick={onClose}
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
             >
@@ -310,12 +313,6 @@ const PreviewBody: React.FC<{ description?: string; cards: CardDto[] }> = ({ des
             <div className="flex items-center justify-between text-xs text-outline">
               <span className="font-label-sm font-semibold">
                 Thẻ #{currentIdx + 1} / {cards.length}
-              </span>
-              <span className="flex items-center gap-1 text-primary group-hover:underline">
-                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
-                  sync
-                </span>
-                {isFlipped ? "Xem mặt trước" : "Lật xem nghĩa"}
               </span>
             </div>
 

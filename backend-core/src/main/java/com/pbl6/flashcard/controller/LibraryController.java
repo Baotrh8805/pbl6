@@ -68,7 +68,7 @@ public class LibraryController {
             @RequestParam(required = false) @Pattern(regexp = "N[1-5]") String level,
             @RequestParam(required = false) @Pattern(regexp = DeckRequest.CATEGORIES) String category,
             @RequestParam(required = false) @Pattern(regexp = "all|popular|official|community") String tab,
-            @RequestParam(required = false) @Pattern(regexp = "downloads|rating|cards") String sort,
+            @RequestParam(required = false) @Pattern(regexp = "newest|downloads|rating|cards") String sort,
             @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
             @RequestParam(defaultValue = "12") @Min(1) @Max(50) int size) {
         return libraryService.list(me.getUser().getId(),

@@ -36,12 +36,10 @@ export const isSearchShortcut = (e: {
 /** Nhãn phím tắt theo nền tảng: máy Apple "⌘K", còn lại "Ctrl K". */
 export const searchShortcutLabel = (apple: boolean): string => (apple ? "⌘K" : "Ctrl K");
 
-export type LibraryTab = "all" | "popular" | "official" | "community";
-
 export const SORT_OPTIONS = [
-  { value: "downloads", label: "Lượt tải nhiều nhất" },
+  { value: "newest", label: "Mới nhất" },
   { value: "rating", label: "Đánh giá cao nhất" },
-  { value: "cards", label: "Nhiều flashcard nhất" },
+  { value: "downloads", label: "Nhiều lượt lưu nhất" },
 ] as const;
 
 export type SortOption = (typeof SORT_OPTIONS)[number]["value"];
