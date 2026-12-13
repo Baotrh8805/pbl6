@@ -65,7 +65,7 @@ export const AdminAccountPage: React.FC = () => {
 
   return (
     <section className="flex flex-col gap-space-lg pb-space-xl max-w-2xl">
-      <AdminPageHeader title="Hồ sơ của tôi" description="Thông tin tài khoản quản trị và đổi mật khẩu đăng nhập." />
+      <AdminPageHeader title="Hồ sơ của tôi" />
 
       <AdminDetailCard title="Tài khoản" icon="badge">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-body-sm">

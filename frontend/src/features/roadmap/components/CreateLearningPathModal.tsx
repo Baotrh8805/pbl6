@@ -724,11 +724,6 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
         icon="alt_route"
         size="5xl"
         title={step === 1 ? "Tạo lộ trình học tập" : "Thiết kế lộ trình học (Bước 2/2)"}
-        subtitle={
-          step === 1
-            ? "Chọn tài liệu hoặc bộ thẻ có sẵn để thiết kế lịch học"
-            : "Xem trước ngày học, buổi học và tùy chỉnh phân bổ từ vựng"
-        }
         closeOnBackdrop={!saving && !isAnalyzing}
         footer={
           step === 1 ? (

@@ -189,7 +189,7 @@ export const RegisterForm: React.FC = () => {
 
       {/* Switch to Login */}
       <div className="pt-4 text-center text-xs text-on-surface-variant border-t border-outline-variant/30">
-        <span>Đã có tài khoản Hiyoko? </span>
+        <span>Đã có tài khoản? </span>
         <Link
           to="/login"
           className="font-semibold text-primary hover:text-tertiary transition-colors"

@@ -50,7 +50,6 @@ export const AdminKnowledgePage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Nguồn tri thức chuẩn"
-        description="Tài liệu tham chiếu (từ vựng, ngữ pháp, chữ Hán) để AI đối chiếu và cảnh báo mâu thuẫn khi bóc tách."
         actions={
           canAct ? (
             <Button type="button" variant="primary" size="sm" onClick={() => setUploadOpen(true)}>

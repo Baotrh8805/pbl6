@@ -84,7 +84,6 @@ export const AdminQuestionsPage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Ngân hàng câu hỏi"
-        description="Câu hỏi quiz sinh từ bộ thẻ (nghĩa, kanji giống hình, đồng âm, cách đọc, chia thể). Sửa câu sai, ẩn câu khỏi đề và xử lý báo lỗi của người học."
       />
 
       {/* Lọc nhanh: việc thường làm nhất là duyệt câu đang bị báo lỗi */}

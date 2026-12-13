@@ -116,7 +116,6 @@ export const AdminAuditPage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Nhật ký quản trị"
-        description="Toàn bộ thao tác ghi của đội ngũ Staff; lưu trữ an toàn, chỉ đọc, không thể chỉnh sửa."
       />
 
       <AdminFilterBar

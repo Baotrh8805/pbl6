@@ -144,7 +144,6 @@ export const AdminDashboardPage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Tổng quan hệ thống"
-        description="Số liệu tính trực tiếp từ cơ sở dữ liệu."
         actions={
           <>
             {health.data && (

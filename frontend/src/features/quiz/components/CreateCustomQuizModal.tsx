@@ -446,7 +446,6 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
                 size="3xl"
                 icon="assignment_add"
                 title={editingQuiz ? "Chỉnh sửa bài kiểm tra" : "Tạo bài kiểm tra riêng"}
-                subtitle="Gom 1 hoặc nhiều bộ thẻ để tạo đề đánh giá độ thuộc bài, lưu lại làm nhiều lần và chia sẻ cho người khác"
                 closeOnBackdrop={!submitting}
                 footer={
                     <div className="flex flex-wrap items-center justify-between gap-3 w-full">

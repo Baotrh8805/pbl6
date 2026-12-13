@@ -49,11 +49,6 @@ export const CreateRemedialModal: React.FC<Props> = (props) => {
             size="4xl"
             icon={step === 1 ? "healing" : "auto_stories"}
             title={step === 1 ? "Tạo lộ trình bổ khuyết" : "Thiết kế lộ trình học (Bước 2/2)"}
-            subtitle={
-                step === 1
-                    ? "Chọn từ, xem trước và sắp xếp lịch học trước khi chốt"
-                    : "Xem trước ngày học, buổi học và tùy chỉnh phân bổ từ vựng"
-            }
         >
             <RemedialWizard {...props} step={step} setStep={setStep} onSavingChange={setSaving} />
         </Modal>

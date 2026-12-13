@@ -61,7 +61,6 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
           <span className="line-clamp-1 text-base">{title}</span>
         </span>
       }
-      subtitle={loading ? "Đang tải thẻ..." : `Xem trước ${cards.length} thẻ từ vựng`}
       footer={
         <>
           <button
@@ -327,9 +326,6 @@ const PreviewBody: React.FC<{ description?: string; cards: CardDto[] }> = ({ des
                 <h2 className="text-3xl sm:text-4xl font-bold font-kanji text-primary tracking-wide">
                   {currentCard.term}
                 </h2>
-                <p className="text-[11px] text-outline mt-3">
-                  (Nhấn vào thẻ để xem nghĩa & ví dụ)
-                </p>
               </div>
             ) : (
               /* Mặt sau */
@@ -348,10 +344,6 @@ const PreviewBody: React.FC<{ description?: string; cards: CardDto[] }> = ({ des
                 )}
               </div>
             )}
-
-            <div className="flex items-center justify-center text-[10px] text-outline">
-              Flashcard Hiyoko
-            </div>
           </div>
 
           {/* Navigation controls */}

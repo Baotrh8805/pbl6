@@ -372,7 +372,6 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
           isOpen={true}
           onClose={() => setViewingLessonModal(null)}
           title={viewingLessonModal.title}
-          subtitle={`Danh sách ${viewingLessonModal.cards.length} từ vựng được xếp trong buổi này`}
           icon="school"
           size="2xl"
           footer={

@@ -79,7 +79,6 @@ export const AdminAppealsPage: React.FC = () => {
     <section ref={containerRef} className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Khiếu nại tài khoản"
-        description="Người dùng bị khoá gửi khiếu nại từ trang đăng nhập; xem xét lý do khoá và quyết định mở khoá hay giữ nguyên."
       />
 
       {/* 3 Thẻ KPI Thống kê Khiếu nại */}

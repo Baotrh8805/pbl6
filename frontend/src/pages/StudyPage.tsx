@@ -1958,8 +1958,8 @@ export const StudyPage: React.FC = () => {
                                         </div>
                                     )}
                                     <div className="mt-8 text-xs text-slate-400 flex items-center justify-center gap-1.5 font-medium">
-                                        <span className="material-symbols-outlined text-[16px]">touch_app</span>
-                                        <span>Bấm vào thẻ hoặc nhấn <kbd className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px] border border-slate-200">Space</kbd> để lật mặt sau</span>
+                                        <kbd className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px] border border-slate-200">Space</kbd>
+                                        <span>Lật thẻ</span>
                                     </div>
                                 </div>
                             ) : (
@@ -2004,8 +2004,8 @@ export const StudyPage: React.FC = () => {
                                         </div>
                                     )}
                                     <div className="mt-6 text-xs text-slate-400 flex items-center justify-center gap-1.5 font-medium">
-                                        <span className="material-symbols-outlined text-[16px]">touch_app</span>
-                                        <span>Bấm vào thẻ hoặc nhấn <kbd className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px] border border-slate-200">Space</kbd> để lật lại mặt trước</span>
+                                        <kbd className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px] border border-slate-200">Space</kbd>
+                                        <span>Lật thẻ</span>
                                     </div>
                                 </div>
                             )}

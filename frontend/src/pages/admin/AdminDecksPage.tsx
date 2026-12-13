@@ -1268,7 +1268,6 @@ export const AdminDecksPage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Quản trị Nội dung"
-        description="Kiểm duyệt kho bộ thẻ tiếng Nhật, bình luận đánh giá và quản lý tác vụ bóc tách AI."
       />
 
       <nav className="flex items-center gap-1.5 p-1 bg-surface-container-low rounded-xl border border-surface-container-high w-fit" aria-label="Loại nội dung">

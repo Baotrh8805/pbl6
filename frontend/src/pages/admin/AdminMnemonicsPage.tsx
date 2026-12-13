@@ -131,7 +131,6 @@ export const AdminMnemonicsPage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Mẹo nhớ bộ thủ"
-        description="Duyệt mẹo nhớ do AI, mẫu tự động và người học đề xuất trước khi hiện cho mọi người học."
       />
 
       <AdminStatusTabs

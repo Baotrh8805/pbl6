@@ -74,7 +74,7 @@ export const AdminDictionaryPage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Từ điển"
-        description="Kiểm và sửa từ điển gốc: nghĩa tiếng Việt, cách đọc, âm Hán-Việt, câu ví dụ. Bản sửa có hiệu lực cho mọi người và cho cả bóc tách tài liệu."
+        description="Bản sửa có hiệu lực cho mọi người và cho cả bóc tách tài liệu."
         actions={
           <Button variant="outline" size="sm" onClick={() => void sync()}>
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">sync</span>

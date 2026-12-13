@@ -104,7 +104,7 @@ export const AdminModerationPage: React.FC = () => {
     <section className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Kiểm duyệt AI"
-        description="Bình luận từ điển và bình luận đánh giá bộ thẻ được hai model tự huấn luyện chấm lúc gửi: phân lớp sạch / xúc phạm / thù ghét và đánh dấu từ vi phạm. Chặn chỉ khi cả hai cùng đồng ý; mọi ca đều chờ bạn xem lại ở đây."
+        description="Chặn chỉ khi cả hai model cùng đồng ý; mọi ca đều chờ bạn xem lại ở đây."
         actions={
           canAct ? (
             <Button variant="outline" size="sm" onClick={() => void rescan()} isLoading={busy === "rescan"}>

@@ -39,7 +39,6 @@ export const PathSettingsDrawer: React.FC<PathSettingsDrawerProps> = ({ isOpen, 
       icon="tune"
       size="lg"
       title="Cài đặt lộ trình"
-      subtitle="Trần thẻ mỗi ngày, ngày học trong tuần, nhắc học"
       closeOnBackdrop={!saving}
       footer={
         <>

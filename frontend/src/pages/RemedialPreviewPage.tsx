@@ -28,7 +28,7 @@ export const RemedialPreviewPage = () => {
     finally { inFlight.current = false; setSaving(false); }
   };
   return <section className="space-y-5 pb-6">
-    <header><h1 className="text-2xl font-bold text-slate-900">Xem trước lộ trình bổ khuyết</h1><p className="mt-1 text-sm text-slate-500">Điều chỉnh lịch học trước khi tạo lộ trình và bộ thẻ mới.</p></header>
+    <header><h1 className="text-2xl font-bold text-slate-900">Xem trước lộ trình bổ khuyết</h1></header>
     {error && <p role="alert" className="rounded-xl border border-error/20 bg-error/10 p-3 text-sm text-error">{error}</p>}
     <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <RemedialScheduleEditor preview={draft.preview} disabled={saving} title={draft.request.title} groupBy={draft.request.groupBy} merging={!!draft.request.mergePathIds?.length} onChange={preview => {

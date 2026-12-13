@@ -310,7 +310,6 @@ export const AdminUsersPage: React.FC = () => {
     <section ref={containerRef} className="flex flex-col gap-space-lg pb-space-2xl">
       <AdminPageHeader
         title="Quản lý Người dùng"
-        description="Tra cứu, quản trị tài khoản học viên, cấp gói Pro và kiểm soát quyền hạn Staff."
         actions={
           <div className="flex items-center gap-2">
             <Button
