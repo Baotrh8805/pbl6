@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import reviewMascot from "@/assets/celebrations/deck-review.png";
 import type { Review } from "@/lib/srs";
 import { dayKey } from "@/lib/learningStats";
 import type { Deck, LearningPath, LearningPathTodayState } from "@/types/api.types";
@@ -9,12 +11,17 @@ import {
   dateForDay,
   dayIndexFor,
   isPathEnded,
+  sessionUrl,
   tasksForDay,
   todayCardCount,
+  todayHeading,
+  todaySessionSize,
   type TodayCounts,
 } from "@/features/roadmap/roadmapUtils";
+import { WeaknessCard } from "@/features/insights/components/WeaknessCard";
 import { ProgressSummary } from "./ProgressSummary";
-import { TodaySessionPanel } from "./TodaySessionPanel";
+import { PathHero } from "./PathHero";
+import { StatCard } from "./StatCard";
 import { BehindBanner } from "./BehindBanner";
 import { WorkloadChart } from "./WorkloadChart";
 import { ChapterTimeline } from "./ChapterTimeline";
@@ -37,10 +44,13 @@ interface PathActiveViewProps {
   /** Lỗi mở "Kiểm tra chương" gần nhất, hiện dưới nút của đúng chương đó. */
   quizError: { chapterId: string; message: string } | null;
   onChanged?: () => void;
+  onOpenSettings: () => void;
+  onDelete: () => void;
 }
 
 /**
- * Bố cục: một khối "tiến độ + hôm nay + nợ" -> lịch theo buổi -> chương -> kết quả & thống kê (đóng sẵn).
+ * Bố cục: hero (tiến độ + việc chính) -> nợ -> 3 số liệu -> lịch theo buổi | điểm yếu + nhắc ôn -> tiến độ tổng thể
+ * -> chương -> kết quả & thống kê (đóng sẵn).
  * Mọi số liệu lấy từ response server (tính theo ?date= của máy khách); các hàm phía client chỉ là dự phòng khi
  * response thiếu trường (1.0 / bộ thẻ chưa kịp tạo).
  */
@@ -57,6 +67,8 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
   onStartQuiz,
   quizError,
   onChanged,
+  onOpenSettings,
+  onDelete,
 }) => {
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const chapters = path.chapters ?? [];
@@ -84,31 +96,81 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
   // Đổi sau mỗi lượt chấm (reps / số thẻ đổi) — đủ làm khoá tải lại số liệu, không cần chính xác.
   const reviewKey = Object.values(reviews).reduce((sum, review) => sum + review.reps + 1, 0);
 
+  const endDate = dateForDay(path.startDate, total, path.studyDays);
+  // Buổi còn lại kể cả hôm nay; ngày nghỉ: dayIndex là buổi đã qua gần nhất.
+  const sessionsLeft =
+    state === "after" ? null : state === "before" ? total : total - dayIndex + (state === "during" ? 1 : 0);
+
   return (
     <div className="flex flex-col gap-space-lg">
-      <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-4">
-        <ProgressSummary path={path} completion={completion} busy={busy} onComplete={onComplete} />
-        {state !== "after" && (
-          <div className="pt-4 border-t border-surface-container-high">
-            <TodaySessionPanel path={path} state={state} dayIndex={dayIndex} date={date} counts={counts} tasks={tasks} cap={cap} />
-          </div>
-        )}
-        <BehindBanner
-          pathId={path.id}
-          behind={counts.behindCount}
-          severity={severity}
-          cap={cap}
-          remaining={completion.total - completion.learned}
-          busy={busy}
-          onRebalance={onRebalance}
+      <PathHero
+        path={path}
+        completion={completion}
+        state={state}
+        counts={counts}
+        total={todaySessionSize(counts, cap, state)}
+        heading={todayHeading(state, dayIndex, path.totalDays, date, path.startDate, path.studyDays)}
+        busy={busy}
+        onComplete={onComplete}
+        onOpenSettings={onOpenSettings}
+        onDelete={onDelete}
+      />
+
+      <BehindBanner
+        pathId={path.id}
+        behind={counts.behindCount}
+        severity={severity}
+        cap={cap}
+        remaining={completion.total - completion.learned}
+        busy={busy}
+        onRebalance={onRebalance}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
+        <StatCard icon="menu_book" tone="bg-blue-50 text-blue-700" value={completion.total} label="Thẻ trong lộ trình" href="#path-chapters" />
+        <StatCard
+          icon="autorenew"
+          tone="bg-emerald-50 text-emerald-700"
+          value={counts.dueCount}
+          label="Ôn tập đến hạn"
+          href={counts.dueCount > 0 ? sessionUrl(path.id, "due") : undefined}
+        />
+        <StatCard
+          icon="pending_actions"
+          tone="bg-rose-50 text-rose-700"
+          value={counts.behindCount}
+          label="Thẻ học bù"
+          href={counts.behindCount > 0 ? sessionUrl(path.id, "catchup") : undefined}
         />
       </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-space-lg items-start">
+        <ActiveDailySchedule path={path} onChanged={onChanged} />
+        <div className="flex flex-col gap-space-lg min-w-0">
+          <WeaknessCard />
+          {counts.dueCount > 0 && (
+            <Link
+              to={sessionUrl(path.id, "due")}
+              className="group flex items-center gap-4 p-4 rounded-2xl bg-[#eef1fb] border border-surface-container-high hover:border-primary/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <img src={reviewMascot} alt="" className="w-24 h-24 shrink-0 object-contain" />
+              <span className="min-w-0">
+                <span className="block text-base font-bold text-on-surface group-hover:underline">Ôn tập ngay hôm nay!</span>
+                <span className="block mt-1 text-sm text-on-surface-variant">
+                  {counts.dueCount} thẻ đến hạn. Ôn đúng hạn để nhớ lâu hơn.
+                </span>
+              </span>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <ProgressSummary completion={completion} sessionsLeft={sessionsLeft} endDate={endDate} />
 
       {/* Đã kết thúc: kết quả thực tế là việc chính, không giấu trong mục thống kê */}
       {state === "after" && <PathActualProgress path={path} reloadKey={reviewKey} />}
 
-      <ActiveDailySchedule path={path} onChanged={onChanged} />
-
+      <div id="path-chapters" className="scroll-mt-20">
       <ChapterTimeline
         onChanged={() => { setScheduleRevision(n => n + 1); onChanged?.(); }}
         scheduleRevision={scheduleRevision}
@@ -122,6 +184,7 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
         onStartQuiz={onStartQuiz}
         quizError={quizError}
       />
+      </div>
 
       {/* Không khung riêng: các khối bên trong đã là thẻ, bọc thêm thành thẻ lồng thẻ */}
       <details className="group">

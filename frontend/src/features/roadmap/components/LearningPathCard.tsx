@@ -28,7 +28,7 @@ export const LearningPathCard: React.FC<LearningPathCardProps> = ({ path, now, o
   const completion = active ? (path.completion ?? null) : null;
 
   return (
-    <li className="group/card relative p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between gap-3">
+    <li className="group/card relative p-5 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs hover:border-primary/30 hover:shadow-md transition-all flex flex-col justify-between gap-3">
       <Link to={`/roadmap/${encodeURIComponent(path.id)}`} className="flex flex-col gap-2.5 min-w-0 group">
         <div className="flex items-center gap-2 flex-wrap pr-10">
           <PathStatusChip status={path.status} completed={!!path.completedAt} />
@@ -38,7 +38,7 @@ export const LearningPathCard: React.FC<LearningPathCardProps> = ({ path, now, o
             <span className="text-xs font-medium text-slate-500">{SOURCE_TYPE_LABELS[path.sourceType]}</span>
           )}
         </div>
-        <h2 title={path.title} className="text-base font-bold text-slate-900 line-clamp-2 break-words group-hover:text-blue-600 transition-colors">
+        <h2 title={path.title} className="text-base font-bold text-on-surface line-clamp-2 break-words group-hover:text-primary transition-colors">
           {path.title}
         </h2>
         <p className="text-xs font-medium text-slate-500">{dayLabel}</p>

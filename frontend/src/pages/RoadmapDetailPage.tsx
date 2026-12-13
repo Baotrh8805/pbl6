@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { PathChapterRepair } from "@/features/roadmap/components/PathChapterRepair";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDialog } from "@/components/ui/dialogContext";
 import { dayKey } from "@/lib/learningStats";
@@ -36,14 +35,10 @@ import {
   OVERFLOW_WARNING,
   chapterQuizReplaceNotice,
   chapterQuizTarget,
-  dateForDay,
-  formatShortDate,
   isPathBusy,
   isPathProcessing,
   mergeLockKey,
-  studyDaysLabel,
 } from "@/features/roadmap/roadmapUtils";
-import { formatDateTime } from "@/features/extraction/extractionUtils";
 
 const POLL_MS = 2000;
 /** Sau khi kích hoạt: chờ danh sách bộ thẻ của shell có đủ bộ mới, tối đa chừng này. */
@@ -447,6 +442,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
         </Link>
       </nav>
 
+      {path.status !== "ACTIVE" && (
       <header className="flex flex-col gap-space-sm p-space-md bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xs">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
           <div className="min-w-0">
@@ -455,32 +451,8 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
               {path.sourceType === "remedial" && <RemedialChip />}
             </div>
             <h1 className="mt-2 font-headline-sm text-headline-sm font-bold text-on-surface break-words">{path.title}</h1>
-            {path.status === "ACTIVE" && (
-              <p className="mt-1 text-label-md text-on-surface-variant">
-                {/* Lịch học gom về một dòng ở đầu trang (trước nằm rải trong khối tiến độ) */}
-                {studyDaysLabel(path.studyDays ?? "1111111")}
-                {path.dailyCap != null && ` · tối đa ${path.dailyCap} thẻ/ngày`}
-                {` · ${formatShortDate(path.startDate, true)} → ${formatShortDate(dateForDay(path.startDate, Math.max(path.totalDays, 1), path.studyDays), true)}`}
-                {path.completedAt && ` · hoàn thành lúc ${formatDateTime(path.completedAt)}`}
-              </p>
-            )}
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {path.status === "ACTIVE" && (
-              <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} disabled={busy}>
-                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">tune</span>
-                Cài đặt
-              </Button>
-            )}
-            {path.status === "ACTIVE" && path.folderId && (
-              <Link
-                to={`/folders?folderId=${encodeURIComponent(path.folderId)}`}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">folder</span>
-                Mở thư mục
-              </Link>
-            )}
             {!processing && (
               <button
                 type="button"
@@ -495,15 +467,16 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
             )}
           </div>
         </div>
-        {loadError && (
-          <p role="alert" className="text-label-sm text-error">
-            Mất kết nối khi theo dõi tiến trình: {loadError}{" "}
-            <button type="button" className="underline font-semibold" onClick={() => setPollRound((n) => n + 1)}>
-              Thử lại
-            </button>
-          </p>
-        )}
       </header>
+      )}
+      {loadError && (
+        <p role="alert" className="text-label-sm text-error">
+          Mất kết nối khi theo dõi tiến trình: {loadError}{" "}
+          <button type="button" className="underline font-semibold" onClick={() => setPollRound((n) => n + 1)}>
+            Thử lại
+          </button>
+        </p>
+      )}
 
       {notice && (
         <p
@@ -582,6 +555,8 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
             onComplete={() => void handleComplete()}
             onStartQuiz={(cid) => void handleStartQuiz(cid)}
             quizError={quizError}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onDelete={handleDelete}
           />
           <PathSettingsDrawer
             isOpen={settingsOpen}
