@@ -1,8 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import type { LearningPath, LearningPathTask, LearningPathTodayState } from "@/types/api.types";
+import { CountChip } from "./CountChip";
 import {
   sessionUrl,
+  tasksForDay,
+  todayCardCount,
   todayHeading,
   todayNewTasksLine,
   todaySessionSize,
@@ -45,27 +48,19 @@ export const TodaySessionPanel: React.FC<TodaySessionPanelProps> = ({ path, stat
     state === "rest"
       ? "Không có thẻ nào đến hạn. Nghỉ ngơi nhé!"
       : state === "before"
-        ? "Chưa có việc gì cho tới ngày bắt đầu."
+        ? `Buổi 1 có ${todayCardCount(tasksForDay(path.chapters ?? [], 1))} thẻ mới — xem trong lịch theo buổi bên dưới.`
         : state === "after"
           ? "Không còn thẻ nợ hay đến hạn."
           : "Hôm nay không còn thẻ nào cần học.";
 
-  const counters: { key: keyof TodayCounts; label: string; icon: string; tone: string; bgTone: string }[] = [
-    { key: "dueCount", label: "Ôn đến hạn", icon: "history", tone: "text-emerald-700", bgTone: "bg-emerald-50/70 border-emerald-200" },
-    { key: "behindCount", label: "Học bù", icon: "pending_actions", tone: counts.behindCount > 0 ? "text-rose-700" : "text-slate-700", bgTone: counts.behindCount > 0 ? "bg-rose-50/70 border-rose-200" : "bg-slate-50 border-slate-200" },
-    { key: "newCount", label: "Mới", icon: "fiber_new", tone: "text-blue-700", bgTone: "bg-blue-50/70 border-blue-200" },
-  ];
 
   const estimatedMinutes = Math.max(1, Math.round(total * 0.75));
 
   return (
-    <section
-      aria-labelledby="today-heading"
-      className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col gap-4"
-    >
+    <section aria-labelledby="today-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="today-heading" className="text-lg font-bold text-slate-900 flex items-center gap-2">
-          <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-blue-600">today</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary">today</span>
           {heading}
         </h2>
         {total > 0 && (
@@ -76,17 +71,14 @@ export const TodaySessionPanel: React.FC<TodaySessionPanelProps> = ({ path, stat
         )}
       </div>
 
-      <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-        {counters.map((c) => (
-          <div key={c.key} className={`p-3.5 rounded-xl border flex flex-col items-center text-center gap-1 transition-all ${c.bgTone}`}>
-            <dt className="text-xs text-slate-600 inline-flex items-center gap-1 font-medium">
-              <span aria-hidden="true" className={`material-symbols-outlined text-[16px] ${c.tone}`}>{c.icon}</span>
-              {c.label}
-            </dt>
-            <dd className={`text-2xl font-extrabold tabular-nums tracking-tight ${c.tone}`}>{Math.max(counts[c.key], 0)}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* Chỉ nhóm có thẻ; ba ô "0" khi chưa bắt đầu / đã xong không nói gì thêm */}
+      {total > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {counts.dueCount > 0 && <CountChip kind="due" count={counts.dueCount} />}
+          {counts.newCount > 0 && <CountChip kind="new" count={counts.newCount} />}
+          {counts.behindCount > 0 && <CountChip kind="behind" count={counts.behindCount} />}
+        </div>
+      )}
 
       {tasksLine && <p className="text-xs text-slate-600 font-medium">{tasksLine}</p>}
       {path.sourceType === "remedial" && state === "during" && reviewOnly && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900"><strong>Hôm nay dành cho ôn tập.</strong> Không có từ mới theo lịch. {counts.dueCount > 0 ? `Có ${counts.dueCount} từ đến hạn cần ôn.` : "Hiện chưa có từ đến hạn; lịch ôn sẽ cập nhật theo kết quả học của bạn."}{counts.behindCount > 0 ? ` Bạn cũng còn ${counts.behindCount} từ mới cần học bù.` : ""}</p>}

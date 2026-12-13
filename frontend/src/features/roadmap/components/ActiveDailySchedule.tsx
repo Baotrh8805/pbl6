@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { LearningPath, SessionCard } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
+import { dayKey } from "@/lib/learningStats";
 import { fetchPathPlacements, type PathPlacement } from "@/services/learningPathService";
 import {
   computeSpacedRepetitionReviews,
@@ -46,6 +47,8 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
   const [viewingReviewDay, setViewingReviewDay] = useState<DailyScheduleSummary | null>(null);
   const [viewingLessonModal, setViewingLessonModal] = useState<{ title: string; cards: PathPlacement[] } | null>(null);
   const [reloadKey] = useState(0);
+  // Buổi đang xem; null = mặc định (hôm nay, không có thì buổi kế tiếp). Chỉ mở một buổi thay vì dàn cả lộ trình.
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
 
   const { data: placements, loading, error } = useAsync(
     () => fetchPathPlacements(path.id),
@@ -64,7 +67,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
       chapterMap.set(c.id, { title: c.title, position: c.position });
     });
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = dayKey(new Date()); // giờ máy; toISOString() là UTC -> trước 7h sáng (VN) lệch sang hôm qua
 
     // 1. Phân loại thẻ học mới theo từng ngày
     const newCardsByDay = new Map<number, PathPlacement[]>();
@@ -184,24 +187,70 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
     return null;
   }
 
+  const defaultDay =
+    dailySummaries.find((d) => d.isToday) ?? dailySummaries.find((d) => !d.isPast) ?? dailySummaries[dailySummaries.length - 1];
+  const summary = dailySummaries.find((d) => d.dayNum === pickedDay) ?? defaultDay;
+  const isFuture = !summary.isToday && !summary.isPast;
+  const tabId = (n: number) => `path-${path.id}-day-${n}`;
+  const pickByKey = (e: React.KeyboardEvent, dayNum: number) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const next = dailySummaries.find((d) => d.dayNum === dayNum + step);
+    if (!step || !next) return;
+    e.preventDefault();
+    setPickedDay(next.dayNum);
+    document.getElementById(tabId(next.dayNum))?.focus();
+  };
+
   return (
     <section className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
       {/* Header section */}
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <span className="material-symbols-outlined text-[20px] text-blue-600">calendar_month</span>
-          <span>Lịch học và ôn tập từng ngày ({dailySummaries.length} buổi)</span>
+          <span className="material-symbols-outlined text-[20px] text-primary">calendar_month</span>
+          <span>Lịch theo buổi ({dailySummaries.length} buổi)</span>
         </h2>
       </div>
 
-      {/* Danh sách từng buổi học hiển thị dọc */}
-      <div className="space-y-4">
-        {dailySummaries.map((summary) => (
+      {/* Thanh chọn buổi: ←/→ đổi buổi, chỉ buổi đang chọn nằm trong thứ tự Tab */}
+      <div role="tablist" aria-label="Chọn buổi học" className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        {dailySummaries.map((d) => {
+          const selected = d.dayNum === summary.dayNum;
+          return (
+            <button
+              key={d.dayNum}
+              id={tabId(d.dayNum)}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`${tabId(d.dayNum)}-panel`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setPickedDay(d.dayNum)}
+              onKeyDown={(e) => pickByKey(e, d.dayNum)}
+              className={`shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl border text-xs tabular-nums transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                selected
+                  ? "bg-primary border-primary text-on-primary"
+                  : d.isToday
+                    ? "border-primary text-primary bg-surface-container-lowest"
+                    : d.isPast
+                      ? "border-slate-200 text-slate-400 bg-slate-50"
+                      : "border-slate-200 text-slate-700 bg-white hover:border-slate-300"
+              }`}
+            >
+              <span className="font-semibold">Buổi {d.dayNum}</span>
+              <span className={selected ? "opacity-80" : ""}>{d.isToday ? "Hôm nay" : d.dateLabel}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div>
           <div
-            key={summary.dayNum}
+            id={`${tabId(summary.dayNum)}-panel`}
+            role="tabpanel"
+            aria-labelledby={tabId(summary.dayNum)}
             className={`p-4 sm:p-5 rounded-2xl border transition-all ${
               summary.isToday
-                ? "border-blue-500 bg-blue-50/20 shadow-sm ring-1 ring-blue-500/30"
+                ? "border-primary/60 bg-surface-container-lowest shadow-sm"
                 : summary.isPast
                   ? "border-slate-200 bg-slate-50/50 opacity-95"
                   : "border-slate-200 bg-white hover:border-slate-300"
@@ -213,7 +262,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                 <span
                   className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs ${
                     summary.isToday
-                      ? "bg-blue-600 text-white shadow-xs"
+                      ? "bg-primary text-on-primary shadow-xs"
                       : "bg-slate-800 text-white"
                   }`}
                 >
@@ -229,9 +278,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                 </span>
 
                 {summary.isToday && (
-                  <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white font-extrabold text-[10px] tracking-wide uppercase shadow-2xs">
-                    Hôm nay
-                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary font-semibold text-[11px]">Hôm nay</span>
                 )}
               </div>
 
@@ -248,7 +295,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
             {/* KHU VỰC 1: BÀI HỌC TRONG BUỔI (HỌC MỚI / TIẾP) */}
             <div className="space-y-2">
               <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-purple-600">school</span>
+                <span className="material-symbols-outlined text-[16px] text-blue-600">school</span>
                 <span>Bài học trong buổi ({summary.newCardsCount} từ):</span>
               </div>
 
@@ -256,10 +303,10 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                 summary.lessonItems.map((item) => (
                   <div
                     key={item.chapterId}
-                    className="p-3 rounded-xl border border-purple-200/90 bg-purple-50/40 hover:bg-purple-50/80 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
+                    className="p-3 rounded-xl border border-blue-200/90 bg-blue-50/30 hover:bg-blue-50/70 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
                   >
                     <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <span className="px-2 py-0.5 rounded bg-purple-200 text-purple-900 font-extrabold text-[11px] shrink-0">
+                      <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-extrabold text-[11px] shrink-0">
                         Bài {item.chapterIndex}
                       </span>
                       <span className="font-bold text-sm text-slate-900 truncate" title={item.chapterTitle}>
@@ -271,7 +318,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                           <span>Học tiếp · {item.cards.length} thẻ</span>
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
                           <span className="material-symbols-outlined text-[13px]">fiber_new</span>
                           <span>Học mới · {item.cards.length} thẻ</span>
                         </span>
@@ -297,10 +344,10 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                       <Link
                         to={sessionUrl(path.id, "chapter", item.chapterId)}
                         className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-all cursor-pointer inline-flex items-center gap-1 shadow-xs active:scale-95"
-                        title="Mở phiên học flashcard bài này"
+                        title={isFuture ? "Học trước bài này (chưa tới buổi theo lịch)" : "Mở phiên học flashcard bài này"}
                       >
                         <span className="material-symbols-outlined text-[16px]">play_arrow</span>
-                        <span>Học bài</span>
+                        <span>{isFuture ? "Học trước" : "Học bài"}</span>
                       </Link>
                     </div>
                   </div>
@@ -404,7 +451,6 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
               </div>
             )}
           </div>
-        ))}
       </div>
 
       {/* Pop-up Xem chi tiết từ vựng ôn tập (ReviewCardsModal) */}

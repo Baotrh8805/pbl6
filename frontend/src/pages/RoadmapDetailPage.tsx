@@ -31,16 +31,19 @@ import { CreateLearningPathModal } from "@/features/roadmap/components/CreateLea
 import { PathDraftEditor, type ActivateValues } from "@/features/roadmap/components/PathDraftEditor";
 import { PathActiveView } from "@/features/roadmap/components/PathActiveView";
 import { PathSettingsDrawer } from "@/features/roadmap/components/PathSettingsDrawer";
-import { PathEffectPanel } from "@/features/roadmap/components/PathEffectPanel";
 import { MovePathCardsModal } from "@/features/roadmap/components/MovePathCardsModal";
 import {
   OVERFLOW_WARNING,
   chapterQuizReplaceNotice,
   chapterQuizTarget,
+  dateForDay,
+  formatShortDate,
   isPathBusy,
   isPathProcessing,
   mergeLockKey,
+  studyDaysLabel,
 } from "@/features/roadmap/roadmapUtils";
+import { formatDateTime } from "@/features/extraction/extractionUtils";
 
 const POLL_MS = 2000;
 /** Sau khi kích hoạt: chờ danh sách bộ thẻ của shell có đủ bộ mới, tối đa chừng này. */
@@ -451,20 +454,46 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
               <PathStatusChip status={path.status} completed={!!path.completedAt} />
               {path.sourceType === "remedial" && <RemedialChip />}
             </div>
-            <h1 className="mt-2 font-headline-sm text-headline-sm font-bold text-on-surface truncate">{path.title}</h1>
+            <h1 className="mt-2 font-headline-sm text-headline-sm font-bold text-on-surface break-words">{path.title}</h1>
+            {path.status === "ACTIVE" && (
+              <p className="mt-1 text-label-md text-on-surface-variant">
+                {/* Lịch học gom về một dòng ở đầu trang (trước nằm rải trong khối tiến độ) */}
+                {studyDaysLabel(path.studyDays ?? "1111111")}
+                {path.dailyCap != null && ` · tối đa ${path.dailyCap} thẻ/ngày`}
+                {` · ${formatShortDate(path.startDate, true)} → ${formatShortDate(dateForDay(path.startDate, Math.max(path.totalDays, 1), path.studyDays), true)}`}
+                {path.completedAt && ` · hoàn thành lúc ${formatDateTime(path.completedAt)}`}
+              </p>
+            )}
           </div>
-          {!processing && (
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={handleDelete}
-              disabled={busy}
-              className="text-error hover:bg-error/10 hover:text-error shrink-0"
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">delete</span>
-              Xoá
-            </Button>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {path.status === "ACTIVE" && (
+              <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} disabled={busy}>
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">tune</span>
+                Cài đặt
+              </Button>
+            )}
+            {path.status === "ACTIVE" && path.folderId && (
+              <Link
+                to={`/folders?folderId=${encodeURIComponent(path.folderId)}`}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">folder</span>
+                Mở thư mục
+              </Link>
+            )}
+            {!processing && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={busy}
+                title="Xoá lộ trình"
+                aria-label="Xoá lộ trình"
+                className="p-2 rounded-xl text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px]">delete</span>
+              </button>
+            )}
+          </div>
         </div>
         {loadError && (
           <p role="alert" className="text-label-sm text-error">
@@ -553,10 +582,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
             onComplete={() => void handleComplete()}
             onStartQuiz={(cid) => void handleStartQuiz(cid)}
             quizError={quizError}
-            onOpenSettings={() => setSettingsOpen(true)}
           />
-          {/* B3: chữ ký lịch ôn trong shell đổi sau mỗi lượt chấm -> tải lại số liệu ngầm */}
-          <PathEffectPanel pathId={path.id} reloadKey={reviewSignature(reviews)} />
           <PathSettingsDrawer
             isOpen={settingsOpen}
             path={path}
@@ -576,13 +602,6 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
     </section>
   );
 };
-
-/** Đổi sau mỗi lượt chấm (reps / số thẻ đổi) — đủ làm khoá tải lại, không cần chính xác. */
-function reviewSignature(reviews: Record<string, { reps: number }>): number {
-  let n = 0;
-  for (const r of Object.values(reviews)) n += r.reps + 1;
-  return n;
-}
 
 const RoadmapDetailSkeleton: React.FC = () => (
   <section

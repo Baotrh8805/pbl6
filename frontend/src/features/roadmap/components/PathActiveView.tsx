@@ -9,7 +9,6 @@ import {
   dateForDay,
   dayIndexFor,
   isPathEnded,
-  pathDayLabel,
   tasksForDay,
   todayCardCount,
   type TodayCounts,
@@ -21,6 +20,7 @@ import { WorkloadChart } from "./WorkloadChart";
 import { ChapterTimeline } from "./ChapterTimeline";
 import { PathActualProgress } from "./PathActualProgress";
 import { ActiveDailySchedule } from "./ActiveDailySchedule";
+import { PathEffectPanel } from "./PathEffectPanel";
 
 interface PathActiveViewProps {
   path: LearningPath;
@@ -36,12 +36,11 @@ interface PathActiveViewProps {
   onStartQuiz: (chapterId: string) => void;
   /** Lỗi mở "Kiểm tra chương" gần nhất, hiện dưới nút của đúng chương đó. */
   quizError: { chapterId: string; message: string } | null;
-  onOpenSettings: () => void;
   onChanged?: () => void;
 }
 
 /**
- * Bố cục 2.0: tiến độ (2 thước đo) -> dải nợ -> phiên hôm nay -> biểu đồ khối lượng -> chương.
+ * Bố cục: một khối "tiến độ + hôm nay + nợ" -> lịch theo buổi -> chương -> kết quả & thống kê (đóng sẵn).
  * Mọi số liệu lấy từ response server (tính theo ?date= của máy khách); các hàm phía client chỉ là dự phòng khi
  * response thiếu trường (1.0 / bộ thẻ chưa kịp tạo).
  */
@@ -57,7 +56,6 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
   onComplete,
   onStartQuiz,
   quizError,
-  onOpenSettings,
   onChanged,
 }) => {
   const [scheduleRevision, setScheduleRevision] = useState(0);
@@ -83,42 +81,33 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
     behindCount: today?.behindCount ?? behindCount(chapters, state === "after" ? path.totalDays + 1 : dayIndex, decks, reviews),
   };
   const severity = behindSeverity(counts.behindCount, cap, completion.total - completion.learned);
-  const positionLabel = pathDayLabel(state, dayIndex, path.totalDays);
+  // Đổi sau mỗi lượt chấm (reps / số thẻ đổi) — đủ làm khoá tải lại số liệu, không cần chính xác.
+  const reviewKey = Object.values(reviews).reduce((sum, review) => sum + review.reps + 1, 0);
 
   return (
     <div className="flex flex-col gap-space-lg">
-      <ProgressSummary
-        path={path}
-        completion={completion}
-        positionLabel={positionLabel}
-        busy={busy}
-        onComplete={onComplete}
-        onOpenSettings={onOpenSettings}
-      />
+      <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-4">
+        <ProgressSummary path={path} completion={completion} busy={busy} onComplete={onComplete} />
+        {state !== "after" && (
+          <div className="pt-4 border-t border-surface-container-high">
+            <TodaySessionPanel path={path} state={state} dayIndex={dayIndex} date={date} counts={counts} tasks={tasks} cap={cap} />
+          </div>
+        )}
+        <BehindBanner
+          pathId={path.id}
+          behind={counts.behindCount}
+          severity={severity}
+          cap={cap}
+          remaining={completion.total - completion.learned}
+          busy={busy}
+          onRebalance={onRebalance}
+        />
+      </div>
 
-      <BehindBanner
-        pathId={path.id}
-        behind={counts.behindCount}
-        severity={severity}
-        cap={cap}
-        remaining={completion.total - completion.learned}
-        busy={busy}
-        onRebalance={onRebalance}
-      />
+      {/* Đã kết thúc: kết quả thực tế là việc chính, không giấu trong mục thống kê */}
+      {state === "after" && <PathActualProgress path={path} reloadKey={reviewKey} />}
 
-      {state === "after" ? (
-        <PathActualProgress path={path} reloadKey={Object.values(reviews).reduce((sum, review) => sum + review.reps, 0)} />
-      ) : (
-        <TodaySessionPanel path={path} state={state} dayIndex={dayIndex} date={date} counts={counts} tasks={tasks} cap={cap} />
-      )}
       <ActiveDailySchedule path={path} onChanged={onChanged} />
-      {state !== "after" && (
-        <PathActualProgress path={path} reloadKey={Object.values(reviews).reduce((sum, review) => sum + review.reps, 0)} />
-      )}
-
-      {path.forecast && path.forecast.length > 0 && (
-        <WorkloadChart forecast={path.forecast} cap={cap} todayIndex={state === "during" ? dayIndex : null} />
-      )}
 
       <ChapterTimeline
         onChanged={() => { setScheduleRevision(n => n + 1); onChanged?.(); }}
@@ -133,6 +122,26 @@ export const PathActiveView: React.FC<PathActiveViewProps> = ({
         onStartQuiz={onStartQuiz}
         quizError={quizError}
       />
+
+      {/* Không khung riêng: các khối bên trong đã là thẻ, bọc thêm thành thẻ lồng thẻ */}
+      <details className="group">
+        <summary className="flex items-center justify-between gap-2 py-2 cursor-pointer list-none rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          <span className="text-title-md font-semibold text-on-surface flex items-center gap-2">
+            <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary">insights</span>
+            Kết quả và thống kê
+          </span>
+          <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant transition-transform group-open:rotate-180 motion-reduce:transition-none">
+            expand_more
+          </span>
+        </summary>
+        <div className="flex flex-col gap-space-md pt-2">
+          {state !== "after" && <PathActualProgress path={path} reloadKey={reviewKey} />}
+          {path.forecast && path.forecast.length > 0 && (
+            <WorkloadChart forecast={path.forecast} cap={cap} todayIndex={state === "during" ? dayIndex : null} />
+          )}
+          <PathEffectPanel pathId={path.id} reloadKey={reviewKey} />
+        </div>
+      </details>
     </div>
   );
 };
