@@ -307,19 +307,14 @@ const PreviewBody: React.FC<{ description?: string; cards: CardDto[] }> = ({ des
                 toggleFlip();
               }
             }}
-            className="w-full min-h-[220px] p-6 rounded-2xl bg-gradient-to-b from-surface-container-lowest to-surface-container-low border border-surface-container-high shadow-md hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between select-none relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="w-full min-h-[220px] p-6 rounded-2xl bg-gradient-to-b from-surface-container-lowest to-surface-container-low border border-surface-container-high shadow-md hover:shadow-lg transition-all cursor-pointer flex flex-col justify-center select-none relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <div className="flex items-center justify-between text-xs text-outline">
-              <span className="font-label-sm font-semibold">
-                Thẻ #{currentIdx + 1} / {cards.length}
-              </span>
-            </div>
-
             {!isFlipped ? (
               /* Mặt trước */
-              <div className="text-center py-6">
+              /* Furigana đặt absolute để chữ chính nằm đúng tâm thẻ */
+              <div className="relative text-center">
                 {currentCard.reading && (
-                  <p className="text-xs text-on-surface-variant mb-1 font-body">
+                  <p className="absolute inset-x-0 bottom-full text-xs text-on-surface-variant mb-1 font-body">
                     {currentCard.reading}
                   </p>
                 )}
