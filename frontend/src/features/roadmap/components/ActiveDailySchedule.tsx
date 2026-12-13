@@ -318,12 +318,12 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
 
             {/* KHU VỰC 2: ÔN TẬP XEN KẼ THEO CHU KỲ */}
             {summary.reviewCount > 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-3">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3">
                 {/* Hàng 1: Tiêu đề Ôn tập, nút Ôn tập ngay & Nút Xem chi tiết */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[20px] text-amber-700">history_edu</span>
-                    <span className="font-bold text-xs text-amber-950">
+                    <span className="material-symbols-outlined text-[20px] text-emerald-700">history_edu</span>
+                    <span className="font-bold text-xs text-emerald-950">
                       Ôn tập củng cố: {summary.reviewCount} từ
                     </span>
                   </div>
@@ -332,7 +332,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                     <button
                       type="button"
                       onClick={() => setViewingReviewDay(summary)}
-                      className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/80 text-amber-900 font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                      className="px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100/80 text-emerald-900 font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
                       title="Mở bảng danh sách từ vựng ôn tập chi tiết"
                     >
                       <span className="material-symbols-outlined text-[15px]">visibility</span>
@@ -342,7 +342,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                     <button
                       type="button"
                       onClick={() => handleStartReviewStudy(summary)}
-                      className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs active:scale-95"
+                      className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs active:scale-95"
                       title="Bắt đầu học flashcard ôn tập các từ của buổi này"
                     >
                       <span className="material-symbols-outlined text-[16px]">play_arrow</span>
@@ -353,7 +353,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
 
                 {/* Hàng 2: Hàng bài để ôn */}
                 <div className="space-y-1.5 pt-0.5">
-                  <span className="text-[11px] font-semibold text-amber-900 block">
+                  <span className="text-[11px] font-semibold text-emerald-900 block">
                     Bài cần ôn:
                   </span>
                   <div className="grid grid-cols-1 min-[500px]:grid-cols-2 gap-2">
@@ -362,13 +362,13 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                       return (
                         <div
                           key={chapTitle}
-                          className="inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-amber-200/90 text-amber-950 font-bold text-xs shadow-2xs min-w-0 w-full"
+                          className="inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-emerald-950 font-bold text-xs shadow-2xs min-w-0 w-full"
                         >
                           <span className="truncate">Ôn {chapTitle}</span>
                           <button
                             type="button"
                             onClick={() => handleStartReviewStudy(summary, chapCards)}
-                            className="shrink-0 bg-amber-100 hover:bg-white text-amber-900 px-2 py-0.5 rounded text-[11px] font-extrabold border border-amber-300/60 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="shrink-0 bg-emerald-100 hover:bg-white text-emerald-900 px-2 py-0.5 rounded text-[11px] font-extrabold border border-emerald-300/60 transition-colors cursor-pointer inline-flex items-center gap-1"
                             title={`Ôn flashcard ${chapCards.length} từ của ${chapTitle}`}
                           >
                             <span>{chapCards.length} từ</span>
@@ -381,15 +381,15 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
                 </div>
 
                 {/* Hàng 3: Chu kỳ ôn tập */}
-                <div className="flex items-center gap-2 pt-1 border-t border-amber-200/70 flex-wrap">
-                  <span className="text-[11px] font-semibold text-amber-900 shrink-0">
+                <div className="flex items-center gap-2 pt-1 border-t border-emerald-200/70 flex-wrap">
+                  <span className="text-[11px] font-semibold text-emerald-900 shrink-0">
                     Chu kỳ ôn tập:
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {Object.entries(summary.reviewMilestoneCounts).map(([milestone, count]) => (
                       <span
                         key={milestone}
-                        className="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-bold border border-amber-300/60 inline-flex items-center gap-1"
+                        className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[11px] font-bold border border-emerald-300/60 inline-flex items-center gap-1"
                       >
                         Mốc {milestone} ngày: <strong>{count} từ</strong>
                       </span>

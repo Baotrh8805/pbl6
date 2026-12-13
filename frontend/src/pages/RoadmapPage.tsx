@@ -7,10 +7,15 @@ import { deleteLearningPath, fetchLearningPaths } from "@/services/learningPathS
 import type { LearningPath } from "@/types/api.types";
 import { CreateLearningPathModal } from "@/features/roadmap/components/CreateLearningPathModal";
 import { LearningPathCard, LearningPathCardSkeleton } from "@/features/roadmap/components/LearningPathCard";
+import { CountChip } from "@/features/roadmap/components/CountChip";
+import { firstSessionLabel, pathDayLabel, sessionUrl, todaySessionSize } from "@/features/roadmap/roadmapUtils";
 import { NextStepsCard } from "@/features/insights/components/NextStepsCard";
 import { WeaknessCard } from "@/features/insights/components/WeaknessCard";
 
 type RoadmapTab = "all" | "active" | "draft" | "completed";
+
+/** Ít lộ trình thì tab trạng thái + ô tìm chỉ thêm rối: đủ nhìn hết trên một màn hình. */
+const FILTER_MIN_PATHS = 7;
 
 export const RoadmapPage: React.FC = () => {
   const dialog = useDialog();
@@ -78,6 +83,11 @@ export const RoadmapPage: React.FC = () => {
       return true;
     });
   }, [paths, activeTab, searchQuery]);
+  const showFilters = paths.length >= FILTER_MIN_PATHS;
+  const gridPaths =
+    activeTab === "all" && !searchQuery.trim() && activeSpotlight
+      ? filteredPaths.filter((p) => p.id !== activeSpotlight.id)
+      : filteredPaths;
 
   const tabs: { id: RoadmapTab; label: string; count: number }[] = [
     { id: "all", label: "Tất cả", count: counts.all },
@@ -101,60 +111,10 @@ export const RoadmapPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Active Roadmap Spotlight Hero */}
-      {activeSpotlight && (
-        <div className="relative overflow-hidden p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-blue-50/80 via-white to-emerald-50/60 border border-blue-200/80 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex flex-col gap-2 max-w-xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-bold shadow-xs">
-                Đang thực hiện
-              </span>
-              <span className="text-xs font-medium text-slate-500">
-                Ngày {activeSpotlight.today?.dayIndex ?? 1}/{activeSpotlight.totalDays}
-              </span>
-            </div>
-            <h2 className="text-lg md:text-xl font-bold text-slate-900">
-              {activeSpotlight.title}
-            </h2>
-            {activeSpotlight.today && (
-              <p className="text-xs text-slate-600 flex items-center gap-3">
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">history</span>
-                  Ôn {activeSpotlight.today.dueCount ?? 0}
-                </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
-                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">fiber_new</span>
-                  Mới {activeSpotlight.today.newCount ?? 0}
-                </span>
-                {(activeSpotlight.today.behindCount ?? 0) > 0 && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
-                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">pending_actions</span>
-                    Nợ {activeSpotlight.today.behindCount}
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <Link
-              to={`/roadmap/${encodeURIComponent(activeSpotlight.id)}`}
-              className="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs transition-all active:scale-95"
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">play_arrow</span>
-              Tiếp tục học
-            </Link>
-          </div>
-        </div>
-      )}
+      {activeSpotlight && <ActivePathSpotlight path={activeSpotlight} />}
 
-      {/* Insights: Gợi ý việc tiếp theo + điểm yếu */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        <NextStepsCard />
-        <WeaknessCard autoOpenRemedial={autoOpenRemedial} onAutoOpenHandled={clearRemedialParam} />
-      </div>
-
-      {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 sm:p-2.5 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
+      {/* Tab trạng thái + tìm kiếm: chỉ khi đủ nhiều lộ trình */}
+      {showFilters && <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 sm:p-2.5 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {tabs.map((tab) => (
             <button
@@ -193,7 +153,7 @@ export const RoadmapPage: React.FC = () => {
             className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200/80 rounded-xl focus:outline-none focus:border-blue-500 focus:bg-white focus:ring-1 focus:ring-blue-500 text-slate-900 placeholder:text-slate-400"
           />
         </div>
-      </div>
+      </div>}
 
       {error && (
         <p role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
@@ -210,7 +170,7 @@ export const RoadmapPage: React.FC = () => {
             <LearningPathCardSkeleton key={`skeleton-${i}`} />
           ))}
         </ul>
-      ) : filteredPaths.length === 0 ? (
+      ) : gridPaths.length === 0 && activeSpotlight && filteredPaths.length > 0 ? null : gridPaths.length === 0 ? (
         <div className="p-10 text-center rounded-2xl bg-white border border-dashed border-slate-200/90 shadow-xs flex flex-col items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400">
             <span aria-hidden="true" className="material-symbols-outlined text-[28px]">alt_route</span>
@@ -226,14 +186,64 @@ export const RoadmapPage: React.FC = () => {
         </div>
       ) : (
         <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredPaths.map((p) => (
+          {gridPaths.map((p) => (
             <LearningPathCard key={p.id} path={p} now={now} onDelete={handleDelete} />
           ))}
         </ul>
       )}
 
+      {/* Gợi ý + điểm yếu đặt sau danh sách: danh sách lộ trình là việc chính của trang */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <NextStepsCard />
+        <WeaknessCard autoOpenRemedial={autoOpenRemedial} onAutoOpenHandled={clearRemedialParam} />
+      </div>
+
       <CreateLearningPathModal isOpen={createOpen} onClose={() => setCreateOpen(false)} />
     </section>
+  );
+};
+
+/** Lộ trình đang học: vị trí hôm nay + một nút đúng việc cần làm (vào thẳng phiên học khi có thẻ). */
+const ActivePathSpotlight: React.FC<{ path: LearningPath }> = ({ path }) => {
+  const today = path.today ?? null;
+  const state = today?.state ?? "during";
+  const counts = { newCount: today?.newCount ?? 0, dueCount: today?.dueCount ?? 0, behindCount: today?.behindCount ?? 0 };
+  const size = todaySessionSize(counts, path.dailyCap ?? 0, state);
+  const position =
+    state === "before"
+      ? `Buổi đầu tiên: ${firstSessionLabel(path.startDate, path.studyDays)}`
+      : pathDayLabel(state, Math.min(Math.max(today?.dayIndex ?? 1, 1), path.totalDays), path.totalDays);
+  const detailHref = `/roadmap/${encodeURIComponent(path.id)}`;
+  const cta = "inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+
+  return (
+    <div className="p-5 sm:p-6 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="flex flex-col gap-2 min-w-0">
+        <p className="text-xs font-medium text-on-surface-variant">Đang học · {position}</p>
+        <Link to={detailHref} className="text-lg md:text-xl font-bold text-on-surface hover:text-primary line-clamp-2 break-words">
+          {path.title}
+        </Link>
+        {size > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {counts.dueCount > 0 && <CountChip kind="due" count={counts.dueCount} />}
+            {counts.newCount > 0 && <CountChip kind="new" count={counts.newCount} />}
+            {counts.behindCount > 0 && <CountChip kind="behind" count={counts.behindCount} />}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
+        {size > 0 ? (
+          <Link to={sessionUrl(path.id, "today")} className={`${cta} flex-1 md:flex-none`}>
+            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">play_arrow</span>
+            Học hôm nay ({size} thẻ)
+          </Link>
+        ) : (
+          <Link to={detailHref} className={`${cta} flex-1 md:flex-none`}>
+            {state === "before" ? "Xem buổi đầu tiên" : "Xem lộ trình"}
+          </Link>
+        )}
+      </div>
+    </div>
   );
 };
 

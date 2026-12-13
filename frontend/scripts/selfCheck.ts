@@ -135,6 +135,7 @@ import {
   settingsPatch,
   todayCountsLabel,
   todayHeading,
+  firstSessionLabel,
   todaySessionSize,
   todaySummaryTotal,
 } from "../src/features/roadmap/roadmapUtils.ts";
@@ -954,7 +955,8 @@ async function runSelfCheck() {
   assertStrictEqual(`${todaySummaryTotal([tc, { newCount: 0, dueCount: 4, behindCount: 0, done: true }])},${todaySummaryTotal([{ ...tc, done: true }])},${todaySummaryTotal([{ ...tc, done: false }])}`, "27,0,27", "LP-10: badge bỏ lộ trình đã xong (done), kể cả khi nó còn thẻ đến hạn");
   assertStrictEqual(`${pathDayLabel("during", 3, 30)}|${pathDayLabel("rest", 3, 30)}|${pathDayLabel("before", 0, 30)}|${pathDayLabel("after", 31, 30)}`, "Ngày 3/30|Nghỉ theo lịch|Chưa bắt đầu|Đã kết thúc", "Nhãn vị trí hôm nay (thẻ danh sách, widget)");
   assertStrictEqual(todayHeading("during", 3, 30, "2026-10-21", "2026-10-19"), "Hôm nay · Ngày 3/30 (21/10)", "Tiêu đề khối Hôm nay khi đang học");
-  assertStrictEqual(`${todayHeading("rest", 3, 30, "2026-10-24", "2026-10-19")}|${todayHeading("before", 0, 30, "2026-10-18", "2026-10-19")}|${todayHeading("after", 31, 30, "2026-11-20", "2026-10-19")}`, "Hôm nay nghỉ theo lịch (24/10)|Chưa bắt đầu — lộ trình bắt đầu ngày 19/10|Đã kết thúc — ôn nốt thẻ đến hạn và thẻ nợ", "Tiêu đề theo trạng thái ngày");
+  assertStrictEqual(`${todayHeading("rest", 3, 30, "2026-10-24", "2026-10-19")}|${todayHeading("before", 0, 30, "2026-10-18", "2026-10-19")}|${todayHeading("after", 31, 30, "2026-11-20", "2026-10-19")}`, "Hôm nay nghỉ theo lịch (24/10)|Chưa bắt đầu — buổi đầu tiên T2 19/10|Đã kết thúc — ôn nốt thẻ đến hạn và thẻ nợ", "Tiêu đề theo trạng thái ngày");
+  assertStrictEqual(`${firstSessionLabel("2026-12-13", "1111100")}|${firstSessionLabel("2026-12-13")}|${todayHeading("before", 0, 4, "2026-12-13", "2026-12-13", "1111100")}`, "T2 14/12|CN 13/12|Chưa bắt đầu — buổi đầu tiên T2 14/12", "Bắt đầu vào ngày nghỉ (CN, học T2–T6): nói buổi đầu tiên là T2, không phải ngày bắt đầu");
   const fc = [
     { dayIndex: 1, date: "2026-10-19", newCount: 10, predictedReviews: 0, load: 10, overCap: false },
     { dayIndex: 2, date: "2026-10-20", newCount: 10, predictedReviews: 9, load: 19, overCap: false },

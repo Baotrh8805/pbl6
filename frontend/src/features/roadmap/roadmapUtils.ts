@@ -434,6 +434,15 @@ export const todaySummaryTotal = (items: readonly (TodayCounts & { done?: boolea
         0
     );
 
+/**
+ * Buổi học đầu tiên dạng "T2 14/12". Khác ngày bắt đầu khi ngày bắt đầu rơi vào ngày nghỉ (bắt đầu CN 13/12, học T2–T6
+ * -> buổi đầu T2 14/12): ghi ngày bắt đầu khiến người học tưởng "hôm nay bắt đầu" mà lại "chưa bắt đầu".
+ */
+export function firstSessionLabel(startDate: string, mask: string = ALL_WEEK): string {
+    const first = dateForDay(startDate, 1, mask);
+    return `${WEEKDAY_LABELS[(parseDateOnly(first).getDay() + 6) % 7]} ${formatShortDate(first)}`;
+}
+
 /** "Ngày 3/30" / "Nghỉ theo lịch" / "Chưa bắt đầu" / "Đã kết thúc" — nhãn ngắn cho thẻ danh sách và widget. */
 export function pathDayLabel(state: LearningPathTodayState, dayIndex: number, totalDays: number): string {
     if (state === "during") return `Ngày ${dayIndex}/${totalDays}`;
@@ -447,11 +456,12 @@ export function todayHeading(
     dayIndex: number,
     totalDays: number,
     date: string,
-    startDate: string
+    startDate: string,
+    mask: string = ALL_WEEK
 ): string {
     if (state === "during") return `Hôm nay · Ngày ${dayIndex}/${totalDays} (${formatShortDate(date)})`;
     if (state === "rest") return `Hôm nay nghỉ theo lịch (${formatShortDate(date)})`;
-    if (state === "before") return `Chưa bắt đầu — lộ trình bắt đầu ngày ${formatShortDate(startDate)}`;
+    if (state === "before") return `Chưa bắt đầu — buổi đầu tiên ${firstSessionLabel(startDate, mask)}`;
     return "Đã kết thúc — ôn nốt thẻ đến hạn và thẻ nợ";
 }
 

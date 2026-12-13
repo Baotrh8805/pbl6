@@ -23,7 +23,7 @@ interface TodaySessionPanelProps {
 }
 
 const primaryLink =
-  "inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shadow-xs active:scale-95";
+  "inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white font-semibold text-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 shadow-xs active:scale-95";
 const secondaryLink =
   "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium text-xs hover:border-slate-300 hover:bg-slate-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shadow-xs";
 
@@ -35,7 +35,7 @@ export const TodaySessionPanel: React.FC<TodaySessionPanelProps> = ({ path, stat
     t.chapterTitle ?? chapters.find((c) => c.id === t.chapterId)?.title ?? "Chương";
   const sizeOf = (t: LearningPathTask) => t.count ?? Math.max(t.toPos - t.fromPos + 1, 0);
   const total = todaySessionSize(counts, cap, state);
-  const heading = todayHeading(state, dayIndex, path.totalDays, date, path.startDate);
+  const heading = todayHeading(state, dayIndex, path.totalDays, date, path.startDate, path.studyDays);
   const plannedToday = path.days?.find(d => d.dayIndex === dayIndex);
   const reviewOnly = !!plannedToday && plannedToday.tasks.length === 0;
   // Học hết thẻ mới của hôm nay (Mới 0) thì dòng này nói "đã học xong", không còn như việc đang chờ.
