@@ -1119,7 +1119,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
                       : pct >= 50
                       ? "bg-amber-500 hover:bg-amber-600"
                       : "bg-rose-500 hover:bg-rose-600";
-                  const title = q.deckTitle || deckTitleMap.get(q.deckId) || `Bài #${idx + 1}`;
+                  const title = q.deckTitle || deckTitleMap.get(q.deckId ?? "") || `Bài #${idx + 1}`;
 
                   return (
                     <div
@@ -1149,7 +1149,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-1">
                 {top4DayQuizzes.map((q, idx) => {
                   const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
-                  const title = q.deckTitle || deckTitleMap.get(q.deckId) || "Bộ thẻ học";
+                  const title = q.deckTitle || deckTitleMap.get(q.deckId ?? "") || "Bộ thẻ học";
                   return (
                     <div
                       key={idx}
@@ -1203,7 +1203,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
               <div className="flex flex-col divide-y divide-indigo-100/60 bg-white rounded-xl border border-indigo-100 overflow-hidden">
                 {dayQuizzes.map((q, i) => {
                   const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
-                  const title = q.deckTitle || deckTitleMap.get(q.deckId) || "Bộ thẻ học";
+                  const title = q.deckTitle || deckTitleMap.get(q.deckId ?? "") || "Bộ thẻ học";
                   const timeStr = new Date(q.createdAt).toLocaleTimeString("vi-VN", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -1274,7 +1274,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {top4RecentQuizzes.map((q, idx) => {
               const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
-              const title = q.deckTitle || deckTitleMap.get(q.deckId) || "Bộ thẻ học tập";
+              const title = q.deckTitle || deckTitleMap.get(q.deckId ?? "") || "Bộ thẻ học tập";
               const dateStr = formatDateVi(getDayFromIso(q.createdAt));
 
               return (
@@ -1358,7 +1358,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
                   : pct >= 50
                   ? "bg-amber-500 hover:bg-amber-600"
                   : "bg-rose-500 hover:bg-rose-600";
-              const title = r.deckTitle || deckTitleMap.get(r.deckId) || `Bài ${idx + 1}`;
+              const title = r.deckTitle || deckTitleMap.get(r.deckId ?? "") || `Bài ${idx + 1}`;
 
               return (
                 <div
@@ -1408,7 +1408,7 @@ const QuizTabContent: React.FC<QuizTabProps> = ({
           <div className="flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200/80 overflow-hidden bg-white">
             {quizResults.map((q, idx) => {
               const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
-              const title = q.deckTitle || deckTitleMap.get(q.deckId) || "Bộ thẻ học tập";
+              const title = q.deckTitle || deckTitleMap.get(q.deckId ?? "") || "Bộ thẻ học tập";
               const timeStr = q.createdAt
                 ? new Date(q.createdAt).toLocaleString("vi-VN", {
                     hour: "2-digit",

@@ -3,16 +3,20 @@ package com.pbl6.flashcard.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pbl6.flashcard.dto.deck.CustomQuizDtos.PagedQuizResultsResponse;
 import com.pbl6.flashcard.dto.deck.QuizAttemptDtos.AnswerResponse;
 import com.pbl6.flashcard.dto.deck.QuizAttemptDtos.AttemptState;
+import com.pbl6.flashcard.dto.deck.QuizAttemptDtos.CreateRequest;
 import com.pbl6.flashcard.dto.deck.QuizAttemptDtos.Feedback;
 import com.pbl6.flashcard.dto.deck.QuizAttemptDtos.QuestionState;
 import com.pbl6.flashcard.dto.deck.QuizOutcomeResponse;
 import com.pbl6.flashcard.dto.deck.QuizResultResponse;
+import com.pbl6.flashcard.model.CustomQuiz;
 import com.pbl6.flashcard.model.Deck;
 import com.pbl6.flashcard.model.Flashcard;
 import com.pbl6.flashcard.model.QuizAttempt;
 import com.pbl6.flashcard.model.QuizResult;
+import com.pbl6.flashcard.repository.CustomQuizRepository;
 import com.pbl6.flashcard.repository.QuizAttemptRepository;
 import com.pbl6.flashcard.repository.QuizResultRepository;
 import com.pbl6.flashcard.security.QuizRateLimiter;
@@ -20,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
@@ -69,6 +75,8 @@ public class QuizAttemptService {
     private static final TypeReference<Map<String, String>> ANSWERS = new TypeReference<>() {};
 
     private final DeckService deckService;
+    private final CustomQuizService customQuizService;
+    private final CustomQuizRepository customQuizRepository;
     private final QuizAttemptRepository attemptRepository;
     private final QuizResultRepository quizResultRepository;
     private final QuizRateLimiter rateLimiter;
@@ -82,13 +90,16 @@ public class QuizAttemptService {
     private final TransactionTemplate readTx;
     private final Random random = new Random();
 
-    public QuizAttemptService(DeckService deckService, QuizAttemptRepository attemptRepository,
+    public QuizAttemptService(DeckService deckService, CustomQuizService customQuizService,
+                              CustomQuizRepository customQuizRepository, QuizAttemptRepository attemptRepository,
                               QuizResultRepository quizResultRepository, QuizRateLimiter rateLimiter,
                               ReviewService reviewService, ObjectMapper json, ApplicationEventPublisher events,
                               QuizAiClient quizAi, QuestionBankService bank, PlatformTransactionManager txManager) {
         this.events = events;
         this.reviewService = reviewService;
         this.deckService = deckService;
+        this.customQuizService = customQuizService;
+        this.customQuizRepository = customQuizRepository;
         this.attemptRepository = attemptRepository;
         this.quizResultRepository = quizResultRepository;
         this.rateLimiter = rateLimiter;
@@ -101,6 +112,26 @@ public class QuizAttemptService {
     }
 
     // ---------- tạo / khôi phục ----------
+
+    /** Mở lượt làm từ request chung (chấp nhận hoặc deckId hoặc customQuizId). */
+    public AttemptState createForRequest(Long uid, CreateRequest body) {
+        boolean hasDeck = body.deckId() != null && !body.deckId().isBlank();
+        boolean hasCustom = body.customQuizId() != null;
+        if (hasDeck == hasCustom) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cần chỉ định đúng một trong hai: bộ thẻ (deckId) hoặc bài kiểm tra riêng (customQuizId).");
+        }
+        if (hasDeck) {
+            if (body.size() == null || body.size() < 1 || body.size() > 50) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số lượng câu hỏi của bộ thẻ phải từ 1 đến 50.");
+            }
+            return create(uid, body.deckId().strip(), body.size(), body.mode(), body.questionTypes());
+        }
+        if (body.size() != null && (body.size() < 1 || body.size() > 100)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số lượng câu hỏi của bài kiểm tra phải từ 1 đến 100.");
+        }
+        return createCustom(uid, body.customQuizId(), body.size(), body.mode(), body.questionTypes());
+    }
 
     /** Như {@link #create(Long, String, int, String, List)} với loại mặc định ["meaning"]. */
     public AttemptState create(Long uid, String deckId, int size, String mode) {
@@ -157,6 +188,95 @@ public class QuizAttemptService {
         Map<String, List<QuizAiClient.ConjugationItem>> conj = conjugations;
         boolean counted = rateCounted;
         return tx.execute(status -> openOrCreate(uid, deckId, size, mode, types, conj, counted, null));
+    }
+
+    /**
+     * Phát đề và mở lượt làm cho Bài kiểm tra riêng (CustomQuiz), hỗ trợ cả DYNAMIC (gom thẻ đa bộ Round-robin) và FIXED (đề cố định).
+     */
+    public AttemptState createCustom(Long uid, UUID customQuizId, Integer requestedSize, String mode, List<String> requestedTypes) {
+        record Preload(boolean hasOpen, boolean fixed, List<String> types, List<Flashcard> candidates) {}
+        Preload preload = readTx.execute(status -> {
+            CustomQuiz q = customQuizService.readableQuiz(uid, customQuizId);
+            if (attemptRepository.findOpenCustom(uid, customQuizId, Instant.now()).isPresent()) {
+                return new Preload(true, q.isFixed(), List.of(), List.of());
+            }
+            if (q.isFixed()) {
+                return new Preload(false, true, List.of(), List.of());
+            }
+            List<String> effTypes = requestedTypes != null && !requestedTypes.isEmpty()
+                    ? QuizService.normalizeTypes(requestedTypes)
+                    : QuizService.normalizeTypes(q.getQuestionTypes());
+            if (!effTypes.contains(QuizService.CONJUGATION)) {
+                return new Preload(false, false, effTypes, List.of());
+            }
+            CustomQuizService.BalancedCardPool pool = customQuizService.loadPoolForQuiz(q);
+            return new Preload(false, false, effTypes, pool.candidateOrder());
+        });
+
+        Map<String, List<QuizAiClient.ConjugationItem>> conjugations = Map.of();
+        boolean rateCounted = false;
+        if (preload != null && !preload.hasOpen() && !preload.fixed()
+                && preload.types().contains(QuizService.CONJUGATION) && !preload.candidates().isEmpty()) {
+            rateLimiter.checkCreate(uid);
+            rateCounted = true;
+            conjugations = customQuizService.fetchConjugations(preload.candidates());
+        }
+        Map<String, List<QuizAiClient.ConjugationItem>> conj = conjugations;
+        boolean counted = rateCounted;
+        return tx.execute(status -> openOrCreateCustom(uid, customQuizId, requestedSize, mode, requestedTypes, conj, counted));
+    }
+
+    private AttemptState openOrCreateCustom(Long uid, UUID customQuizId, Integer requestedSize, String mode,
+                                            List<String> requestedTypes,
+                                            Map<String, List<QuizAiClient.ConjugationItem>> conjugations,
+                                            boolean rateCounted) {
+        CustomQuiz quiz = customQuizService.readableQuiz(uid, customQuizId);
+        attemptRepository.lockCreate(Objects.hash("custom", uid, customQuizId));
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        closeExpiredAttempts(uid, now);
+
+        Optional<QuizAttempt> open = attemptRepository.findOpenCustom(uid, customQuizId, now);
+        if (open.isPresent()) {
+            return state(open.get(), now, true);
+        }
+
+        if (!rateCounted) rateLimiter.checkCreate(uid);
+
+        List<QuizService.Item> items;
+        if (quiz.isFixed()) {
+            items = customQuizService.buildFixedItems(quiz);
+        } else {
+            CustomQuizService.BalancedCardPool pool = customQuizService.loadPoolForQuiz(quiz);
+            int targetSize = requestedSize != null ? requestedSize : quiz.getQuestionCount();
+            List<String> types = requestedTypes != null && !requestedTypes.isEmpty()
+                    ? QuizService.normalizeTypes(requestedTypes)
+                    : QuizService.normalizeTypes(quiz.getQuestionTypes());
+            QuizService.Sources sources = new QuizService.Sources(conjugations, bank.loadForCards(pool.distractorPool(), types));
+            List<QuizService.Built> built = QuizService.buildBalanced(
+                    pool.candidateOrder(), pool.distractorPool(), targetSize, random, types, sources);
+            items = bank.persistForCards(pool.distractorPool(), built);
+        }
+
+        if (items.isEmpty()) {
+            return new AttemptState(null, null, mode, false, false, false, null, null, 0, null, now,
+                    List.of(), customQuizId, quiz.getTitle(), null);
+        }
+
+        boolean practice = QuizAttempt.PRACTICE.equals(mode);
+        int limit = practice ? 0 : (quiz.getTimeLimitSeconds() != null
+                ? quiz.getTimeLimitSeconds()
+                : items.size() * QuizService.SECONDS_PER_QUESTION);
+        Instant expiresAt = practice ? now.plusSeconds(PRACTICE_TTL_SECONDS)
+                : now.plusSeconds(limit + QuizService.GRACE_SECONDS);
+
+        QuizAttempt attempt = QuizAttempt.forCustomQuiz(uid, customQuizId, mode,
+                items.stream().map(QuizService.Item::cardId).toList(), write(items), now, expiresAt);
+        try {
+            attemptRepository.saveAndFlush(attempt);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã có bài đang làm, vui lòng thử lại.");
+        }
+        return state(attempt, now, false);
     }
 
     /**
@@ -268,6 +388,20 @@ public class QuizAttemptService {
         Instant now = Instant.now();
         closeExpiredAttempts(uid, now);
         return attemptRepository.findOpen(uid, deckId, now).map(a -> state(a, now, true));
+    }
+
+    /** Lượt đang mở của bài kiểm tra riêng; empty nếu không có. */
+    @Transactional
+    public Optional<AttemptState> openCustom(Long uid, UUID customQuizId) {
+        customQuizService.readableQuiz(uid, customQuizId);
+        Instant now = Instant.now();
+        closeExpiredAttempts(uid, now);
+        return attemptRepository.findOpenCustom(uid, customQuizId, now).map(a -> state(a, now, true));
+    }
+
+    @Transactional
+    public void flushExpired(Long uid) {
+        closeExpiredAttempts(uid, Instant.now());
     }
 
     /** Trạng thái một lượt (kể cả đã nộp -> kèm đáp án đúng + lời giải của mọi câu để xem lại). */
@@ -407,12 +541,42 @@ public class QuizAttemptService {
         // Luyện tập bỏ dở mà chưa trả lời câu nào: không ghi kết quả 0 điểm làm nhiễu lịch sử
         if (attempt.isPractice() && answers.isEmpty()) return;
         QuizService.Graded graded = grade(attempt, answers);
-        quizResultRepository.save(new QuizResult(attempt.getUserId(), attempt.getDeckId(), graded.score(),
-                graded.total(), attempt.getMode(), attempt.getId()));
+        Integer durationSeconds = computeDurationSeconds(attempt, now, graded.total());
+        quizResultRepository.save(new QuizResult(attempt.getUserId(), attempt.getDeckId(), attempt.getCustomQuizId(),
+                graded.score(), graded.total(), attempt.getMode(), attempt.getId(), durationSeconds));
         // Đồng bộ, cùng giao dịch: bài kiểm tra chương của lộ trình (LearningPathService.onQuizSubmitted) ghi quiz_passed_at ngay
-        // trong lần nộp; listener lỗi thì rollback cả kết quả — listener tự bắt lỗi của mình để điều đó không xảy ra.
-        events.publishEvent(new QuizSubmittedEvent(attempt.getUserId(), attempt.getDeckId(), attempt.getId(), graded.score(),
-                graded.total(), attempt.getMode()));
+        // trong lần nộp; chỉ bắn cho lượt thi gắn với bộ thẻ đơn.
+        if (attempt.getDeckId() != null) {
+            events.publishEvent(new QuizSubmittedEvent(attempt.getUserId(), attempt.getDeckId(), attempt.getId(), graded.score(),
+                    graded.total(), attempt.getMode()));
+        }
+    }
+
+    private Integer computeDurationSeconds(QuizAttempt attempt, Instant submittedAt, int questionCount) {
+        if (submittedAt == null || attempt.getCreatedAt() == null) return null;
+        if (attempt.isPractice() && submittedAt.isAfter(attempt.getExpiresAt())) {
+            // Lượt luyện tập bỏ treo 24 giờ tự đóng -> không ghi thời gian ảo làm nhiễu thống kê phản xạ
+            return null;
+        }
+        long raw = Math.max(0L, Duration.between(attempt.getCreatedAt(), submittedAt).getSeconds());
+        if (!attempt.isPractice()) {
+            int maxLimit = resolveExamLimitSeconds(attempt, questionCount);
+            if (maxLimit > 0 && raw > maxLimit) {
+                raw = maxLimit;
+            }
+        }
+        return (int) Math.min(raw, Integer.MAX_VALUE);
+    }
+
+    private int resolveExamLimitSeconds(QuizAttempt attempt, int questionCount) {
+        if (attempt.isPractice()) return 0;
+        if (attempt.getCustomQuizId() != null) {
+            CustomQuiz cq = customQuizRepository.findById(attempt.getCustomQuizId()).orElse(null);
+            if (cq != null && cq.getTimeLimitSeconds() != null) {
+                return cq.getTimeLimitSeconds();
+            }
+        }
+        return questionCount * QuizService.SECONDS_PER_QUESTION;
     }
 
     private QuizOutcomeResponse outcome(QuizAttempt attempt) {
@@ -455,9 +619,21 @@ public class QuizAttemptService {
             score = graded.score();
             total = graded.total();
         }
-        int limit = practice ? 0 : items.size() * QuizService.SECONDS_PER_QUESTION;
+        String quizTitle = null;
+        int limit;
+        if (attempt.getCustomQuizId() != null) {
+            CustomQuiz cq = customQuizRepository.findById(attempt.getCustomQuizId()).orElse(null);
+            quizTitle = cq != null ? cq.getTitle() : null;
+            limit = practice ? 0 : (cq != null && cq.getTimeLimitSeconds() != null
+                    ? cq.getTimeLimitSeconds()
+                    : items.size() * QuizService.SECONDS_PER_QUESTION);
+        } else {
+            limit = practice ? 0 : items.size() * QuizService.SECONDS_PER_QUESTION;
+        }
+        Integer durationSec = finished ? computeDurationSeconds(attempt, attempt.getSubmittedAt(), items.size()) : null;
         return new AttemptState(attempt.getId(), attempt.getDeckId(), attempt.getMode(), resumed, finished,
-                isExpired(attempt), score, total, limit, attempt.getExpiresAt(), now, questions);
+                isExpired(attempt), score, total, limit, attempt.getExpiresAt(), now, questions,
+                attempt.getCustomQuizId(), quizTitle, durationSec);
     }
 
     /**
@@ -482,6 +658,15 @@ public class QuizAttemptService {
     public List<QuizResultResponse> recentResults(Long uid) {
         closeExpiredAttempts(uid, Instant.now());
         return quizResultRepository.findRecent(uid, PageRequest.of(0, 10));
+    }
+
+    @Transactional
+    public PagedQuizResultsResponse pagedResults(Long uid, String targetType, String mode, int page, int size) {
+        closeExpiredAttempts(uid, Instant.now());
+        String normType = targetType != null && (targetType.equals("custom") || targetType.equals("deck")) ? targetType : "all";
+        String normMode = mode != null && (mode.equals("exam") || mode.equals("practice")) ? mode : "all";
+        Page<QuizResultResponse> p = quizResultRepository.findFiltered(uid, normType, normMode, PageRequest.of(page, size));
+        return new PagedQuizResultsResponse(p.getContent(), page, size, p.getTotalElements(), p.getTotalPages());
     }
 
     @Transactional

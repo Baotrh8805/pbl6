@@ -12,6 +12,7 @@ import { canSpeak, speak } from "@/lib/speech";
 import { CardModal } from "@/features/decks/components/DeckModals";
 import { ShareDeckModal } from "@/features/decks/components/ShareDeckModal";
 import { MergeDecksModal } from "@/features/decks/components/MergeDecksModal";
+import { MoveDeckModal } from "@/features/decks/components/MoveDeckModal";
 import { downloadDeckExport } from "@/services/deckShareService";
 import { extractErrorMessage } from "@/services/apiClient";
 import { SaveToFolderModal } from "@/features/decks/components/SaveToFolderModal";
@@ -78,6 +79,8 @@ export const DeckDetailPage: React.FC = () => {
     const [cardSort, setCardSort] = useState<CardSort>("position");
     const [cardPeriod, setCardPeriod] = useState<CardPeriod>("0");
     const [isSaveCopyOpen, setIsSaveCopyOpen] = useState(false);
+    const [moveDeckId, setMoveDeckId] = useState<string | null>(null);
+    const [moveResult, setMoveResult] = useState<{ deckId: string; folderId: string | null; path: string } | null>(null);
     const [isMergeOpen, setIsMergeOpen] = useState(false);
     const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
     const [isReportOpen, setIsReportOpen] = useState(false);
@@ -97,6 +100,7 @@ export const DeckDetailPage: React.FC = () => {
     // Menu thao tác phụ (...)
     const [moreOpen, setMoreOpen] = useState(false);
     const moreMenuRef = useRef<HTMLDivElement>(null);
+    const moreButtonRef = useRef<HTMLButtonElement>(null);
     const [exportBusy, setExportBusy] = useState<string | null>(null);
 
     useEffect(() => {
@@ -326,6 +330,22 @@ export const DeckDetailPage: React.FC = () => {
                 </Link>
             </nav>
 
+            {moveResult?.deckId === deck.id && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                    <p role="status" className="min-w-0 break-words">
+                        {moveResult.folderId
+                            ? <>Đã chuyển bộ thẻ vào <strong>{moveResult.path}</strong>.</>
+                            : "Đã đưa bộ thẻ ra khỏi thư mục."}
+                    </p>
+                    <Link
+                        to={moveResult.folderId ? `/folders?folderId=${encodeURIComponent(moveResult.folderId)}` : "/decks"}
+                        className="font-semibold underline"
+                    >
+                        {moveResult.folderId ? "Mở thư mục" : "Xem bộ thẻ của tôi"}
+                    </Link>
+                </div>
+            )}
+
             {/* Deck Hero Card */}
             <header className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
                 <div className="space-y-2 min-w-0 flex-1">
@@ -467,6 +487,7 @@ export const DeckDetailPage: React.FC = () => {
                     {/* Menu dấu ba chấm (...) gom tất cả các thao tác còn lại */}
                     <div ref={moreMenuRef} className="relative">
                         <button
+                            ref={moreButtonRef}
                             type="button"
                             onClick={() => setMoreOpen((v) => !v)}
                             className="p-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors flex items-center justify-center cursor-pointer"
@@ -494,6 +515,22 @@ export const DeckDetailPage: React.FC = () => {
                                     >
                                         <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-slate-500">edit</span>
                                         <span>Chỉnh sửa bộ thẻ</span>
+                                    </button>
+                                )}
+
+                                {isOwner && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            moreButtonRef.current?.focus();
+                                            setMoreOpen(false);
+                                            setMoveDeckId(deck.id);
+                                        }}
+                                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                    >
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[17px] text-slate-500">drive_file_move</span>
+                                        <span>Chuyển sang thư mục…</span>
                                     </button>
                                 )}
 
@@ -921,6 +958,20 @@ export const DeckDetailPage: React.FC = () => {
                             next.delete("share");
                             setSearchParams(next, { replace: true });
                         }
+                        setRefreshIndex((n) => n + 1);
+                    }}
+                />
+            )}
+
+            {isOwner && moveDeckId === deck.id && (
+                <MoveDeckModal
+                    key={deck.id}
+                    deck={deck}
+                    onClose={() => setMoveDeckId(null)}
+                    onMoved={(folderId, path) => {
+                        setMoveDeckId(null);
+                        setMoveResult({ deckId: deck.id, folderId, path });
+                        setAllDecksForMerge(null);
                         setRefreshIndex((n) => n + 1);
                     }}
                 />

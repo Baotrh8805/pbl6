@@ -21,8 +21,11 @@ public class QuizAttempt {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "deck_id", nullable = false)
+    @Column(name = "deck_id")
     private String deckId;
+
+    @Column(name = "custom_quiz_id")
+    private UUID customQuizId;
 
     @Column(name = "card_ids", nullable = false, columnDefinition = "text")
     private String cardIds;
@@ -51,9 +54,15 @@ public class QuizAttempt {
 
     public QuizAttempt(Long userId, String deckId, String mode, List<String> cardIds, String questions,
                        Instant createdAt, Instant expiresAt) {
+        this(userId, deckId, null, mode, cardIds, questions, createdAt, expiresAt);
+    }
+
+    public QuizAttempt(Long userId, String deckId, UUID customQuizId, String mode, List<String> cardIds, String questions,
+                       Instant createdAt, Instant expiresAt) {
         this.id = UUID.randomUUID();
         this.userId = userId;
         this.deckId = deckId;
+        this.customQuizId = customQuizId;
         this.mode = mode;
         // Id thẻ do server sinh (UUID) hoặc slug seed: không chứa xuống dòng
         this.cardIds = String.join(SEPARATOR, cardIds);
@@ -62,9 +71,15 @@ public class QuizAttempt {
         this.expiresAt = expiresAt;
     }
 
+    public static QuizAttempt forCustomQuiz(Long userId, UUID customQuizId, String mode, List<String> cardIds,
+                                            String questions, Instant createdAt, Instant expiresAt) {
+        return new QuizAttempt(userId, null, customQuizId, mode, cardIds, questions, createdAt, expiresAt);
+    }
+
     public UUID getId() { return id; }
     public Long getUserId() { return userId; }
     public String getDeckId() { return deckId; }
+    public UUID getCustomQuizId() { return customQuizId; }
     public String getMode() { return mode; }
     public boolean isPractice() { return PRACTICE.equals(mode); }
     public List<String> getCardIds() { return List.of(cardIds.split(SEPARATOR)); }

@@ -140,7 +140,7 @@ export const DecksPage: React.FC = () => {
       message: `Bộ thẻ "${deck.title}" sẽ được chuyển từ thư mục "${folder.title}" về danh sách ngoài cùng.`,
       confirmLabel: "Chuyển ra ngoài",
       tone: "warning",
-      action: () => moveDeckToFolder(deck, null),
+      action: () => moveDeckToFolder(deck.id, null),
     });
     if (ok) setRefreshIndex((n) => n + 1);
   };

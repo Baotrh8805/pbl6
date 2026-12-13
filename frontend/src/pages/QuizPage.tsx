@@ -3,20 +3,23 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { useDialog } from "@/components/ui/dialogContext";
 import {
+    createCustomQuizAttempt,
     createQuizAttempt,
+    fetchOpenCustomQuizAttempt,
     fetchOpenQuizAttempt,
     fetchQuizAttempt,
     saveQuizAnswer,
     submitQuizAttempt,
 } from "@/services/studyService";
+import { fetchCustomQuiz, fetchMultiDeckCapabilities } from "@/services/customQuizService";
 import type { QuizMode } from "@/types/api.types";
-import type { QuizQuestionType, TypedQuizAttempt, TypedQuizFeedback } from "@/types/quiz.types";
+import type { CustomQuizItem, QuizCapabilities, QuizQuestionType, TypedQuizAttempt, TypedQuizFeedback } from "@/types/quiz.types";
 import { extractErrorMessage } from "@/services/apiClient";
 import { canSpeak } from "@/lib/speech";
 import { parseAudioMode } from "@/lib/audioOnly";
 import { useAuth } from "@/context/useAuth";
 import { loadLearningSettings } from "@/features/dashboard/lib/dashboardUtils";
-import { useQuizCapabilities } from "@/features/quiz/useQuizCapabilities";
+import { useQuizCapabilities, type QuizCapabilitiesState } from "@/features/quiz/useQuizCapabilities";
 import { TypingAnswer } from "@/features/quiz/components/TypingAnswer";
 import { FlagQuestionModal, type FlagTarget } from "@/features/quiz/components/FlagQuestionModal";
 import { FeedbackBlock } from "@/features/quiz/components/FeedbackBlock";
@@ -71,7 +74,8 @@ const QuizPageSkeleton: React.FC = () => (
 );
 
 export const QuizPage: React.FC = () => {
-    const { deckId = "" } = useParams(); // server kiểm quyền bộ thẻ, sai thì 404
+    const { deckId = "", quizId = "" } = useParams(); // hỗ trợ cả /decks/:deckId/quiz và /quiz/custom/:quizId
+    const isCustom = Boolean(quizId);
     const navigate = useNavigate();
     const dialog = useDialog();
     const [params, setParams] = useSearchParams();
@@ -83,8 +87,12 @@ export const QuizPage: React.FC = () => {
     const [pathId] = useState(() => params.get("path"));
     const withPath = (next: Record<string, string>): Record<string, string> => (pathId ? { ...next, path: pathId } : next);
 
+    const [customQuiz, setCustomQuiz] = useState<CustomQuizItem | null>(null);
+    const [customCaps, setCustomCaps] = useState<QuizCapabilities | null>(null);
+    const [customCapsLoading, setCustomCapsLoading] = useState(false);
+
     const [size, setSize] = useState(10);
-    const [mode, setMode] = useState<QuizMode>("practice");
+    const [mode, setMode] = useState<QuizMode>(() => (quizId ? "exam" : "practice"));
     const [questionTypes, setQuestionTypes] = useState<QuizQuestionType[]>(() => [...DEFAULT_QUESTION_TYPES]);
     const [attempt, setAttempt] = useState<TypedQuizAttempt | null>(null);
     const [openAttempt, setOpenAttempt] = useState<TypedQuizAttempt | null>(null);
@@ -145,7 +153,18 @@ export const QuizPage: React.FC = () => {
     const left = running && isExam ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0;
     // Số thẻ dùng được cho từng loại câu: chỉ màn bắt đầu cần (đang làm / xem lại bài thì không gọi).
     const onStartScreen = !loading && !attempt?.finished && !(running && attempt?.questions[index]);
-    const capabilities = useQuizCapabilities(deckId, onStartScreen);
+    const deckCapabilities = useQuizCapabilities(deckId, !isCustom && onStartScreen);
+    const capabilities: QuizCapabilitiesState = isCustom
+        ? {
+              status: customCaps ? "ok" : customCapsLoading ? "idle" : "unavailable",
+              caps: customCaps,
+              loading: customCapsLoading,
+              error: null,
+              canGenerate: false,
+              cardCount: customQuiz?.totalSourceCards ?? null,
+              reload: () => {},
+          }
+        : deckCapabilities;
     const requestTypes = questionTypesForRequest(questionTypes, capabilities.caps);
     // Server có số liệu mà không loại nào được chọn còn dùng được -> chặn "Bắt đầu" (fieldset tự nói lý do).
     const typesBlocked = capabilities.status === "ok" && requestTypes !== undefined && requestTypes.length === 0;
@@ -182,8 +201,44 @@ export const QuizPage: React.FC = () => {
     // Vào trang: có ?attempt= thì khôi phục đúng lượt đó (kể cả xem lại bài đã nộp), không thì hỏi server có bài dở không.
     useEffect(() => {
         let cancelled = false;
+        setLoading(true);
         (async () => {
             try {
+                if (isCustom) {
+                    const cqPromise = fetchCustomQuiz(quizId).catch(() => null);
+                    if (attemptParam) {
+                        const [state, cq] = await Promise.all([fetchQuizAttempt(attemptParam), cqPromise]);
+                        if (cancelled) return;
+                        if (cq) {
+                            setCustomQuiz(cq);
+                            setSize(cq.questionCount);
+                            setQuestionTypes(cq.questionTypes.length > 0 ? [...cq.questionTypes] : [...DEFAULT_QUESTION_TYPES]);
+                        }
+                        if (state?.attemptId) {
+                            load(state);
+                            return;
+                        }
+                    }
+                    const [cq, open] = await Promise.all([cqPromise, fetchOpenCustomQuizAttempt(quizId)]);
+                    if (cancelled) return;
+                    if (!cq) {
+                        setError("Không tìm thấy bài kiểm tra hoặc bạn không có quyền truy cập.");
+                    } else {
+                        setCustomQuiz(cq);
+                        setSize(cq.questionCount);
+                        setQuestionTypes(cq.questionTypes.length > 0 ? [...cq.questionTypes] : [...DEFAULT_QUESTION_TYPES]);
+                        if (cq.isOwner && cq.generationMode === "DYNAMIC" && cq.sourceDecks.length > 0) {
+                            setCustomCapsLoading(true);
+                            void fetchMultiDeckCapabilities(cq.sourceDecks.map((d) => d.id))
+                                .then((res) => !cancelled && setCustomCaps(res.capabilities))
+                                .catch(() => {})
+                                .finally(() => !cancelled && setCustomCapsLoading(false));
+                        }
+                    }
+                    setOpenAttempt(open?.attemptId ? open : null);
+                    return;
+                }
+
                 if (attemptParam) {
                     const state = await fetchQuizAttempt(attemptParam);
                     if (!cancelled && state?.attemptId) {
@@ -205,20 +260,28 @@ export const QuizPage: React.FC = () => {
         };
         // Chỉ chạy lúc mở trang: các lần đổi ?attempt= sau đó do chính trang này đặt.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [deckId]);
+    }, [deckId, quizId]);
 
     const start = async (m: QuizMode, customSize?: number) => {
         setBusy(true);
         setError("");
         try {
-            // Server chưa hỗ trợ loại câu (capabilities 404/405) -> undefined: gửi đúng body cũ.
-            const targetSize = customSize ?? size;
-            const state = await createQuizAttempt(deckId, targetSize, m, requestTypes);
+            let state: TypedQuizAttempt | null;
+            if (isCustom) {
+                const isLocked = !customQuiz || customQuiz.generationMode === "FIXED" || !customQuiz.isOwner;
+                const targetSize = isLocked ? undefined : (customSize ?? size);
+                const typesToSend = isLocked ? undefined : (requestTypes ?? questionTypes);
+                state = await createCustomQuizAttempt(quizId, m, targetSize, typesToSend);
+            } else {
+                // Server chưa hỗ trợ loại câu (capabilities 404/405) -> undefined: gửi đúng body cũ.
+                const targetSize = customSize ?? size;
+                state = await createQuizAttempt(deckId, targetSize, m, requestTypes);
+            }
             if (!state?.attemptId || state.questions.length === 0) {
                 setError(
                     requestTypes && requestTypes.some((t) => t !== "meaning")
                         ? "Chưa tạo được câu hỏi nào với các loại đã chọn. Hãy thử thêm loại \"Nghĩa\" hoặc chọn loại khác."
-                        : "Bộ thẻ cần ít nhất 2 thẻ có nghĩa khác nhau để tạo câu hỏi trắc nghiệm."
+                        : "Cần ít nhất 2 thẻ có nghĩa khác nhau để tạo câu hỏi trắc nghiệm."
                 );
                 return;
             }
@@ -404,9 +467,16 @@ export const QuizPage: React.FC = () => {
         setDrafts({});
         setFlagNotice(null);
         setParams(withPath({}), { replace: true });
-        void fetchOpenQuizAttempt(deckId)
-            .then((o) => setOpenAttempt(o?.attemptId ? o : null))
-            .catch(() => setOpenAttempt(null));
+        if (isCustom) {
+            void fetchCustomQuiz(quizId).then(setCustomQuiz).catch(() => {});
+            void fetchOpenCustomQuizAttempt(quizId)
+                .then((o) => setOpenAttempt(o?.attemptId ? o : null))
+                .catch(() => setOpenAttempt(null));
+        } else {
+            void fetchOpenQuizAttempt(deckId)
+                .then((o) => setOpenAttempt(o?.attemptId ? o : null))
+                .catch(() => setOpenAttempt(null));
+        }
     };
 
     const handleRetakeIncorrect = (incorrectCardIds: string[]) => {
@@ -424,12 +494,13 @@ export const QuizPage: React.FC = () => {
             <QuizReview
                 attempt={attempt}
                 deckId={deckId}
+                customQuizId={quizId || attempt.customQuizId}
                 pathId={pathId}
                 flaggedIds={flaggedIds}
                 flagNotice={flagNotice}
                 onFlag={openFlag}
                 onRestart={backToStart}
-                onRetakeIncorrect={handleRetakeIncorrect}
+                onRetakeIncorrect={customQuiz?.generationMode === "FIXED" ? undefined : handleRetakeIncorrect}
             >
                 <FlagQuestionModal target={flagTarget} onClose={() => setFlagTarget(null)} onFlagged={onFlagged} />
             </QuizReview>
@@ -441,6 +512,7 @@ export const QuizPage: React.FC = () => {
         return (
             <QuizStartScreen
                 deckId={deckId}
+                customQuiz={customQuiz}
                 pathId={pathId}
                 openAttempt={openAttempt}
                 onResume={resume}
@@ -483,7 +555,7 @@ export const QuizPage: React.FC = () => {
             tone: "warning",
         });
         if (!ok) return;
-        navigate(pathId ? `/roadmap/${encodeURIComponent(pathId)}` : `/decks/${deckId}`);
+        navigate(pathId ? `/roadmap/${encodeURIComponent(pathId)}` : isCustom ? "/quiz" : `/decks/${deckId}`);
     };
 
     const handleEarlySubmit = async () => {
@@ -529,6 +601,7 @@ export const QuizPage: React.FC = () => {
                         </button>
                         <span className="truncate">
                             Câu {index + 1}/{total} · {modeLabel(attempt.mode)}
+                            {(attempt.quizTitle || customQuiz?.title) ? ` · ${attempt.quizTitle || customQuiz?.title}` : ""}
                         </span>
                     </div>
                     {isExam ? (

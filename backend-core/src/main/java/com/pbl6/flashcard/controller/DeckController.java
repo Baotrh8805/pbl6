@@ -7,6 +7,7 @@ import com.pbl6.flashcard.dto.deck.DeckResponse;
 import com.pbl6.flashcard.dto.deck.DeckResponse.CardResponse;
 import com.pbl6.flashcard.dto.deck.DistractorsResponse;
 import com.pbl6.flashcard.dto.deck.MergeDecksRequest;
+import com.pbl6.flashcard.dto.deck.MoveDeckRequest;
 import com.pbl6.flashcard.dto.deck.QuizCapabilitiesResponse;
 import com.pbl6.flashcard.dto.deck.ShareMemberResponse;
 import com.pbl6.flashcard.dto.deck.ShareRequest;
@@ -74,6 +75,13 @@ public class DeckController {
     public DeckResponse updateDeck(@AuthenticationPrincipal CustomUserDetails me, @PathVariable String deckId,
                                    @Valid @RequestBody DeckRequest req) {
         return deckService.update(uid(me), deckId, req);
+    }
+
+    @PutMapping("/{deckId}/folder")
+    public ResponseEntity<Void> moveDeck(@AuthenticationPrincipal CustomUserDetails me, @PathVariable String deckId,
+                                         @RequestBody MoveDeckRequest req) {
+        deckService.moveToFolder(uid(me), deckId, req.folderId());
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{deckId}")

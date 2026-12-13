@@ -90,16 +90,11 @@ export const RoadmapPage: React.FC = () => {
     <section className="flex flex-col gap-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1 border-b border-slate-200/80">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
-              Kế hoạch học tập cá nhân hóa
-            </span>
-          </div>
+      
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
             Lộ trình học tập
           </h1>
-        </div>
+        
         <Button variant="primary" size="md" onClick={() => setCreateOpen(true)} className="shadow-xs cursor-pointer">
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>
           Tạo lộ trình

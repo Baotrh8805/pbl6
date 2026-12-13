@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import type { QuizMode } from "@/types/api.types";
-import type { QuizQuestionType, TypedQuizAttempt } from "@/types/quiz.types";
+import type { CustomQuizItem, QuizQuestionType, TypedQuizAttempt } from "@/types/quiz.types";
 import type { QuizCapabilitiesState } from "../useQuizCapabilities";
 import { SECONDS_PER_QUESTION, modeLabel, quizPrimaryBtn, quizShell } from "../quizUi";
 import { QUESTION_TYPE_LABELS, QUIZ_SIZE_OPTIONS, quizSizeNote } from "../quizUtils";
@@ -9,6 +9,8 @@ import { QuestionTypeFieldset } from "./QuestionTypeFieldset";
 
 interface QuizStartScreenProps {
     deckId: string;
+    /** Bài kiểm tra riêng (khi mở từ /quiz/custom/:quizId). */
+    customQuiz?: CustomQuizItem | null;
     /** Mở từ lộ trình (?path=): thêm lối về đúng lộ trình đó. */
     pathId?: string | null;
     /** Lượt đang làm dở trên server: phải tiếp tục và nộp trước khi tạo bài mới. */
@@ -28,9 +30,19 @@ interface QuizStartScreenProps {
     onStart: () => void;
 }
 
+const formatTimeLimitLabel = (seconds: number | null | undefined): string => {
+    if (!seconds || seconds <= 0) return `Tính giờ ${SECONDS_PER_QUESTION} giây/câu`;
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (mins > 0 && secs > 0) return `Giới hạn ${mins} phút ${secs} giây`;
+    if (mins > 0) return `Giới hạn ${mins} phút`;
+    return `Giới hạn ${secs} giây`;
+};
+
 /** Màn bắt đầu: chọn chế độ, loại câu, số câu — hoặc tiếp tục bài đang làm dở. */
 export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
     deckId,
+    customQuiz,
     pathId,
     openAttempt,
     onResume,
@@ -46,7 +58,11 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
     typesBlocked,
     onStart,
 }) => {
-    const sizeNote = quizSizeNote(size, capabilities.cardCount);
+    const isCustom = Boolean(customQuiz);
+    const isLockedConfig = Boolean(customQuiz && (customQuiz.generationMode === "FIXED" || !customQuiz.isOwner));
+    const effectiveCardCount = customQuiz ? customQuiz.totalSourceCards : capabilities.cardCount;
+    const sizeNote = isLockedConfig ? null : quizSizeNote(size, effectiveCardCount);
+
     const [customSizeText, setCustomSizeText] = useState(String(size));
     const [prevSize, setPrevSize] = useState(size);
     if (size !== prevSize) {
@@ -59,19 +75,21 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
     const handleCustomInput = (raw: string) => {
         setCustomSizeText(raw);
         if (raw.trim() === "") return;
+        const maxAllowed = isCustom ? 100 : 50;
         const parsed = Math.floor(Number(raw));
         if (Number.isFinite(parsed) && parsed >= 1) {
-            onSizeChange(Math.min(100, parsed));
+            onSizeChange(Math.min(maxAllowed, parsed));
         }
     };
 
     const handleCustomBlur = () => {
+        const maxAllowed = isCustom ? 100 : 50;
         const parsed = Math.floor(Number(customSizeText));
         if (!Number.isFinite(parsed) || parsed < 1) {
             setCustomSizeText(String(size));
             return;
         }
-        const clamped = Math.min(100, Math.max(1, parsed));
+        const clamped = Math.min(maxAllowed, Math.max(1, parsed));
         if (clamped !== size) onSizeChange(clamped);
         setCustomSizeText(String(clamped));
     };
@@ -87,12 +105,69 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                                 Về lộ trình
                             </Link>
                         )}
-                        <Link to={`/decks/${deckId}`} className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1">
-                            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
-                            Về bộ thẻ
-                        </Link>
+                        {isCustom ? (
+                            <Link to="/quiz" className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1">
+                                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
+                                Về Phòng thi Quiz
+                            </Link>
+                        ) : (
+                            <>
+                                <Link to={`/decks/${deckId}`} className="text-xs text-blue-600 font-semibold hover:underline flex items-center gap-1">
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_back</span>
+                                    Về bộ thẻ
+                                </Link>
+                                <Link to="/quiz" className="text-xs text-slate-500 font-semibold hover:text-slate-800 hover:underline flex items-center gap-1">
+                                    Phòng thi Quiz
+                                </Link>
+                            </>
+                        )}
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Kiểm tra nhanh</h1>
+
+                    {customQuiz ? (
+                        <div className="space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                    {customQuiz.level}
+                                </span>
+                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                    customQuiz.generationMode === "FIXED"
+                                        ? "bg-amber-50 text-amber-800 border-amber-200"
+                                        : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                }`}>
+                                    {customQuiz.generationMode === "FIXED" ? "Đề cố định" : "Đề động đa bộ thẻ"}
+                                </span>
+                                {!customQuiz.isOwner && (
+                                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+                                        Chia sẻ bởi {customQuiz.ownerName}
+                                    </span>
+                                )}
+                            </div>
+                            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                                {customQuiz.title}
+                            </h1>
+                            {customQuiz.description && (
+                                <p className="text-sm text-slate-600 max-w-3xl">{customQuiz.description}</p>
+                            )}
+                            {customQuiz.sourceDecks.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                    <span className="text-xs font-semibold text-slate-500 mr-1">
+                                        Nguồn thẻ ({customQuiz.sourceDecks.length} bộ):
+                                    </span>
+                                    {customQuiz.sourceDecks.map((sd) => (
+                                        <span
+                                            key={sd.id}
+                                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700"
+                                        >
+                                            <span>{sd.title}</span>
+                                            <span className="text-[11px] text-slate-400">({sd.cardCount})</span>
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Kiểm tra nhanh</h1>
+                    )}
                 </div>
 
                 {openAttempt && (
@@ -134,7 +209,7 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                                             <span className="block text-xs text-slate-600 mt-0.5 leading-relaxed">
                                                 {m === "practice"
                                                     ? "Hiện đáp án ngay sau mỗi câu, không tính giờ."
-                                                    : `Tính giờ ${SECONDS_PER_QUESTION} giây/câu, chấm điểm khi nộp bài.`}
+                                                    : `${formatTimeLimitLabel(customQuiz?.timeLimitSeconds)}, chấm điểm khi nộp bài.`}
                                             </span>
                                         </span>
                                     </label>
@@ -142,13 +217,37 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                             </div>
                         </fieldset>
 
-                        <QuestionTypeFieldset
-                            deckId={deckId}
-                            selected={questionTypes}
-                            onChange={onQuestionTypesChange}
-                            capabilities={capabilities}
-                            disabled={controlsDisabled}
-                        />
+                        {isLockedConfig && customQuiz ? (
+                            <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+                                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                                    <span className="material-symbols-outlined text-[20px] text-blue-600">tune</span>
+                                    <span>Cấu hình đề kiểm tra đã được thiết lập sẵn</span>
+                                </div>
+                                <p className="text-xs text-slate-600 leading-relaxed">
+                                    {customQuiz.generationMode === "FIXED"
+                                        ? `Bài kiểm tra này gồm bộ ${customQuiz.questionCount} câu hỏi cố định đã được biên soạn sẵn để mọi lượt thi được đánh giá công bằng trên cùng một đề.`
+                                        : `Bài kiểm tra tự động rút ngẫu nhiên ${customQuiz.questionCount} câu phân bổ đều từ ${customQuiz.sourceDecks.length} bộ thẻ nguồn mỗi lần bạn bắt đầu.`}
+                                </p>
+                                {customQuiz.generationMode === "DYNAMIC" && (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                        <span className="text-xs text-slate-500 font-medium">Dạng câu hỏi:</span>
+                                        {customQuiz.questionTypes.map((t) => (
+                                            <span key={t} className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
+                                                {QUESTION_TYPE_LABELS[t]}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <QuestionTypeFieldset
+                                deckId={deckId}
+                                selected={questionTypes}
+                                onChange={onQuestionTypesChange}
+                                capabilities={capabilities}
+                                disabled={controlsDisabled}
+                            />
+                        )}
                     </div>
 
                     {/* Cột phải: Tóm tắt cấu hình + Số câu hỏi + Nút Bắt đầu */}
@@ -160,10 +259,24 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                                     <dt className="text-slate-500">Cách làm</dt>
                                     <dd className="font-semibold text-slate-900">{modeLabel(mode)}</dd>
                                 </div>
+                                {mode === "exam" && (
+                                    <div className="flex items-center justify-between gap-2">
+                                        <dt className="text-slate-500">Thời gian thi</dt>
+                                        <dd className="font-semibold text-slate-900">
+                                            {customQuiz?.timeLimitSeconds
+                                                ? formatTimeLimitLabel(customQuiz.timeLimitSeconds)
+                                                : `~${Math.ceil(((isLockedConfig && customQuiz ? customQuiz.questionCount : size) * SECONDS_PER_QUESTION) / 60)} phút`}
+                                        </dd>
+                                    </div>
+                                )}
                                 <div className="flex items-start justify-between gap-2">
                                     <dt className="text-slate-500 shrink-0">Dạng câu</dt>
                                     <dd className="flex flex-wrap justify-end gap-1">
-                                        {questionTypes.length === 0 ? (
+                                        {customQuiz?.generationMode === "FIXED" ? (
+                                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold text-[11px]">
+                                                Trắc nghiệm cố định
+                                            </span>
+                                        ) : questionTypes.length === 0 ? (
                                             <span className="text-rose-600 font-medium">Chưa chọn</span>
                                         ) : (
                                             questionTypes.map((t) => (
@@ -174,68 +287,80 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                                         )}
                                     </dd>
                                 </div>
-                                {capabilities.cardCount != null && (
+                                {effectiveCardCount != null && effectiveCardCount > 0 && (
                                     <div className="flex items-center justify-between gap-2">
-                                        <dt className="text-slate-500">Tổng số thẻ</dt>
-                                        <dd className="font-semibold text-slate-900 tabular-nums">{capabilities.cardCount} thẻ</dd>
+                                        <dt className="text-slate-500">{customQuiz?.generationMode === "FIXED" ? "Số câu đề cố định" : "Kho thẻ nguồn"}</dt>
+                                        <dd className="font-semibold text-slate-900 tabular-nums">
+                                            {customQuiz?.generationMode === "FIXED" ? `${customQuiz.questionCount} câu` : `${effectiveCardCount} thẻ`}
+                                        </dd>
+                                    </div>
+                                )}
+                                {customQuiz && customQuiz.myAttemptCount > 0 && (
+                                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                                        <dt className="text-slate-500">Kỷ lục của bạn</dt>
+                                        <dd className="font-bold text-emerald-700 tabular-nums">
+                                            {customQuiz.myBestScore}/{customQuiz.myBestTotal} ({customQuiz.myBestPct}%)
+                                        </dd>
                                     </div>
                                 )}
                             </dl>
                         </div>
 
-                        <div className="space-y-3">
-                            <span className="block text-xs uppercase tracking-wider font-semibold text-slate-500">Số câu hỏi</span>
-                            <div role="group" aria-label="Chọn nhanh số câu hỏi" className="grid grid-cols-3 gap-2">
-                                {QUIZ_SIZE_OPTIONS.map((n) => {
-                                    const active = size === n;
-                                    return (
-                                        <button
-                                            key={n}
-                                            type="button"
-                                            disabled={controlsDisabled}
-                                            aria-pressed={active}
-                                            onClick={() => {
-                                                onSizeChange(n);
-                                                setCustomSizeText(String(n));
-                                            }}
-                                            className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                                                active
-                                                    ? "border-blue-600 bg-blue-600 text-white shadow-xs"
-                                                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                            }`}
-                                        >
-                                            {n} câu
-                                        </button>
-                                    );
-                                })}
+                        {!isLockedConfig && (
+                            <div className="space-y-3">
+                                <span className="block text-xs uppercase tracking-wider font-semibold text-slate-500">Số câu hỏi</span>
+                                <div role="group" aria-label="Chọn nhanh số câu hỏi" className="grid grid-cols-3 gap-2">
+                                    {QUIZ_SIZE_OPTIONS.map((n) => {
+                                        const active = size === n;
+                                        return (
+                                            <button
+                                                key={n}
+                                                type="button"
+                                                disabled={controlsDisabled}
+                                                aria-pressed={active}
+                                                onClick={() => {
+                                                    onSizeChange(n);
+                                                    setCustomSizeText(String(n));
+                                                }}
+                                                className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                                    active
+                                                        ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                                                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                                                }`}
+                                            >
+                                                {n} câu
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs">
+                                    <span className="font-medium text-slate-600">Hoặc nhập số câu</span>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={isCustom ? 100 : 50}
+                                        step={1}
+                                        inputMode="numeric"
+                                        disabled={controlsDisabled}
+                                        value={customSizeText}
+                                        onChange={(e) => handleCustomInput(e.target.value)}
+                                        onBlur={handleCustomBlur}
+                                        aria-label="Nhập số câu hỏi tùy chỉnh"
+                                        className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right font-bold text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
+                                    />
+                                </label>
+
+                                {sizeNote && (
+                                    <p id="quiz-size-note" className="flex items-start gap-1.5 text-xs text-slate-500">
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-blue-600 shrink-0">
+                                            info
+                                        </span>
+                                        <span>{sizeNote}</span>
+                                    </p>
+                                )}
                             </div>
-
-                            <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs">
-                                <span className="font-medium text-slate-600">Hoặc nhập số câu</span>
-                                <input
-                                    type="number"
-                                    min={1}
-                                    max={100}
-                                    step={1}
-                                    inputMode="numeric"
-                                    disabled={controlsDisabled}
-                                    value={customSizeText}
-                                    onChange={(e) => handleCustomInput(e.target.value)}
-                                    onBlur={handleCustomBlur}
-                                    aria-label="Nhập số câu hỏi tùy chỉnh"
-                                    className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right font-bold text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
-                                />
-                            </label>
-
-                            {sizeNote && (
-                                <p id="quiz-size-note" className="flex items-start gap-1.5 text-xs text-slate-500">
-                                    <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-blue-600 shrink-0">
-                                        info
-                                    </span>
-                                    <span>{sizeNote}</span>
-                                </p>
-                            )}
-                        </div>
+                        )}
 
                         {error && (
                             <p role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
@@ -246,10 +371,10 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                         <button
                             type="button"
                             onClick={onStart}
-                            disabled={controlsDisabled || typesBlocked}
+                            disabled={controlsDisabled || (!isLockedConfig && typesBlocked)}
                             className={quizPrimaryBtn}
                         >
-                            {busy ? "Đang tạo đề..." : "Bắt đầu"}
+                            {busy ? "Đang tạo đề..." : "Bắt đầu làm bài"}
                         </button>
                     </aside>
                 </div>

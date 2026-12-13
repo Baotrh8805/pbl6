@@ -303,15 +303,25 @@ public final class QuizService {
     public static List<Built> build(List<Flashcard> cards, int size, Random random, List<String> types, Sources sources) {
         List<Flashcard> pool = new ArrayList<>(cards);
         Collections.shuffle(pool, random);
+        return buildBalanced(pool, pool, size, random, types, sources);
+    }
+
+    /**
+     * Sinh đề từ danh sách thẻ ứng viên đã được xếp thứ tự ưu tiên (ví dụ rút xoay vòng đều Round-robin giữa nhiều bộ thẻ),
+     * trong khi kho phương án nhiễu (distractorPool) vẫn lấy từ toàn bộ các thẻ nguồn gộp lại.
+     */
+    public static List<Built> buildBalanced(List<Flashcard> candidateOrder, List<Flashcard> distractorPool,
+                                            int size, Random random, List<String> types, Sources sources) {
+        List<Flashcard> pool = distractorPool == null || distractorPool.isEmpty() ? candidateOrder : distractorPool;
         List<String> order = normalizeTypes(types);
         Generator g = new Generator(pool, random, sources == null ? Sources.NONE : sources);
 
-        List<Flashcard> ordered = new ArrayList<>(pool.size());
+        List<Flashcard> ordered = new ArrayList<>(candidateOrder.size());
         List<Flashcard> rest = new ArrayList<>();
-        for (Flashcard c : pool) (order.stream().anyMatch(t -> g.supports(c, t)) ? ordered : rest).add(c);
+        for (Flashcard c : candidateOrder) (order.stream().anyMatch(t -> g.supports(c, t)) ? ordered : rest).add(c);
         ordered.addAll(rest);
 
-        int target = Math.min(Math.max(size, 1), pool.size());
+        int target = Math.min(Math.max(size, 1), ordered.size());
         List<Built> out = new ArrayList<>();
         int next = 0;
         for (Flashcard card : ordered) {

@@ -47,17 +47,9 @@ export const deleteCard = async (deckId: string, cardId: string): Promise<void> 
     await apiClient.delete(`${deckUrl(deckId)}/cards/${encodeURIComponent(cardId)}`);
 };
 
-/**
- * Di chuyển bộ thẻ vào thư mục khác (hoặc ra gốc khi targetFolderId là null).
- * Không truyền mảng cards để backend không xóa thẻ và lịch sử ôn SRS.
- */
-export const moveDeckToFolder = async (deck: Deck, targetFolderId: string | null): Promise<Deck> =>
-    updateDeck(deck.id, {
-        title: deck.title,
-        level: deck.level,
-        description: deck.description ?? undefined,
-        folderId: targetFolderId,
-    });
+export const moveDeckToFolder = async (deckId: string, folderId: string | null): Promise<void> => {
+    await apiClient.put(`${deckUrl(deckId)}/folder`, { folderId });
+};
 
 /** Lưu bản sao bộ thẻ (Thư viện, được chia sẻ) về tài khoản; backend ghi nguồn để đếm lượt tải. */
 export const cloneDeck = async (deckId: string, folderId?: string | null): Promise<Deck> =>

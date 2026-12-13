@@ -101,7 +101,7 @@ export const QuizHistoryTab: React.FC = () => {
     }
 
     const deckCell = (r: QuizResult) => {
-        const title = r.deckTitle ?? deckTitles.get(r.deckId);
+        const title = r.deckTitle ?? deckTitles.get(r.deckId ?? "");
         return title ?? <span className="italic text-slate-400">Bộ thẻ không còn tồn tại</span>;
     };
 

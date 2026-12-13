@@ -3,6 +3,7 @@ import { MAX_REACTION_MS, parseReviews, type Grade, type Review } from "../lib/s
 import type { QuizGrade, QuizMode, QuizResult, ReviewRequest } from "../types/api.types.ts";
 import type {
     DistractorResult,
+    PagedQuizResults,
     QuestionFlagCreated,
     QuestionFlagRequest,
     QuizCapabilities,
@@ -192,6 +193,9 @@ export const parseAttemptState = (raw: unknown): TypedQuizAttempt | null => {
         expiresAt: typeof p.expiresAt === "string" ? p.expiresAt : null,
         serverNow: typeof p.serverNow === "string" ? p.serverNow : new Date().toISOString(),
         questions,
+        customQuizId: typeof p.customQuizId === "string" ? p.customQuizId : null,
+        quizTitle: typeof p.quizTitle === "string" ? p.quizTitle : null,
+        durationSeconds: typeof p.durationSeconds === "number" ? p.durationSeconds : null,
     };
 };
 
@@ -220,9 +224,33 @@ export const createQuizAttempt = async (
         ).data
     );
 
+/** Mở lượt làm cho bài kiểm tra riêng (CustomQuiz). */
+export const createCustomQuizAttempt = async (
+    customQuizId: string,
+    mode: QuizMode,
+    size?: number,
+    questionTypes?: readonly QuizQuestionType[]
+): Promise<TypedQuizAttempt | null> =>
+    parseAttemptState(
+        (
+            await apiClient.post("/quiz-attempts", {
+                customQuizId,
+                mode,
+                ...(size != null ? { size } : {}),
+                ...(questionTypes && questionTypes.length > 0 ? { questionTypes } : {}),
+            })
+        ).data
+    );
+
 /** Lượt đang mở của bộ thẻ để đề nghị "Tiếp tục"; null nếu không có (204). */
 export const fetchOpenQuizAttempt = async (deckId: string): Promise<TypedQuizAttempt | null> => {
     const res = await apiClient.get("/quiz-attempts/open", { params: { deckId } });
+    return res.status === 204 ? null : parseAttemptState(res.data);
+};
+
+/** Lượt đang mở của bài kiểm tra riêng để đề nghị "Tiếp tục"; null nếu không có (204). */
+export const fetchOpenCustomQuizAttempt = async (customQuizId: string): Promise<TypedQuizAttempt | null> => {
+    const res = await apiClient.get("/quiz-attempts/open", { params: { customQuizId } });
     return res.status === 204 ? null : parseAttemptState(res.data);
 };
 
@@ -249,6 +277,23 @@ export const fetchQuizPreview = async (deckId: string, size = 2): Promise<TypedQ
 
 export const fetchQuizResults = async (): Promise<QuizResult[]> =>
     (await apiClient.get<QuizResult[]>("/quiz-results")).data;
+
+export const fetchQuizResultHistory = async (params: {
+    type?: "all" | "custom" | "deck";
+    mode?: "all" | "exam" | "practice";
+    page?: number;
+    size?: number;
+} = {}): Promise<PagedQuizResults> =>
+    (
+        await apiClient.get<PagedQuizResults>("/quiz-results/history", {
+            params: {
+                type: params.type ?? "all",
+                mode: params.mode ?? "all",
+                page: params.page ?? 0,
+                size: params.size ?? 15,
+            },
+        })
+    ).data;
 
 export const fetchQuizResultCount = async (): Promise<number> => {
     const n = Number((await apiClient.get("/quiz-results/count")).data);
