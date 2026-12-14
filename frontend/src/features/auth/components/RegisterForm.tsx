@@ -74,6 +74,7 @@ export const RegisterForm: React.FC = () => {
 
   return (
     <>
+    <GoogleLoginButton text="signup_with" />
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left" noValidate>
       {/* Success Notification */}
       {successMessage && (
@@ -200,10 +201,6 @@ export const RegisterForm: React.FC = () => {
         </Link>
       </div>
     </form>
-    <div className="my-4 flex items-center gap-3 text-xs text-gray-400">
-      <span className="h-px flex-1 bg-gray-200" />hoặc<span className="h-px flex-1 bg-gray-200" />
-    </div>
-    <GoogleLoginButton />
     </>
   );
 };

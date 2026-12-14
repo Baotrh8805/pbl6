@@ -38,6 +38,8 @@ export const LoginForm: React.FC = () => {
 
   return (
     <>
+      <GoogleLoginButton />
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left" noValidate>
         {/* API Error Notification */}
         {apiError && (
@@ -67,7 +69,7 @@ export const LoginForm: React.FC = () => {
           id="login-email"
           name="email"
           type="email"
-          label="Email học viên"
+          label="Email"
           placeholder="tenban@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -77,7 +79,8 @@ export const LoginForm: React.FC = () => {
           required
         />
 
-        {/* Password Input */}
+        {/* Password Input: "Quên mật khẩu?" đặt ngang nhãn, đúng chỗ người dùng đang vướng */}
+        <div className="relative">
         <Input
           id="login-password"
           name="password"
@@ -102,9 +105,17 @@ export const LoginForm: React.FC = () => {
             </button>
           }
         />
+        {/* Sau ô nhập trong DOM: Tab đi email -> mật khẩu -> link; absolute giữ vị trí ngang nhãn */}
+        <Link
+          to="/forgot-password"
+          className="absolute right-0 top-0 text-xs text-primary hover:text-tertiary font-medium transition-colors"
+        >
+          Quên mật khẩu?
+        </Link>
+        </div>
 
-        {/* Remember me & Forgot password row */}
-        <div className="flex items-center justify-between text-xs pt-1">
+        {/* Remember me */}
+        <div className="flex items-center text-xs pt-1">
           <label className="flex items-center gap-2 cursor-pointer select-none text-on-surface-variant hover:text-on-surface">
             <input
               type="checkbox"
@@ -114,13 +125,6 @@ export const LoginForm: React.FC = () => {
             />
             <span>Ghi nhớ đăng nhập</span>
           </label>
-
-          <Link
-            to="/forgot-password"
-            className="text-primary hover:text-tertiary font-medium transition-colors"
-          >
-            Quên mật khẩu?
-          </Link>
         </div>
 
         {/* Submit Button */}
@@ -132,7 +136,7 @@ export const LoginForm: React.FC = () => {
             className="w-full font-headline"
             isLoading={isLoading}
           >
-            Đăng nhập vào hệ thống
+            Đăng nhập
           </Button>
         </div>
 
@@ -147,11 +151,6 @@ export const LoginForm: React.FC = () => {
           </Link>
         </div>
       </form>
-
-      <div className="my-4 flex items-center gap-3 text-xs text-gray-400">
-        <span className="h-px flex-1 bg-gray-200" />hoặc<span className="h-px flex-1 bg-gray-200" />
-      </div>
-      <GoogleLoginButton />
 
       {/* Ngoài <form> đăng nhập: modal có form riêng, form lồng form là HTML sai và submit sẽ nổi lên form ngoài. */}
       <AppealModal isOpen={appealOpen} onClose={() => setAppealOpen(false)} defaultEmail={failedEmail} />

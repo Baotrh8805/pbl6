@@ -1,8 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { Check } from "lucide-react";
 import studyIllustration from "@/assets/auth-study.webp";
-import { useAsync } from "@/lib/useAsync";
-import { apiClient } from "@/services/apiClient";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -10,25 +9,18 @@ interface AuthLayoutProps {
   subtitle?: string;
 }
 
-interface CommunityStats {
-  learnerCount: number;
-  communityDeckCount: number;
-  publicCardCount: number;
-}
-
-const fetchCommunityStats = async () => {
-  const { data } = await apiClient.get<CommunityStats>("/public/community-stats");
-  const counts = [data?.learnerCount, data?.communityDeckCount, data?.publicCardCount];
-  return counts.every((count) => Number.isSafeInteger(count) && count >= 0) ? data : undefined;
-};
+// Giá trị cốt lõi thay cho số liệu cộng đồng: số nhỏ lúc mới ra mắt làm app trông vắng.
+const VALUE_PROPS = [
+  "Ôn tập ngắt quãng thông minh, nhớ lâu hơn",
+  "Tạo thẻ từ tài liệu, hình ảnh trong vài giây",
+  "Lộ trình học theo từng cấp JLPT",
+];
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({
   children,
   title,
   subtitle,
 }) => {
-  const { data: stats } = useAsync(fetchCommunityStats, []);
-
   return (
     <div className="min-h-screen bg-surface font-body text-on-surface flex flex-col justify-between selection:bg-secondary-container selection:text-on-secondary-container relative overflow-x-hidden">
       {/* Background Ambient Glow */}
@@ -66,7 +58,8 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             </div>
           </div>
 
-          <aside className="relative isolate flex min-h-[24rem] flex-col items-center justify-between gap-6 overflow-hidden bg-[#e8efef] px-5 py-7 sm:min-h-[30rem] sm:px-8 lg:py-10">
+          {/* Mobile: ẩn minh hoạ để form hiện trọn màn hình đầu */}
+          <aside className="relative isolate hidden lg:flex min-h-[24rem] flex-col items-center justify-between gap-6 overflow-hidden bg-[#e8efef] px-5 py-7 sm:min-h-[30rem] sm:px-8 lg:py-10">
             <img
               src={studyIllustration}
               alt=""
@@ -75,22 +68,14 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             <h2 className="max-w-full text-center font-headline text-2xl font-bold leading-tight tracking-tight text-primary sm:text-3xl">
               Học nhanh, nhớ chắc
             </h2>
-            {stats && (
-              <dl className="grid w-full max-w-md grid-cols-3 divide-x divide-primary/10 rounded-xl border border-primary/10 bg-white/80 py-3 text-center">
-                {[
-                  { label: "Người học", count: stats.learnerCount },
-                  { label: "Bộ thẻ cộng đồng", count: stats.communityDeckCount },
-                  { label: "Thẻ công khai", count: stats.publicCardCount },
-                ].map(({ label, count }) => (
-                  <div key={label} className="flex min-w-0 flex-col-reverse justify-end gap-1 px-1.5">
-                    <dt className="text-xs text-on-surface-variant">{label}</dt>
-                    <dd className="break-all font-headline text-lg font-bold tabular-nums text-primary">
-                      {count.toLocaleString("vi-VN")}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            <ul className="flex w-full max-w-md flex-col gap-2.5 rounded-xl border border-primary/10 bg-white/85 px-5 py-4">
+              {VALUE_PROPS.map((text) => (
+                <li key={text} className="flex items-start gap-2.5 text-sm text-on-surface">
+                  <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
+                  {text}
+                </li>
+              ))}
+            </ul>
           </aside>
         </div>
       </main>

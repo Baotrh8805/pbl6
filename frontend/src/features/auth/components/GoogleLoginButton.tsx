@@ -26,7 +26,8 @@ const emailOf = (credential: string): string => {
   }
 };
 
-export const GoogleLoginButton = () => {
+/** Nút Google + dải "hoặc dùng email" bên dưới; chưa cấu hình Client ID thì ẩn cả hai. */
+export const GoogleLoginButton = ({ text = "signin_with" }: { text?: "signin_with" | "signup_with" }) => {
   const ref = useRef<HTMLDivElement>(null);
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -52,7 +53,9 @@ export const GoogleLoginButton = () => {
           }
         },
       });
-      id.renderButton(ref.current, { theme: "outline", size: "large", text: "signin_with", locale: "vi", width: 320 });
+      // Google giới hạn nút tối đa 400px: rộng theo khung chứa trong giới hạn đó.
+      const width = Math.min(400, ref.current.offsetWidth || 320);
+      id.renderButton(ref.current, { theme: "outline", size: "large", text, locale: "vi", width });
     };
 
     if (window.google?.accounts) return render();
@@ -65,13 +68,21 @@ export const GoogleLoginButton = () => {
     }
     script.addEventListener("load", render);
     return () => script?.removeEventListener("load", render);
-  }, [login, navigate, location.state]);
+  }, [login, navigate, location.state, text]);
 
   if (!CLIENT_ID) return null; // chưa cấu hình -> ẩn nút, không làm vỡ trang
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div ref={ref} />
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        {/* Nút Google tối đa 400px, hẹp hơn ô nhập: căn giữa cho cân với form */}
+        <div ref={ref} className="w-full min-h-[44px] flex justify-center" />
+        {error && <p className="text-xs text-error" role="alert">{error}</p>}
+      </div>
+      <div className="flex items-center gap-3 text-xs text-on-surface-variant">
+        <span className="h-px flex-1 bg-outline-variant/50" />
+        hoặc dùng email
+        <span className="h-px flex-1 bg-outline-variant/50" />
+      </div>
     </div>
   );
 };
