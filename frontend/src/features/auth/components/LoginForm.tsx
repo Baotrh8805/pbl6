@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { useLoginForm } from "../hooks/useLoginForm";
 import { ResendVerificationAction } from "./ResendVerificationAction";
 import { AppealModal } from "./AppealModal";
+import { GoogleLoginButton } from "./GoogleLoginButton";
 
 export const LoginForm: React.FC = () => {
   const location = useLocation();
@@ -146,6 +147,11 @@ export const LoginForm: React.FC = () => {
           </Link>
         </div>
       </form>
+
+      <div className="my-4 flex items-center gap-3 text-xs text-gray-400">
+        <span className="h-px flex-1 bg-gray-200" />hoặc<span className="h-px flex-1 bg-gray-200" />
+      </div>
+      <GoogleLoginButton />
 
       {/* Ngoài <form> đăng nhập: modal có form riêng, form lồng form là HTML sai và submit sẽ nổi lên form ngoài. */}
       <AppealModal isOpen={appealOpen} onClose={() => setAppealOpen(false)} defaultEmail={failedEmail} />

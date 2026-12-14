@@ -19,6 +19,12 @@ export const authService = {
     return response.data;
   },
 
+  /** Đăng nhập / đăng ký bằng Google: gửi ID token Google trả về, nhận cặp token như login thường. */
+  async loginWithGoogle(credential: string): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>("/auth/google", { credential });
+    return response.data;
+  },
+
   /**
    * Đăng ký người dùng mới. Backend mới: JSON {message, needsVerification}; backend cũ: plain text
    * "Đăng ký tài khoản thành công!" -> parseRegisterResponse đọc cả hai. Lỗi: JSON {status, error, message}.

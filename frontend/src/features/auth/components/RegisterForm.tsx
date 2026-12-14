@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useRegisterForm } from "../hooks/useRegisterForm";
 import { ResendVerificationAction } from "./ResendVerificationAction";
+import { GoogleLoginButton } from "./GoogleLoginButton";
 
 export const RegisterForm: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -72,6 +73,7 @@ export const RegisterForm: React.FC = () => {
   }
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left" noValidate>
       {/* Success Notification */}
       {successMessage && (
@@ -198,5 +200,10 @@ export const RegisterForm: React.FC = () => {
         </Link>
       </div>
     </form>
+    <div className="my-4 flex items-center gap-3 text-xs text-gray-400">
+      <span className="h-px flex-1 bg-gray-200" />hoặc<span className="h-px flex-1 bg-gray-200" />
+    </div>
+    <GoogleLoginButton />
+    </>
   );
 };

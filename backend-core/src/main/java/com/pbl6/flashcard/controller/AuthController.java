@@ -4,6 +4,7 @@ import com.pbl6.flashcard.dto.AppealRequest;
 import com.pbl6.flashcard.dto.AuthRequest;
 import com.pbl6.flashcard.dto.AuthResponse;
 import com.pbl6.flashcard.dto.DeleteAccountRequest;
+import com.pbl6.flashcard.dto.GoogleLoginRequest;
 import com.pbl6.flashcard.dto.ForgotPasswordRequest;
 import com.pbl6.flashcard.dto.ResendVerificationRequest;
 import com.pbl6.flashcard.dto.ResetPasswordRequest;
@@ -66,6 +67,12 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse authenticateUser(@Valid @RequestBody AuthRequest loginRequest, HttpServletRequest request) {
         return authService.login(loginRequest, request.getRemoteAddr());
+    }
+
+    /** Đăng nhập / đăng ký bằng Google: body {credential} là ID token từ Google Identity Services. */
+    @PostMapping("/google")
+    public AuthResponse loginWithGoogle(@Valid @RequestBody GoogleLoginRequest body, HttpServletRequest request) {
+        return authService.loginWithGoogle(body.credential(), request.getRemoteAddr());
     }
 
     /** 200 {message, needsVerification} (hợp đồng API đợt 2 §3; trước đây là chuỗi trần). */
