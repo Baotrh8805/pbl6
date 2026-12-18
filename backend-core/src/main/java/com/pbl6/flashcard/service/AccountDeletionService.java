@@ -84,8 +84,10 @@ public class AccountDeletionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Tài khoản quản trị không tự xoá được; nhờ Super admin chuyển về người học trước.");
         }
-        if (!passwordEncoder.matches(password, u.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng!");
+        if (u.getPasswordHash() != null) {
+            if (password == null || password.isBlank() || !passwordEncoder.matches(password, u.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng!");
+            }
         }
         Long uid = u.getId();
         String oldEmail = u.getEmail();

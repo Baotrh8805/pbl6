@@ -24,13 +24,12 @@ import {
     fetchQuizResultHistory,
 } from "@/services/studyService";
 import { extractErrorMessage } from "@/services/apiClient";
-import { JLPT_LEVELS, secondsLeft } from "@/lib/deckUtils";
+import { JLPT_LEVELS } from "@/lib/deckUtils";
 import { useAsync } from "@/lib/useAsync";
 import { Ruby } from "@/lib/ja";
 import type { Deck, FolderNode, QuizResult } from "@/types/api.types";
 import type { CustomQuizItem, PagedQuizResults, TypedQuestion } from "@/types/quiz.types";
 
-const SECONDS_PER_Q = 30;
 const FOLDER_ALL = "__all__";
 const FOLDER_NONE = "__none__";
 const FOLDER_SHARED = "__shared__";
@@ -52,12 +51,6 @@ const formatDurationShort = (seconds: number | null | undefined): string => {
     const secs = Math.floor(seconds % 60);
     if (mins > 0) return `${mins}p ${String(secs).padStart(2, "0")}s`;
     return `${secs}s`;
-};
-
-const formatQuizTimeSetting = (timeLimitSeconds: number | null, questionCount: number): string => {
-    const sec = timeLimitSeconds ?? questionCount * SECONDS_PER_Q;
-    const mins = Math.ceil(sec / 60);
-    return timeLimitSeconds ? `${mins} phút` : `~${mins} phút`;
 };
 
 const QuizRoomSkeleton: React.FC = () => (
@@ -884,9 +877,6 @@ export const QuizRoomPage: React.FC = () => {
                     ) : (
                         <ul className="grid gap-5 sm:grid-cols-2">
                             {filteredDecks.map((deck: Deck) => {
-                                const qCount = Math.min(10, deck.cards.length);
-                                const durSec = secondsLeft(qCount * SECONDS_PER_Q * 1000, 0);
-                                const durMin = Math.ceil(durSec / 60);
                                 const previewKey = `deck:${deck.id}`;
                                 const folderName = deck.folderId ? folderMap.get(deck.folderId)?.title : null;
 

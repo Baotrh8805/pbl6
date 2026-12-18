@@ -16,6 +16,7 @@ export const apiClient = axios.create({
   baseURL: "/api",
   headers: {
     "Content-Type": "application/json",
+    "ngrok-skip-browser-warning": "1",
   },
   timeout: 15000,
 });

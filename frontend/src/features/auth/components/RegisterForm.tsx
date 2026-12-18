@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useRegisterForm } from "../hooks/useRegisterForm";
 import { ResendVerificationAction } from "./ResendVerificationAction";
+import { GoogleLoginButton } from "./GoogleLoginButton";
 
 export const RegisterForm: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -186,6 +187,9 @@ export const RegisterForm: React.FC = () => {
           Hoàn tất tạo tài khoản
         </Button>
       </div>
+
+      {/* Google Signup đặt bên dưới nút Đăng ký */}
+      <GoogleLoginButton text="signup_with" />
 
       {/* Switch to Login */}
       <div className="pt-4 text-center text-xs text-on-surface-variant border-t border-outline-variant/30">
