@@ -43,6 +43,45 @@ const cardPeriodOptions = [
 ] as const satisfies readonly FilterOption[];
 type CardPeriod = (typeof cardPeriodOptions)[number]["value"];
 
+/** Hiển thị text tối đa 2 dòng; nếu bị tràn thì hiện nút "Xem hết" / "Rút gọn". */
+const ExpandableText: React.FC<{
+    text: string;
+    as?: "h1" | "p";
+    className?: string;
+}> = ({ text, as: Tag = "p", className = "" }) => {
+    const [expanded, setExpanded] = useState(false);
+    const [isOverflowing, setIsOverflowing] = useState(false);
+    const textRef = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
+
+    useEffect(() => {
+        const el = textRef.current;
+        if (!el || expanded) return;
+        const checkOverflow = () => {
+            setIsOverflowing(el.scrollHeight > el.clientHeight + 2);
+        };
+        checkOverflow();
+        window.addEventListener("resize", checkOverflow);
+        return () => window.removeEventListener("resize", checkOverflow);
+    }, [text, expanded]);
+
+    return (
+        <div>
+            <Tag ref={textRef} className={`${className} ${expanded ? "" : "line-clamp-2"}`}>
+                {text}
+            </Tag>
+            {(isOverflowing || expanded) && (
+                <button
+                    type="button"
+                    onClick={() => setExpanded((prev) => !prev)}
+                    className="mt-1 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                >
+                    {expanded ? "Rút gọn" : "... xem hết"}
+                </button>
+            )}
+        </div>
+    );
+};
+
 const LEVEL_BADGES: Record<string, string> = {
   N5: "bg-blue-100 text-blue-900 border-blue-300",
   N4: "bg-emerald-100 text-emerald-900 border-emerald-300",
@@ -382,14 +421,18 @@ export const DeckDetailPage: React.FC = () => {
                         )}
                     </div>
 
-                    <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight break-words">
-                        {deck.title}
-                    </h1>
+                    <ExpandableText
+                        as="h1"
+                        text={deck.title}
+                        className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight break-words"
+                    />
 
                     {deck.description && (
-                        <p className="text-sm text-slate-600 max-w-2xl leading-relaxed break-words">
-                            {deck.description}
-                        </p>
+                        <ExpandableText
+                            as="p"
+                            text={deck.description}
+                            className="text-sm text-slate-600 max-w-2xl leading-relaxed break-words"
+                        />
                     )}
 
                     <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-semibold text-slate-700">
@@ -413,7 +456,7 @@ export const DeckDetailPage: React.FC = () => {
                 </div>
 
                 {/* Hero Actions Toolbar: Giữ gọn các nút học chính, còn lại đưa vào menu ... */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
                     {deck.cards.length > 0 && (
                         <>
                             {dueCount > 0 ? (

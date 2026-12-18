@@ -76,7 +76,7 @@ export const LibraryDeckCard: React.FC<LibraryDeckCardProps> = ({ deck, onPrevie
 
       {/* Tác giả & nút thao tác */}
       <div className="pt-4 mt-2 space-y-3 border-t border-surface-container-high/40">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-on-surface-variant">
+        <div className="flex items-center justify-between gap-2 text-xs text-on-surface-variant">
           <div className="flex items-center gap-1.5 min-w-0">
             <span
               aria-hidden="true"
@@ -84,9 +84,9 @@ export const LibraryDeckCard: React.FC<LibraryDeckCardProps> = ({ deck, onPrevie
             >
               {initials(deck.authorName)}
             </span>
-            <span className="font-medium text-on-surface truncate max-w-[110px]">{deck.authorName}</span>
+            <span className="font-medium text-on-surface truncate">{deck.authorName}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
             <span className="flex items-center gap-1">
               <span
                 aria-hidden="true"

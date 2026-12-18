@@ -721,10 +721,12 @@ export const QuizRoomPage: React.FC = () => {
                                                         <span className="material-symbols-outlined text-[15px] text-slate-400">help</span>
                                                         {quiz.questionCount} câu
                                                     </span>
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <span className="material-symbols-outlined text-[15px] text-slate-400">timer</span>
-                                                        {formatQuizTimeSetting(quiz.timeLimitSeconds, quiz.questionCount)}
-                                                    </span>
+                                                    {quiz.timeLimitSeconds && (
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <span className="material-symbols-outlined text-[15px] text-slate-400">timer</span>
+                                                            {Math.ceil(quiz.timeLimitSeconds / 60)} phút
+                                                        </span>
+                                                    )}
                                                 </div>
 
                                                 {quiz.myAttemptCount > 0 ? (
@@ -909,10 +911,6 @@ export const QuizRoomPage: React.FC = () => {
                                                     <span className="flex items-center gap-1">
                                                         <span aria-hidden="true" className="material-symbols-outlined text-[15px]">style</span>
                                                         {deck.cards.length} thẻ
-                                                    </span>
-                                                    <span className="flex items-center gap-1">
-                                                        <span aria-hidden="true" className="material-symbols-outlined text-[15px]">timer</span>
-                                                        ~{durMin} phút ({durSec}s)
                                                     </span>
                                                 </div>
                                             </div>
