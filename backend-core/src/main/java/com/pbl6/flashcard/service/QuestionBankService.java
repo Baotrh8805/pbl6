@@ -146,6 +146,13 @@ public class QuestionBankService {
             return load(deck != null ? deck.getId() : null, types);
         }
         if (resolvedCards == null || resolvedCards.isEmpty()) return Map.of();
+        return loadForCards(resolvedCards, types);
+    }
+
+    /** Nạp ngân hàng câu hỏi theo danh sách thẻ gộp từ nhiều bộ thẻ (dùng cho CustomQuiz và bộ thẻ tham chiếu). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<String, List<QuizService.BankEntry>> loadForCards(List<Flashcard> resolvedCards, Collection<String> types) {
+        if (resolvedCards == null || resolvedCards.isEmpty()) return Map.of();
         Set<String> kinds = new HashSet<>();
         kinds.add(QuizService.kind(QuizService.MEANING));
         for (String t : types) kinds.add(QuizService.kind(t));
@@ -184,6 +191,26 @@ public class QuestionBankService {
             }
         }
         return persist(deck.getId(), originDeckByCardId, built);
+    }
+
+    /** Lưu ngân hàng cho tập thẻ gộp từ nhiều bộ thẻ (mỗi câu hỏi ghi về đúng deck_id gốc của thẻ đó). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<QuizService.Item> persistForCards(List<Flashcard> resolvedCards, List<QuizService.Built> built) {
+        if (built == null || built.isEmpty()) return List.of();
+        Map<String, String> originDeckByCardId = new HashMap<>();
+        String fallbackDeckId = null;
+        if (resolvedCards != null) {
+            for (Flashcard c : resolvedCards) {
+                if (c.getDeck() != null && c.getDeck().getId() != null) {
+                    originDeckByCardId.putIfAbsent(c.getId(), c.getDeck().getId());
+                    if (fallbackDeckId == null) fallbackDeckId = c.getDeck().getId();
+                }
+            }
+        }
+        if (fallbackDeckId == null) {
+            return built.stream().map(QuizService.Built::item).toList();
+        }
+        return persist(fallbackDeckId, originDeckByCardId, built);
     }
 
     private List<QuizService.Item> persist(String fallbackDeckId, Map<String, String> originDeckByCardId, List<QuizService.Built> built) {

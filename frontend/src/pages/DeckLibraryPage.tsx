@@ -6,7 +6,6 @@ import { useAsync } from "@/lib/useAsync";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { SaveToFolderModal } from "@/features/decks/components/SaveToFolderModal";
 import { LibraryHeader, SaveSuccessToast } from "@/features/library/components/LibraryHeader";
-import { FeaturedDeckHero } from "@/features/library/components/FeaturedDeckHero";
 import { LibraryFilterBar } from "@/features/library/components/LibraryFilterBar";
 import { LibraryDeckGrid, LibraryDeckSkeletonGrid } from "@/features/library/components/LibraryDeckGrid";
 import { LibraryPreviewModal } from "@/features/library/components/LibraryPreviewModal";
@@ -55,13 +54,11 @@ export const DeckLibraryPage: React.FC = () => {
       fetchLibrary({
         q: filters.q.trim(),
         level: filters.level,
-        category: filters.category,
-        tab: filters.tab,
         sort: filters.sort,
         page: filters.page,
         size: PAGE_SIZE,
       }),
-    [filters.q.trim(), filters.level, filters.category, filters.tab, filters.sort, filters.page, reloadKey]
+    [filters.q.trim(), filters.level, filters.sort, filters.page, reloadKey]
   );
 
   const [lastPage, setLastPage] = useState<LibraryPage | undefined>();
@@ -74,6 +71,18 @@ export const DeckLibraryPage: React.FC = () => {
 
   // Modal & toast
   const [previewDeck, setPreviewDeck] = useState<LibraryDeck | null>(null);
+
+  // Học xong bấm Thoát quay về /library?…&deck=<id> (libraryStudyUrl): mở lại chi tiết bộ thẻ đó rồi bỏ tham số khỏi URL.
+  // shortcut: chỉ tìm trong trang kết quả vừa tải (bộ lọc giữ nguyên nên thường có), lệch trang thì không mở; cần thì thêm API lấy 1 bộ.
+  const reopenId = params.get("deck");
+  const reopenDeck = reopenId && data ? data.items.find((d) => d.id === reopenId) : undefined;
+  if (reopenDeck && previewDeck?.id !== reopenDeck.id) setPreviewDeck(reopenDeck);
+  useEffect(() => {
+    if (!reopenId || !data) return;
+    const next = new URLSearchParams(params);
+    next.delete("deck");
+    setParams(next, { replace: true });
+  }, [reopenId, data, params, setParams]);
   const [savingDeck, setSavingDeck] = useState<LibraryDeck | null>(null);
   const [successToast, setSuccessToast] = useState<{
     message: string;
@@ -132,29 +141,15 @@ export const DeckLibraryPage: React.FC = () => {
         />
       )}
 
-      <LibraryHeader deckCount={view?.allCount ?? null} />
-
-      {view?.featured && (
-        <FeaturedDeckHero
-          deck={withRating(view.featured.deck)}
-          sampleCard={view.featured.sampleCard}
-          onPreview={setPreviewDeck}
-          onSave={setSavingDeck}
-        />
-      )}
+      <LibraryHeader />
 
       <LibraryFilterBar
         searchTerm={searchTerm}
         onSearchChange={(value) => setTyped({ base: filtersKey, value })}
-        selectedTab={filters.tab}
-        onTabChange={(tab) => update({ tab })}
-        totalCount={view?.allCount ?? 0}
         selectedLevel={filters.level}
         onLevelChange={(level) => update({ level })}
         sortOption={filters.sort}
         onSortChange={(sort) => update({ sort })}
-        selectedCategory={filters.category}
-        onCategoryChange={(category) => update({ category })}
       />
 
       {error ? (

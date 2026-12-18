@@ -107,7 +107,7 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
     try {
       for (const deck of decksToMove) {
         if (deck.access === "owner") {
-          await moveDeckToFolder(deck, targetFolder.id);
+          await moveDeckToFolder(deck.id, targetFolder.id);
         } else {
           // Bộ thẻ được chia sẻ: thư mục là của chủ bộ thẻ -> nhân bản vào thư mục
           await cloneDeck(deck.id, targetFolder.id);

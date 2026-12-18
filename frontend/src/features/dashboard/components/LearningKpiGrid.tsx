@@ -51,22 +51,11 @@ export const LearningKpiGrid: React.FC<LearningKpiGridProps> = ({
     <section className="flex flex-col gap-4">
       {/* Greeting Header */}
       <div className="flex flex-wrap items-baseline justify-between gap-3 pb-2 border-b border-slate-200/80">
-        <div>
+
           <h1 className="font-headline text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
             {greeting}, {displayName}!
           </h1>
-          <p className="text-sm md:text-base text-slate-600 mt-1">
-            Hôm nay mục tiêu là{" "}
-            <strong className="text-slate-900 font-semibold">
-              {metrics.dailyGoalWords} thẻ mới
-            </strong>{" "}
-            &amp; ôn tập vững vàng kiến thức{" "}
-            <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold text-xs">
-              JLPT {currentLevel}
-            </span>.
-          </p>
-        </div>
-
+          
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"

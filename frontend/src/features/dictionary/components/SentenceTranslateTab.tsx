@@ -125,7 +125,6 @@ export const SentenceTranslateTab: React.FC<{
       {trimmed && !text && looksLikeSentence(trimmed) && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary/5 border border-primary/20 px-4 py-3 text-body-sm">
           <span aria-hidden="true" className="material-symbols-outlined text-primary">lightbulb</span>
-          <span className="flex-1 min-w-0">Bấm Dịch để dịch và phân tích từng cụm từ trong câu này.</span>
           <Button type="button" size="sm" variant="primary" onClick={submit}>Dịch câu này</Button>
         </div>
       )}

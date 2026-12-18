@@ -35,9 +35,9 @@ interface ChapterTimelineProps {
 
 const STATE_TONE: Record<LearningPathChapterState, string> = {
   locked: "bg-slate-100 text-slate-600 border border-slate-200",
-  current: "bg-blue-600 text-white shadow-xs",
+  current: "bg-primary text-on-primary shadow-xs",
   open: "bg-blue-50 text-blue-700 border border-blue-200",
-  review: "bg-amber-50 text-amber-800 border border-amber-200",
+  review: "bg-emerald-50 text-emerald-800 border border-emerald-200",
   passed: "bg-emerald-50 text-emerald-800 border border-emerald-200",
   empty: "bg-slate-100 text-slate-500 border border-slate-200",
 };
@@ -98,7 +98,7 @@ export const ChapterTimeline: React.FC<ChapterTimelineProps> = ({
                   passed
                     ? "bg-emerald-600 text-white ring-4 ring-emerald-100"
                     : current
-                      ? "bg-blue-600 text-white ring-4 ring-blue-100"
+                      ? "bg-primary text-on-primary ring-4 ring-primary/10"
                       : "bg-slate-200 text-slate-600"
                 }`}
               >
@@ -106,9 +106,9 @@ export const ChapterTimeline: React.FC<ChapterTimelineProps> = ({
               </span>
 
               <div
-                className={`p-5 rounded-2xl bg-white border flex flex-col gap-3 transition-all ${
+                className={`p-4 rounded-2xl bg-white border flex flex-col gap-2.5 transition-all ${
                   current
-                    ? "border-2 border-blue-500 shadow-sm ring-4 ring-blue-50/60"
+                    ? "border-primary/60 shadow-sm"
                     : "border-slate-200/90 shadow-xs"
                 } ${state === "locked" ? "opacity-90" : ""}`}
               >
@@ -122,7 +122,7 @@ export const ChapterTimeline: React.FC<ChapterTimelineProps> = ({
                     </span>
                   )}
                   {learnedPct != null && (
-                    <span className="ml-auto text-xs font-bold text-blue-600">{learnedPct}% đã học</span>
+                    <span className="ml-auto text-xs font-bold text-primary tabular-nums">{learnedPct}% đã học</span>
                   )}
                 </div>
                 <h3 className="text-base font-bold text-slate-900 break-words">{ch.title}</h3>
@@ -185,7 +185,7 @@ export const ChapterTimeline: React.FC<ChapterTimelineProps> = ({
                       {canStudy && (
                         <Link
                           to={sessionUrl(path.id, "chapter", ch.id)}
-                          className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95"
+                          className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-95"
                         >
                           Học chương
                         </Link>

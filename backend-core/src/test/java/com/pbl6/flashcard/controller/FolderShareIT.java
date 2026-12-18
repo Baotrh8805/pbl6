@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.pbl6.flashcard.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -13,6 +14,50 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** "Bộ thẻ của tôi" tách khỏi Thư viện; chia sẻ thư mục = quyền xem & học mọi bộ thẻ trong cây con. */
 class FolderShareIT extends IntegrationTest {
+
+    @Test
+    void moving_a_deck_updates_folder_access_without_replacing_cards_or_direct_shares() throws Exception {
+        String owner = newUser();
+        String editorEmail = newEmail();
+        String editor = newUser(editorEmail);
+        String folderViewerEmail = newEmail();
+        String folderViewer = newUser(folderViewerEmail);
+        String parent = read(call(post("/api/folders"), owner, Map.of("title", "Chung"))).get("id").asText();
+        String child = read(call(post("/api/folders"), owner, Map.of("title", "Con", "parentId", parent))).get("id").asText();
+        String privateFolder = read(call(post("/api/folders"), owner, Map.of("title", "Riêng"))).get("id").asText();
+        String foreignFolder = read(call(post("/api/folders"), editor, Map.of("title", "Của người sửa"))).get("id").asText();
+        JsonNode deck = read(call(post("/api/decks"), owner, Map.of(
+                "title", "N2", "description", "Ngữ pháp", "level", "N2", "folderId", privateFolder,
+                "cards", List.of(Map.of("term", "猫", "meaning", "mèo")))).andExpect(status().isCreated()));
+        String url = "/api/decks/" + deck.get("id").asText();
+        String cardId = deck.get("cards").get(0).get("id").asText();
+        call(post("/api/reviews"), owner, Map.of("cardId", cardId, "grade", "good")).andExpect(status().isOk());
+        call(put(url + "/shares"), owner, Map.of("email", editorEmail, "permission", "EDITOR")).andExpect(status().isOk());
+        call(put("/api/folders/" + parent + "/shares"), owner, Map.of("email", folderViewerEmail)).andExpect(status().isOk());
+
+        call(put(url + "/folder"), editor, Map.of("folderId", child)).andExpect(status().isForbidden());
+        call(put(url + "/folder"), owner, Map.of("folderId", foreignFolder)).andExpect(status().isBadRequest());
+        call(put(url + "/folder"), owner, Map.of()).andExpect(status().isBadRequest());
+        call(get(url), folderViewer, null).andExpect(status().isNotFound());
+
+        call(put(url + "/folder"), owner, Map.of("folderId", child)).andExpect(status().isNoContent());
+        call(put(url + "/folder"), owner, Map.of("folderId", child)).andExpect(status().isNoContent());
+        assertTrue(read(call(get("/api/decks").param("folderId", privateFolder), owner, null)).isEmpty());
+        JsonNode moved = read(call(get("/api/decks").param("folderId", child), owner, null)).get(0);
+        assertEquals(deck.get("id"), moved.get("id"));
+        assertEquals(deck.get("title"), moved.get("title"));
+        assertEquals(deck.get("description"), moved.get("description"));
+        assertEquals(cardId, moved.get("cards").get(0).get("id").asText());
+        call(get(url), folderViewer, null).andExpect(status().isOk());
+
+        call(put(url + "/folder"), owner, Collections.singletonMap("folderId", null)).andExpect(status().isNoContent());
+        call(delete("/api/folders/" + child), owner, null).andExpect(status().isNoContent());
+        call(put(url + "/folder"), owner, Map.of("folderId", child)).andExpect(status().isBadRequest());
+        assertTrue(read(call(get(url), owner, null)).get("folderId").isNull());
+        call(get(url), folderViewer, null).andExpect(status().isNotFound());
+        assertEquals("editor", read(call(get(url), editor, null)).get("access").asText());
+        assertEquals(cardId, read(call(get("/api/reviews"), owner, null)).get(0).get("cardId").asText());
+    }
 
     @Test
     void personal_deck_list_excludes_other_peoples_public_decks_but_keeps_saved_copies() throws Exception {

@@ -34,6 +34,8 @@ export interface UserProfile {
   emailVerified?: boolean;
   /** V38: mốc thời gian hết bị khoá tính năng bình luận / đánh giá (ISO string); null nếu bình thường. */
   commentLockedUntil?: string | null;
+  /** Tài khoản đã có mật khẩu chưa (false với tài khoản tạo bằng Google chưa thiết lập mật khẩu). */
+  hasPassword?: boolean;
 }
 
 /** POST /auth/verify-email -> 200 {message, email}: email để điền sẵn ở trang đăng nhập. */

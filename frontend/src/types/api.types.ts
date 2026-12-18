@@ -269,6 +269,9 @@ export interface QuizAttemptState {
     expiresAt: string | null; // ISO
     serverNow: string; // ISO
     questions: QuizQuestionState[];
+    customQuizId?: string | null;
+    quizTitle?: string | null;
+    durationSeconds?: number | null;
 }
 
 /** QuizAttemptDtos.AnswerResponse */
@@ -286,16 +289,20 @@ export interface QuizGrade {
     expired?: boolean;
 }
 
-/** model.QuizResult (10 kết quả gần nhất). */
+/** model.QuizResult (10 kết quả gần nhất hoặc phân trang lịch sử). */
 export interface QuizResult {
-    deckId: string;
-    /** QuizResultRepository.View: có sẵn tên, kể cả bộ thẻ Thư viện không nằm trong "Bộ thẻ của tôi". */
+    deckId: string | null;
+    /** QuizResultRepository.View: có sẵn tên (bộ thẻ hoặc bài kiểm tra riêng). */
     deckTitle?: string;
     score: number;
     total: number;
     /** Bản ghi cũ không có mode: coi là exam. */
     mode?: QuizMode;
     createdAt: string; // ISO
+    attemptId?: string | null;
+    customQuizId?: string | null;
+    targetType?: "deck" | "custom";
+    durationSeconds?: number | null;
 }
 
 // ===== Bóc tách tài liệu -> flashcard (ExtractionController, /api/extractions) =====

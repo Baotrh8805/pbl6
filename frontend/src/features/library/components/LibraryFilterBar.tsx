@@ -1,15 +1,12 @@
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import React, { useEffect } from "react";
 import {
-  CATEGORIES,
   LEVELS,
   SORT_OPTIONS,
-  categoryShortLabel,
   getLevelBadgeClass,
   isSearchShortcut,
   isSortOption,
   searchShortcutLabel,
-  type LibraryTab,
   type SortOption,
 } from "./libraryOptions";
 
@@ -44,49 +41,31 @@ const SearchShortcut: React.FC<{ targetId: string }> = ({ targetId }) => {
 interface LibraryFilterBarProps {
   searchTerm: string;
   onSearchChange: (value: string) => void;
-  selectedTab: LibraryTab;
-  onTabChange: (tab: LibraryTab) => void;
-  totalCount: number;
   selectedLevel: string;
   onLevelChange: (level: string) => void;
   sortOption: SortOption;
   onSortChange: (sort: SortOption) => void;
-  selectedCategory: string;
-  onCategoryChange: (category: string) => void;
 }
 
-const tabClass = (active: boolean) =>
-  `px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all duration-150 cursor-pointer ${
-    active
-      ? "bg-primary text-on-primary font-bold shadow-xs"
-      : "bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
-  }`;
-
-// Thanh tìm kiếm + lọc phân tầng gọn gàng.
+// Thanh tìm kiếm + lọc tối giản: từ khoá, cấp độ JLPT, sắp xếp.
 export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
   searchTerm,
   onSearchChange,
-  selectedTab,
-  onTabChange,
-  totalCount,
   selectedLevel,
   onLevelChange,
   sortOption,
   onSortChange,
-  selectedCategory,
-  onCategoryChange,
 }) => {
-  const hasActiveFilters = !!selectedLevel || (!!selectedCategory && selectedCategory !== "all") || !!searchTerm.trim();
+  const hasActiveFilters = !!selectedLevel || !!searchTerm.trim();
 
   const clearAllFilters = () => {
     onSearchChange("");
     onLevelChange("");
-    onCategoryChange("all");
   };
 
   return (
     <div className="flex flex-col gap-3 bg-surface-container-lowest p-3.5 sm:p-4 rounded-2xl shadow-xs border border-surface-container-high/60">
-      {/* Hàng 1: Ô tìm kiếm kết hợp tab phân đoạn */}
+      {/* Hàng 1: Ô tìm kiếm */}
       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1">
           <label htmlFor="library-search" className="sr-only">
@@ -120,48 +99,9 @@ export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
             )}
           </div>
         </div>
-
-        {/* Tab phân đoạn */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none shrink-0">
-          <button
-            type="button"
-            aria-pressed={selectedTab === "all"}
-            onClick={() => onTabChange("all")}
-            className={tabClass(selectedTab === "all")}
-          >
-            Tất cả ({totalCount})
-          </button>
-          <button
-            type="button"
-            aria-pressed={selectedTab === "popular"}
-            onClick={() => onTabChange("popular")}
-            title="Điểm trung bình từ 4,5 sao và có ít nhất 3 lượt đánh giá"
-            className={`inline-flex items-center gap-1 ${tabClass(selectedTab === "popular")}`}
-          >
-            <span>Phổ biến</span>
-            <span aria-hidden="true">🔥</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={selectedTab === "official"}
-            onClick={() => onTabChange("official")}
-            className={`inline-flex items-center gap-1 ${tabClass(selectedTab === "official")}`}
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[15px]">verified</span>
-            Chính thức
-          </button>
-          <button
-            type="button"
-            aria-pressed={selectedTab === "community"}
-            onClick={() => onTabChange("community")}
-            className={tabClass(selectedTab === "community")}
-          >
-            Cộng đồng
-          </button>
-        </div>
       </div>
 
-      {/* Hàng 2: Trình độ JLPT + Chủ đề + Sắp xếp */}
+      {/* Hàng 2: Trình độ JLPT + Sắp xếp */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2 border-t border-surface-container-high/40">
         <div className="flex flex-wrap items-center gap-2">
           {/* Lọc Trình độ JLPT */}
@@ -199,27 +139,6 @@ export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
                 {lvl}
               </button>
             ))}
-          </div>
-
-          <div className="hidden sm:block h-3.5 w-[1px] bg-surface-container-high mx-1" />
-
-          {/* Lọc Chủ đề dropdown */}
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="library-category-select" className="text-[11px] text-on-surface-variant uppercase tracking-wider font-semibold">
-              Chủ đề:
-            </label>
-            <SelectDropdown
-              id="library-category-select"
-              value={selectedCategory || "all"}
-              onValueChange={(nextValue) => onCategoryChange(nextValue)}
-              className="bg-surface-container-low px-2.5 py-1 rounded-lg text-on-surface font-label-md text-xs cursor-pointer hover:bg-surface-container border border-surface-container-high/40 outline-none transition-colors"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.label}
-                </option>
-              ))}
-            </SelectDropdown>
           </div>
         </div>
 
@@ -270,19 +189,6 @@ export const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
                 onClick={() => onLevelChange("")}
                 className="hover:text-error cursor-pointer"
                 aria-label="Bỏ lọc trình độ"
-              >
-                ×
-              </button>
-            </span>
-          )}
-          {selectedCategory && selectedCategory !== "all" && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-              Chủ đề: {categoryShortLabel(selectedCategory) ?? selectedCategory}
-              <button
-                type="button"
-                onClick={() => onCategoryChange("all")}
-                className="hover:text-error cursor-pointer"
-                aria-label="Bỏ lọc chủ đề"
               >
                 ×
               </button>

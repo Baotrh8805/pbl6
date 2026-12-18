@@ -12,7 +12,6 @@ interface LearningSettingsModalProps {
   onClose: () => void;
   settings: LearningSettings;
   currentLevel: string;
-  displayName: string;
   onSave: (settings: LearningSettings, newLevel: string) => Promise<void>;
 }
 
@@ -20,7 +19,6 @@ interface LearningSettingsModalProps {
 export const LearningSettingsModal: React.FC<LearningSettingsModalProps> = ({
   isOpen,
   onClose,
-  displayName,
   ...formProps
 }) => {
   const formId = useId();
@@ -31,7 +29,6 @@ export const LearningSettingsModal: React.FC<LearningSettingsModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Mục tiêu học tập"
-      subtitle={`Tài khoản ${displayName}`}
       icon="tune"
       size="lg"
       closeOnBackdrop={!saving}
@@ -52,7 +49,7 @@ export const LearningSettingsModal: React.FC<LearningSettingsModalProps> = ({
   );
 };
 
-interface SettingsFormProps extends Omit<LearningSettingsModalProps, "isOpen" | "displayName"> {
+interface SettingsFormProps extends Omit<LearningSettingsModalProps, "isOpen"> {
   formId: string;
   onSavingChange: (saving: boolean) => void;
 }

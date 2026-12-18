@@ -278,7 +278,6 @@ export const AppLayout: React.FC = () => {
                 onClose={() => setEditMetricsOpen(false)}
                 settings={settings}
                 currentLevel={currentLevel}
-                displayName={displayName}
                 onSave={handleSaveSettings}
             />
 

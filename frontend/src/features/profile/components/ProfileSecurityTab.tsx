@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SectionCard, StatusMessage, type Status } from "./ProfileUi";
 import { useDialog } from "@/components/ui/dialogContext";
-import { PASSWORD_MIN, passwordChangeError, PASSWORD_HINT } from "@/lib/passwordRules";
+import { PASSWORD_MIN, passwordChangeError, passwordPolicyError, PASSWORD_HINT } from "@/lib/passwordRules";
 
 export const ProfileSecurityTab: React.FC = () => {
-    const { login, logout, userEmail } = useAuth();
+    const { login, logout, userEmail, userProfile, refreshProfile } = useAuth();
+    const hasPassword = userProfile?.hasPassword !== false;
     const dialog = useDialog();
     const [deletePw, setDeletePw] = useState("");
     const [showPw, setShowPw] = useState(false);
@@ -26,7 +27,9 @@ export const ProfileSecurityTab: React.FC = () => {
         const confirm = String(data.get("confirmPassword") ?? "");
 
         // Chặn lỗi hiển nhiên ở client; mật khẩu hiện tại vẫn do server xác minh.
-        const clientError = passwordChangeError(current, next, confirm);
+        const clientError = hasPassword
+            ? passwordChangeError(current, next, confirm)
+            : passwordPolicyError(next) ?? (next !== confirm ? "Mật khẩu xác nhận không khớp." : null);
         if (clientError) {
             setStatus({ type: "error", text: clientError });
             return;
@@ -38,9 +41,15 @@ export const ProfileSecurityTab: React.FC = () => {
             const { accessToken, refreshToken } = await authService.changePassword(current, next);
             // Token cũ (mọi thiết bị) đã bị thu hồi ở server -> dùng cặp token mới để không bị đăng xuất
             login(accessToken, refreshToken);
+            if (!hasPassword) {
+                await refreshProfile();
+            }
             form.reset();
             setShowPw(false);
-            setStatus({ type: "success", text: "Đổi mật khẩu thành công." });
+            setStatus({
+                type: "success",
+                text: hasPassword ? "Đổi mật khẩu thành công." : "Thiết lập mật khẩu thành công. Từ giờ bạn có thể đăng nhập bằng email và mật khẩu.",
+            });
         } catch (err) {
             setStatus({ type: "error", text: extractErrorMessage(err) });
         } finally {
@@ -81,20 +90,26 @@ export const ProfileSecurityTab: React.FC = () => {
     return (
         <div className="grid gap-space-lg lg:grid-cols-[3fr_2fr] items-start">
             <SectionCard
-                title="Đổi mật khẩu"
-                description="Sau khi đổi, các thiết bị khác sẽ phải đăng nhập lại; phiên này vẫn giữ nguyên."
+                title={hasPassword ? "Đổi mật khẩu" : "Thiết lập mật khẩu"}
+                description={
+                    hasPassword
+                        ? "Sau khi đổi, các thiết bị khác sẽ phải đăng nhập lại; phiên này vẫn giữ nguyên."
+                        : "Tài khoản của bạn đang đăng nhập bằng Google và chưa có mật khẩu. Tạo mật khẩu để đăng nhập thêm bằng email."
+                }
             >
                 <form onSubmit={changePassword} className="flex flex-col gap-space-md" noValidate>
                     {/* Trình quản lý mật khẩu cần biết tài khoản nào đang đổi mật khẩu. */}
                     <input type="text" name="username" autoComplete="username" value={userEmail ?? ""} readOnly hidden />
-                    <Input
-                        name="currentPassword"
-                        label="Mật khẩu hiện tại"
-                        type={type}
-                        required
-                        autoComplete="current-password"
-                        rightAction={toggle}
-                    />
+                    {hasPassword && (
+                        <Input
+                            name="currentPassword"
+                            label="Mật khẩu hiện tại"
+                            type={type}
+                            required
+                            autoComplete="current-password"
+                            rightAction={toggle}
+                        />
+                    )}
                     <Input
                         name="newPassword"
                         label="Mật khẩu mới"
@@ -103,6 +118,7 @@ export const ProfileSecurityTab: React.FC = () => {
                         minLength={PASSWORD_MIN}
                         autoComplete="new-password"
                         helperText={PASSWORD_HINT}
+                        rightAction={!hasPassword ? toggle : undefined}
                     />
                     <Input
                         name="confirmPassword"
@@ -113,7 +129,7 @@ export const ProfileSecurityTab: React.FC = () => {
                     />
                     <StatusMessage status={status} />
                     <Button type="submit" className="self-start" isLoading={saving}>
-                        Đổi mật khẩu
+                        {hasPassword ? "Đổi mật khẩu" : "Thiết lập mật khẩu"}
                     </Button>
                 </form>
             </SectionCard>
@@ -154,17 +170,19 @@ export const ProfileSecurityTab: React.FC = () => {
                     </p>
                 </div>
                 <form onSubmit={deleteAccount} className="flex flex-col sm:flex-row sm:items-end gap-space-md" noValidate>
-                    <Input
-                        name="deletePassword"
-                        label="Nhập mật khẩu để xác nhận"
-                        type="password"
-                        required
-                        autoComplete="current-password"
-                        value={deletePw}
-                        onChange={(ev) => setDeletePw(ev.target.value)}
-                        className="sm:w-72"
-                    />
-                    <Button type="submit" variant="danger" disabled={!deletePw} className="self-start">
+                    {hasPassword && (
+                        <Input
+                            name="deletePassword"
+                            label="Nhập mật khẩu để xác nhận"
+                            type="password"
+                            required
+                            autoComplete="current-password"
+                            value={deletePw}
+                            onChange={(ev) => setDeletePw(ev.target.value)}
+                            className="sm:w-72"
+                        />
+                    )}
+                    <Button type="submit" variant="danger" disabled={hasPassword && !deletePw} className="self-start">
                         Xoá tài khoản của tôi
                     </Button>
                 </form>

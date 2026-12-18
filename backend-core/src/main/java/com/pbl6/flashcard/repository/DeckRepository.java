@@ -159,13 +159,13 @@ public interface DeckRepository extends JpaRepository<Deck, String> {
      * Tìm (q đã lower-case, rỗng = bỏ qua), lọc, sắp xếp và phân trang ở DB. Tham số rỗng = không lọc.
      * tab: all | popular (điểm TB >= 4.5 và >= POPULAR_MIN_RATINGS lượt) | official | community | featured.
      * Lượt tải = số NGƯỜI đã lưu (count DISTINCT owner): bản trùng cũ trước khi chặn lưu trùng không đếm hai lần.
-     * sort: downloads | rating | cards; hoà thì theo lượt tải rồi tiêu đề (thứ tự ổn định giữa các trang).
+     * sort: newest | downloads | rating | cards; hoà thì theo lượt tải rồi tiêu đề (thứ tự ổn định giữa các trang).
      */
     @Query(value = """
             SELECT * FROM (
                 SELECT d.id AS "id", d.title AS "title", d.level AS "level", d.description AS "description",
                        d.category AS "category", d.is_official AS "official", d.is_featured AS "featured",
-                       d.owner_id AS "ownerId", coalesce(u.full_name, u.email) AS "authorName",
+                       d.owner_id AS "ownerId", coalesce(u.full_name, u.email) AS "authorName", d.created_at AS "createdAt",
                        (SELECT count(*) FROM flashcards f WHERE f.deck_id = d.id) AS "cardsCount",
                        (SELECT count(DISTINCT c.owner_id) FROM decks c WHERE c.source_deck_id = d.id) AS "downloadsCount",
                        (SELECT count(*) FROM quiz_results q WHERE q.deck_id = d.id) AS "quizCount",
@@ -185,7 +185,8 @@ public interface DeckRepository extends JpaRepository<Deck, String> {
               AND (:tab <> 'community' OR NOT x."official")
               AND (:tab <> 'featured' OR x."featured")
               AND (:tab <> 'popular' OR (x."rating" >= 4.5 AND x."ratingsCount" >= 3))
-            ORDER BY CASE WHEN :sort = 'rating' THEN x."rating" END DESC NULLS LAST,
+            ORDER BY CASE WHEN :sort = 'newest' THEN x."createdAt" END DESC NULLS LAST,
+                     CASE WHEN :sort = 'rating' THEN x."rating" END DESC NULLS LAST,
                      CASE WHEN :sort = 'cards' THEN x."cardsCount" END DESC,
                      x."downloadsCount" DESC, x."title" ASC, x."id" ASC
             LIMIT :limit OFFSET :offset

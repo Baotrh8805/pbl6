@@ -10,6 +10,7 @@ import com.pbl6.flashcard.model.Role;
 import com.pbl6.flashcard.model.User;
 import com.pbl6.flashcard.repository.UserRepository;
 import com.pbl6.flashcard.security.CustomUserDetails;
+import com.pbl6.flashcard.security.GoogleTokenVerifier;
 import com.pbl6.flashcard.security.LoginAttemptLimiter;
 import com.pbl6.flashcard.security.RegisterRateLimiter;
 
@@ -22,6 +23,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -32,7 +35,9 @@ public class AuthService {
     public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, PasswordEncoder passwordEncoder,
                        RefreshTokenService refreshTokens, LoginAttemptLimiter loginLimiter, RegisterRateLimiter registerLimiter,
                        SettingsService settings, EmailVerificationService verification,
-                       com.pbl6.flashcard.service.moderation.ModerationService moderation) {
+                       com.pbl6.flashcard.service.moderation.ModerationService moderation,
+                       GoogleTokenVerifier googleVerifier) {
+        this.googleVerifier = googleVerifier;
         this.moderation = moderation;
         this.settings = settings;
         this.verification = verification;
@@ -54,6 +59,7 @@ public class AuthService {
     private final SettingsService settings;
     private final EmailVerificationService verification;
     private final com.pbl6.flashcard.service.moderation.ModerationService moderation;
+    private final GoogleTokenVerifier googleVerifier;
 
     public static final String EMAIL_TAKEN = "Email đã được sử dụng!";
     static final String REGISTERED = "Đăng ký tài khoản thành công!";
@@ -173,6 +179,83 @@ public class AuthService {
         return new RegisterResponse(REGISTERED_CHECK_MAIL, true);
     }
 
+    /**
+     * Đăng nhập / đăng ký bằng Google. Email chưa có -> tạo tài khoản USER không có mật khẩu mặc định
+     * (đã xác thực sẵn vì Google đã xác thực email). Email đã có -> gắn vào tài khoản đó.
+     */
+    public AuthResponse loginWithGoogle(String credential, String ip) {
+        Jwt jwt;
+        try {
+            jwt = googleVerifier.verify(credential);
+        } catch (JwtException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Đăng nhập Google không hợp lệ, vui lòng thử lại.");
+        }
+        // Không có email_verified = true thì Google không bảo đảm người này giữ email -> không được gắn vào tài khoản theo email.
+        if (!Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Email Google của bạn chưa được xác thực.");
+        }
+        String email = User.normalizeEmail(jwt.getClaimAsString("email"));
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không lấy được email từ tài khoản Google.");
+        }
+        User user = userRepository.findByEmail(email).orElse(null);
+
+        if (user == null) {
+            // Đăng ký mới: cùng các luật như register()
+            if (!settings.getBool(SettingsService.KEY_REGISTRATION_OPEN)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Hệ thống tạm ngừng đăng ký tài khoản mới.");
+            }
+            if (registerLimiter.isBlocked(ip)) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Có quá nhiều tài khoản được tạo từ mạng của bạn. Vui lòng thử lại sau.");
+            }
+            String name = jwt.getClaimAsString("name");
+            user = new User();
+            user.setEmail(email);
+            // Tài khoản tạo bằng Google mặc định không có mật khẩu (passwordHash = null).
+            user.setPasswordHash(null);
+            int atIdx = email.indexOf('@');
+            String fallbackName = atIdx > 0 ? email.substring(0, atIdx) : email;
+            user.setFullName(name == null || name.isBlank() ? fallbackName : name.trim());
+            user.setRole(Role.USER);
+            user.setJlptLevel("N5");
+            user.setIsPremium(false);
+            user.setEmailVerifiedAt(java.time.Instant.now());
+            try {
+                userRepository.save(user);
+            } catch (DataIntegrityViolationException e) {
+                // Bấm 2 lần cùng lúc: request kia vừa tạo xong -> bảo người dùng bấm lại (lần sau sẽ vào nhánh đăng nhập)
+                if (isEmailUniqueViolation(e)) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Vui lòng thử đăng nhập Google lại.");
+                }
+                throw e;
+            }
+            registerLimiter.record(ip);
+            return refreshTokens.issueTokens(user);
+        }
+
+        // Tài khoản đã có
+        if (user.getRole() != Role.USER) {
+            // Staff giữ luồng mật khẩu + đổi mật khẩu seed (V16); không mở thêm cửa vào Admin Panel.
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản quản trị phải đăng nhập bằng mật khẩu.");
+        }
+        if (user.getLockedAt() != null) {
+            String reason = user.getLockedReason();
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, reason == null || reason.isBlank()
+                    ? "Tài khoản đã bị khoá, vui lòng liên hệ hỗ trợ." : "Tài khoản đã bị khoá: " + reason);
+        }
+        if (user.getEmailVerifiedAt() == null) {
+            // Tài khoản đăng ký bằng mật khẩu nhưng chưa xác thực: người giữ hộp thư thật vừa chứng minh qua Google.
+            // Huỷ mật khẩu cũ + mọi phiên: người đăng ký trước có thể là kẻ chiếm email của người khác.
+            user.setEmailVerifiedAt(java.time.Instant.now());
+            user.setPasswordHash(null);
+            user.setPasswordChangedAt(java.time.Instant.now());
+            userRepository.save(user);
+            refreshTokens.revokeAll(user.getId());
+        }
+        return refreshTokens.issueTokens(user);
+    }
+
     /** Hai ràng buộc unique trên email: cột (V1__baseline) và lower(email) (V2). */
     private static boolean isEmailUniqueViolation(DataIntegrityViolationException e) {
         String cause = e.getMostSpecificCause().getMessage();
@@ -207,10 +290,13 @@ public class AuthService {
      * Mọi token phát hành trước đó (cả refresh token ở thiết bị khác) bị thu hồi; trả cặp token mới để phiên hiện tại dùng tiếp.
      */
     public AuthResponse changePassword(String email, String currentPassword, String newPassword) {
-        // Rỗng / độ dài đã được PasswordChangeRequest kiểm tra ở controller
+        // Độ dài / độ mạnh mật khẩu mới đã được @StrongPassword kiểm tra ở controller
         User user = findUser(email);
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng!");
+        if (user.getPasswordHash() != null) {
+            if (currentPassword == null || currentPassword.isBlank()
+                    || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng!");
+            }
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setPasswordChangedAt(java.time.Instant.now());

@@ -22,12 +22,14 @@ public final class QuizAttemptDtos {
     public static final String QUESTION_TYPES = "meaning|kanji_lookalike|homophone|reading|conjugation";
 
     /**
+     * Mở lượt làm cho bộ thẻ đơn (deckId) hoặc bài kiểm tra riêng (customQuizId).
      * mode: practice = làm từng câu (thấy đáp án ngay), exam = làm hết bài rồi nộp.
-     * questionTypes: loại câu hỏi, xoay vòng theo đúng thứ tự gửi lên; null / rỗng = ["meaning"] như trước đợt 2.
+     * questionTypes: loại câu hỏi, xoay vòng theo đúng thứ tự gửi lên; null / rỗng = mặc định của đề hoặc ["meaning"].
      */
     public record CreateRequest(
-            @NotBlank String deckId,
-            @Min(1) @Max(50) int size,
+            String deckId,
+            UUID customQuizId,
+            @Min(1) @Max(100) Integer size,
             @NotBlank @Pattern(regexp = "practice|exam") String mode,
             @Size(max = 5) List<@NotNull @Pattern(regexp = QUESTION_TYPES) String> questionTypes
     ) {}
@@ -67,7 +69,28 @@ public final class QuizAttemptDtos {
      * expiresAt + serverNow: client tính giờ còn lại theo đồng hồ server, không theo đồng hồ máy.
      * timeLimitSeconds = 0: không giới hạn thời gian (practice).
      */
-    public record AttemptState(UUID attemptId, String deckId, String mode, boolean resumed, boolean finished,
-                               boolean expired, Integer score, Integer total, int timeLimitSeconds,
-                               Instant expiresAt, Instant serverNow, List<QuestionState> questions) {}
+    public record AttemptState(
+            UUID attemptId,
+            String deckId,
+            String mode,
+            boolean resumed,
+            boolean finished,
+            boolean expired,
+            Integer score,
+            Integer total,
+            int timeLimitSeconds,
+            Instant expiresAt,
+            Instant serverNow,
+            List<QuestionState> questions,
+            @JsonInclude(JsonInclude.Include.NON_NULL) UUID customQuizId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String quizTitle,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer durationSeconds
+    ) {
+        public AttemptState(UUID attemptId, String deckId, String mode, boolean resumed, boolean finished,
+                            boolean expired, Integer score, Integer total, int timeLimitSeconds,
+                            Instant expiresAt, Instant serverNow, List<QuestionState> questions) {
+            this(attemptId, deckId, mode, resumed, finished, expired, score, total, timeLimitSeconds,
+                    expiresAt, serverNow, questions, null, null, null);
+        }
+    }
 }

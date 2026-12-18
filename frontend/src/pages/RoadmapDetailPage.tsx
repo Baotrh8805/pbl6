@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { PathChapterRepair } from "@/features/roadmap/components/PathChapterRepair";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDialog } from "@/components/ui/dialogContext";
 import { dayKey } from "@/lib/learningStats";
@@ -31,7 +30,6 @@ import { CreateLearningPathModal } from "@/features/roadmap/components/CreateLea
 import { PathDraftEditor, type ActivateValues } from "@/features/roadmap/components/PathDraftEditor";
 import { PathActiveView } from "@/features/roadmap/components/PathActiveView";
 import { PathSettingsDrawer } from "@/features/roadmap/components/PathSettingsDrawer";
-import { PathEffectPanel } from "@/features/roadmap/components/PathEffectPanel";
 import { MovePathCardsModal } from "@/features/roadmap/components/MovePathCardsModal";
 import {
   OVERFLOW_WARNING,
@@ -444,6 +442,7 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
         </Link>
       </nav>
 
+      {path.status !== "ACTIVE" && (
       <header className="flex flex-col gap-space-sm p-space-md bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xs">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
           <div className="min-w-0">
@@ -451,30 +450,33 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
               <PathStatusChip status={path.status} completed={!!path.completedAt} />
               {path.sourceType === "remedial" && <RemedialChip />}
             </div>
-            <h1 className="mt-2 font-headline-sm text-headline-sm font-bold text-on-surface truncate">{path.title}</h1>
+            <h1 className="mt-2 font-headline-sm text-headline-sm font-bold text-on-surface break-words">{path.title}</h1>
           </div>
-          {!processing && (
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={handleDelete}
-              disabled={busy}
-              className="text-error hover:bg-error/10 hover:text-error shrink-0"
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">delete</span>
-              Xoá
-            </Button>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {!processing && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={busy}
+                title="Xoá lộ trình"
+                aria-label="Xoá lộ trình"
+                className="p-2 rounded-xl text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px]">delete</span>
+              </button>
+            )}
+          </div>
         </div>
-        {loadError && (
-          <p role="alert" className="text-label-sm text-error">
-            Mất kết nối khi theo dõi tiến trình: {loadError}{" "}
-            <button type="button" className="underline font-semibold" onClick={() => setPollRound((n) => n + 1)}>
-              Thử lại
-            </button>
-          </p>
-        )}
       </header>
+      )}
+      {loadError && (
+        <p role="alert" className="text-label-sm text-error">
+          Mất kết nối khi theo dõi tiến trình: {loadError}{" "}
+          <button type="button" className="underline font-semibold" onClick={() => setPollRound((n) => n + 1)}>
+            Thử lại
+          </button>
+        </p>
+      )}
 
       {notice && (
         <p
@@ -554,9 +556,8 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
             onStartQuiz={(cid) => void handleStartQuiz(cid)}
             quizError={quizError}
             onOpenSettings={() => setSettingsOpen(true)}
+            onDelete={handleDelete}
           />
-          {/* B3: chữ ký lịch ôn trong shell đổi sau mỗi lượt chấm -> tải lại số liệu ngầm */}
-          <PathEffectPanel pathId={path.id} reloadKey={reviewSignature(reviews)} />
           <PathSettingsDrawer
             isOpen={settingsOpen}
             path={path}
@@ -576,13 +577,6 @@ const RoadmapDetail: React.FC<{ id: string }> = ({ id }) => {
     </section>
   );
 };
-
-/** Đổi sau mỗi lượt chấm (reps / số thẻ đổi) — đủ làm khoá tải lại, không cần chính xác. */
-function reviewSignature(reviews: Record<string, { reps: number }>): number {
-  let n = 0;
-  for (const r of Object.values(reviews)) n += r.reps + 1;
-  return n;
-}
 
 const RoadmapDetailSkeleton: React.FC = () => (
   <section

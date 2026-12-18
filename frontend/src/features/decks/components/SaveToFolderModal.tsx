@@ -49,7 +49,6 @@ export const SaveToFolderModal: React.FC<SaveToFolderModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Lưu về thư viện cá nhân"
-      subtitle={deck.title}
       icon="bookmark_add"
       closeOnBackdrop={!isSubmitting}
       footer={

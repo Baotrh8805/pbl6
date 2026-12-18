@@ -183,7 +183,7 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
       message: `Bộ thẻ "${deck.title}" sẽ được chuyển từ thư mục "${currentFolder?.title}" về danh sách ngoài cùng.`,
       confirmLabel: "Chuyển ra ngoài",
       tone: "warning",
-      action: () => moveDeckToFolder(deck, null),
+      action: () => moveDeckToFolder(deck.id, null),
     });
 
   const error = foldersError || foreign.error || decksError;

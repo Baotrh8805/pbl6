@@ -42,6 +42,7 @@ const ClassroomQuizPage = lazyNamed(() => import("@/pages/ClassroomQuizPage"), "
 const DictionaryPage = lazyNamed(() => import("@/pages/DictionaryPage"), "DictionaryPage");
 const DataSourcesPage = lazyNamed(() => import("@/pages/DataSourcesPage"), "DataSourcesPage");
 const SharedDeckLinkPage = lazyNamed(() => import("@/pages/SharedDeckLinkPage"), "SharedDeckLinkPage");
+const SharedQuizLinkPage = lazyNamed(() => import("@/pages/SharedQuizLinkPage"), "SharedQuizLinkPage");
 const DeckPrintPage = lazyNamed(() => import("@/pages/DeckPrintPage"), "DeckPrintPage");
 const StaffSetupPage = lazyNamed(() => import("@/pages/StaffSetupPage"), "StaffSetupPage");
 
@@ -135,6 +136,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="/decks/:deckId" element={<DeckDetailPage />} />
           {/* Link riêng chia sẻ bộ thẻ (D9): nhận quyền xem rồi chuyển sang /decks/:id */}
           <Route path="/d/:token" element={<SharedDeckLinkPage />} />
+          {/* Link riêng chia sẻ bài kiểm tra (V48): nhận quyền làm đề rồi chuyển sang /quiz/custom/:quizId */}
+          <Route path="/q/:token" element={<SharedQuizLinkPage />} />
           <Route path="/decks/:deckId/edit" element={<DeckEditorPage mode="edit" />} />
           <Route path="/decks/:deckId/add-cards" element={<DeckEditorPage mode="add-cards" />} />
           <Route path="/extractions" element={<ExtractionsPage />} />
@@ -222,6 +225,14 @@ export const AppRoutes: React.FC = () => {
         />
         <Route
           path="/decks/:deckId/quiz"
+          element={
+            <ProtectedRoute>
+              <QuizPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quiz/custom/:quizId"
           element={
             <ProtectedRoute>
               <QuizPage />

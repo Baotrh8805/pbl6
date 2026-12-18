@@ -1,6 +1,7 @@
 package com.pbl6.flashcard.controller;
 
 import com.pbl6.flashcard.dto.deck.ActivityResponse;
+import com.pbl6.flashcard.dto.deck.CustomQuizDtos.PagedQuizResultsResponse;
 import com.pbl6.flashcard.dto.deck.QuizOutcomeResponse;
 import com.pbl6.flashcard.dto.deck.QuizResultResponse;
 import com.pbl6.flashcard.dto.deck.QuizAttemptDtos.*;
@@ -16,10 +17,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -109,20 +112,28 @@ public class StudyController {
     }
 
     /**
-     * Mở lượt làm quiz (mode practice | exam; questionTypes tuỳ chọn, mặc định ["meaning"]) hoặc tiếp tục lượt đang mở của bộ
-     * thẻ (resumed = true). Response không chứa đáp án đúng.
+     * Mở lượt làm quiz (cho bộ thẻ deckId hoặc bài kiểm tra riêng customQuizId) hoặc tiếp tục lượt đang mở (resumed = true).
+     * Response không chứa đáp án đúng.
      */
     @PostMapping("/quiz-attempts")
     public AttemptState createAttempt(@AuthenticationPrincipal CustomUserDetails me,
                                       @Valid @RequestBody CreateRequest body) {
-        return quizService.create(uid(me), body.deckId(), body.size(), body.mode(), body.questionTypes());
+        return quizService.createForRequest(uid(me), body);
     }
 
-    /** Lượt đang mở của bộ thẻ (để đề nghị "Tiếp tục"); 204 nếu không có. */
+    /** Lượt đang mở của bộ thẻ hoặc bài kiểm tra riêng (để đề nghị "Tiếp tục"); 204 nếu không có. */
     @GetMapping("/quiz-attempts/open")
     public ResponseEntity<AttemptState> openAttempt(@AuthenticationPrincipal CustomUserDetails me,
-                                                    @RequestParam String deckId) {
-        return quizService.open(uid(me), deckId).map(ResponseEntity::ok)
+                                                    @RequestParam(required = false) String deckId,
+                                                    @RequestParam(required = false) UUID customQuizId) {
+        boolean hasDeck = deckId != null && !deckId.isBlank();
+        boolean hasCustom = customQuizId != null;
+        if (hasDeck == hasCustom) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cần chỉ định đúng một trong hai: deckId hoặc customQuizId.");
+        }
+        return (hasDeck ? quizService.open(uid(me), deckId.strip()) : quizService.openCustom(uid(me), customQuizId))
+                .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
@@ -149,10 +160,20 @@ public class StudyController {
         return quizService.submit(uid(me), attemptId, body == null ? null : body.answers());
     }
 
-    /** Lịch sử làm bài để hiển thị ở trang cá nhân. */
+    /** Lịch sử làm bài để hiển thị ở trang cá nhân (10 lượt gần nhất). */
     @GetMapping("/quiz-results")
     public List<QuizResultResponse> myQuizResults(@AuthenticationPrincipal CustomUserDetails me) {
         return quizService.recentResults(uid(me));
+    }
+
+    /** Lịch sử làm bài có lọc theo loại đề (all | custom | deck), chế độ (all | exam | practice) và phân trang. */
+    @GetMapping("/quiz-results/history")
+    public PagedQuizResultsResponse myQuizResultHistory(@AuthenticationPrincipal CustomUserDetails me,
+                                                        @RequestParam(defaultValue = "all") String type,
+                                                        @RequestParam(defaultValue = "all") String mode,
+                                                        @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                        @RequestParam(defaultValue = "15") @Min(1) @Max(50) int size) {
+        return quizService.pagedResults(uid(me), type, mode, page, size);
     }
 
     /** Tổng số bài đã làm (danh sách trên chỉ trả 10 bài gần nhất). */

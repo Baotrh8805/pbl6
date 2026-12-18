@@ -318,7 +318,6 @@ export const MergeDecksModal: React.FC<MergeDecksModalProps> = ({
             size="3xl"
             icon="merge"
             title="Ghép bộ thẻ"
-            subtitle="Gộp nhiều bộ thẻ thành bản sao độc lập hoặc bộ tham chiếu dùng chung thẻ và tiến độ gốc"
             closeOnBackdrop={!submitting}
             footer={
                 <div className="flex flex-wrap items-center justify-between gap-3 w-full">

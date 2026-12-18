@@ -29,7 +29,6 @@ export const QuickAiUploadModal: React.FC<QuickAiUploadModalProps> = ({ isOpen, 
       icon="upload_file"
       size="2xl"
       title="Quét tài liệu & tạo thẻ"
-      subtitle="Trích xuất từ vựng, Furigana, Hán-Việt và cấp JLPT thành flashcard"
       closeOnBackdrop={!saving}
       footer={
         <>

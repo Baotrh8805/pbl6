@@ -75,7 +75,7 @@ public class SecurityConfig {
                         // tác
                         // trên tài khoản đang đăng nhập -> phải có token, thiếu token là 401 chứ không
                         // phải NPE 500.
-                        .requestMatchers("/api/auth/login", "/api/auth/register",
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/google",
                                 "/api/auth/forgot-password", "/api/auth/reset-password",
                                 "/api/auth/refresh", "/api/auth/logout").permitAll()
                         // Người chưa xác thực email / bị khoá không có token: xác thực, xin gửi lại link, gửi khiếu nại

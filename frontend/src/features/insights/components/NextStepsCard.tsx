@@ -106,7 +106,10 @@ export const NextStepsCard: React.FC<NextStepsCardProps> = ({ compact = false, e
                     {meta.icon}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-label-sm text-on-surface-variant">{meta.label}</span>
+                    {/* Nhãn loại trùng tiêu đề ("Ôn thẻ đến hạn" / "Ôn thẻ đến hạn") thì bỏ, khỏi đọc hai lần */}
+                    {meta.label !== item.title && (
+                      <span className="block text-label-sm text-on-surface-variant">{meta.label}</span>
+                    )}
                     <span className="block text-body-md font-semibold text-on-surface line-clamp-2 break-words group-hover:text-primary">{item.title}</span>
                   </span>
                   {item.count > 0 && (

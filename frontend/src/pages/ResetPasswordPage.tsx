@@ -37,7 +37,7 @@ export const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout title="Đặt lại mật khẩu" subtitle="Tạo mật khẩu mới cho tài khoản của bạn.">
+    <AuthLayout title="Đặt lại mật khẩu">
       {!token ? (
         <p role="alert" className="text-sm text-error">
           Liên kết không hợp lệ. Hãy{" "}

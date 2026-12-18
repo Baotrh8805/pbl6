@@ -38,6 +38,11 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, UUID> 
             + "AND a.expiresAt >= :now")
     Optional<QuizAttempt> findOpen(@Param("uid") Long uid, @Param("deckId") String deckId, @Param("now") Instant now);
 
+    /** Lượt đang mở (chưa nộp, chưa quá hạn) của user với bài kiểm tra riêng này; tối đa một nhờ unique index V48. */
+    @Query("SELECT a FROM QuizAttempt a WHERE a.userId = :uid AND a.customQuizId = :quizId AND a.submittedAt IS NULL "
+            + "AND a.expiresAt >= :now")
+    Optional<QuizAttempt> findOpenCustom(@Param("uid") Long uid, @Param("quizId") UUID quizId, @Param("now") Instant now);
+
     /**
      * Như {@link #findOpen} nhưng khoá dòng (FOR UPDATE) ngay lúc đọc: bài kiểm tra chương có thể phải đóng lượt đang mở
      * (QuizAttemptService.chapterExam), và phải đọc đáp án mới nhất dưới khoá — đọc trước rồi mới khoá thì một lần trả lời song

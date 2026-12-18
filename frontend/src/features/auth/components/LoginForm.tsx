@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { useLoginForm } from "../hooks/useLoginForm";
 import { ResendVerificationAction } from "./ResendVerificationAction";
 import { AppealModal } from "./AppealModal";
+import { GoogleLoginButton } from "./GoogleLoginButton";
 
 export const LoginForm: React.FC = () => {
   const location = useLocation();
@@ -134,6 +135,9 @@ export const LoginForm: React.FC = () => {
             Đăng nhập vào hệ thống
           </Button>
         </div>
+
+        {/* Google Login đặt bên dưới nút Đăng nhập */}
+        <GoogleLoginButton text="signin_with" />
 
         {/* Switch to Register */}
         <div className="pt-4 text-center text-xs text-on-surface-variant border-t border-outline-variant/30">

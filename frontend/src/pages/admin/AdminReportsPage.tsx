@@ -207,7 +207,6 @@ const DeckReportsPage: React.FC = () => {
     <section ref={containerRef} className="flex flex-col gap-space-lg pb-space-xl">
       <AdminPageHeader
         title="Báo cáo nội dung"
-        description="Người học báo cáo các bộ thẻ công khai có vi phạm; kiểm tra nhanh với bảng Triage và phán quyết tức thì."
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -798,7 +797,6 @@ export const AdminReportsPage: React.FC = () => {
         <section className="flex flex-col gap-space-lg pb-space-xl">
           <AdminPageHeader
             title="Báo cáo từ điển"
-            description="Báo lỗi mục từ (kèm đề xuất sửa) và báo cáo bình luận của người học."
           />
           <DictReportsPanel />
         </section>

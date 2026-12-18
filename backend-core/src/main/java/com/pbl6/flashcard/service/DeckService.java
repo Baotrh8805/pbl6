@@ -933,6 +933,12 @@ public class DeckService {
     }
 
     @Transactional
+    public void moveToFolder(Long uid, String deckId, UUID folderId) {
+        Deck deck = lockedWith(uid, deckId, Access.OWNER);
+        deck.setFolder(ownedFolder(uid, folderId));
+    }
+
+    @Transactional
     public void delete(Long uid, String deckId) {
         deleteDeck(lockedWith(uid, deckId, Access.OWNER));
     }

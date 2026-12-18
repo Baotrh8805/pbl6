@@ -137,3 +137,115 @@ export interface AdminQuestionQuery {
 }
 
 export type AdminQuestionPage = AdminPage<AdminQuestionRow>;
+
+// ---------- bài kiểm tra riêng đa bộ thẻ (CustomQuiz - V48) ----------
+
+export type CustomQuizGenerationMode = "DYNAMIC" | "FIXED";
+
+export interface CustomQuizFixedQuestion {
+    id: string;
+    cardId?: string;
+    prompt: string;
+    reading?: string;
+    options: string[];
+    correctIndex: number;
+    explanation?: string;
+    type?: QuizQuestionType;
+    points?: number;
+}
+
+export interface CustomQuizSourceDeck {
+    id: string;
+    title: string;
+    level: string;
+    cardCount: number;
+}
+
+export interface CustomQuizItem {
+    id: string;
+    title: string;
+    description: string | null;
+    level: string;
+    questionCount: number;
+    timeLimitSeconds: number | null;
+    questionTypes: QuizQuestionType[];
+    generationMode: CustomQuizGenerationMode;
+    fixedQuestions?: CustomQuizFixedQuestion[] | null;
+    shuffleQuestions: boolean;
+    shuffleOptions: boolean;
+    isOwner: boolean;
+    ownerId: number;
+    ownerName: string;
+    sourceDecks: CustomQuizSourceDeck[];
+    totalSourceCards: number;
+    shareCount: number;
+    hasShareLink: boolean;
+    myAttemptCount: number;
+    myBestScore: number | null;
+    myBestTotal: number | null;
+    myBestPct: number | null;
+    myLastScore: number | null;
+    myLastTotal: number | null;
+    myLastAttemptAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface UpsertCustomQuizRequest {
+    title: string;
+    description?: string | null;
+    level: string;
+    sourceDeckIds: string[];
+    questionCount: number;
+    timeLimitSeconds?: number | null;
+    questionTypes: QuizQuestionType[];
+    generationMode: CustomQuizGenerationMode;
+    fixedQuestions?: CustomQuizFixedQuestion[];
+    shuffleQuestions: boolean;
+    shuffleOptions: boolean;
+}
+
+export interface MultiDeckCapabilities {
+    totalCards: number;
+    distinctTerms: number;
+    capabilities: QuizCapabilities;
+}
+
+export interface CustomQuizShareLink {
+    token: string | null;
+    hasPassword: boolean;
+}
+
+export interface AcceptedCustomQuizShareLink {
+    quizId: string;
+    title: string;
+    access: string;
+}
+
+export interface CustomQuizParticipantResult {
+    userId: number;
+    fullName: string;
+    email: string;
+    score: number;
+    total: number;
+    mode: "practice" | "exam";
+    attemptId: string | null;
+    durationSeconds: number | null;
+    createdAt: string;
+}
+
+export interface CustomQuizHistory {
+    quizId: string;
+    title: string;
+    isOwner: boolean;
+    myResults: import("./api.types.ts").QuizResult[];
+    participantResults: CustomQuizParticipantResult[];
+}
+
+export interface PagedQuizResults {
+    items: import("./api.types.ts").QuizResult[];
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+}

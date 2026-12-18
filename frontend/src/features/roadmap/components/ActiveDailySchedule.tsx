@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { LearningPath, SessionCard } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
+import { dayKey } from "@/lib/learningStats";
 import { fetchPathPlacements, type PathPlacement } from "@/services/learningPathService";
 import {
   computeSpacedRepetitionReviews,
@@ -46,6 +47,8 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
   const [viewingReviewDay, setViewingReviewDay] = useState<DailyScheduleSummary | null>(null);
   const [viewingLessonModal, setViewingLessonModal] = useState<{ title: string; cards: PathPlacement[] } | null>(null);
   const [reloadKey] = useState(0);
+  // Buổi đang mở; undefined = mặc định (hôm nay, không có thì buổi kế tiếp), null = đóng hết. Mỗi lúc chỉ mở một buổi.
+  const [pickedDay, setPickedDay] = useState<number | null | undefined>(undefined);
 
   const { data: placements, loading, error } = useAsync(
     () => fetchPathPlacements(path.id),
@@ -64,7 +67,7 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
       chapterMap.set(c.id, { title: c.title, position: c.position });
     });
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = dayKey(new Date()); // giờ máy; toISOString() là UTC -> trước 7h sáng (VN) lệch sang hôm qua
 
     // 1. Phân loại thẻ học mới theo từng ngày
     const newCardsByDay = new Map<number, PathPlacement[]>();
@@ -184,228 +187,168 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
     return null;
   }
 
+  const defaultDay =
+    dailySummaries.find((d) => d.isToday) ?? dailySummaries.find((d) => !d.isPast) ?? dailySummaries[dailySummaries.length - 1];
+  const openDay = pickedDay === undefined ? defaultDay.dayNum : pickedDay;
+  const panelId = (n: number) => `path-${path.id}-day-${n}`;
+
   return (
-    <section className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
-      {/* Header section */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <span className="material-symbols-outlined text-[20px] text-blue-600">calendar_month</span>
-          <span>Lịch học và ôn tập từng ngày ({dailySummaries.length} buổi)</span>
-        </h2>
+    <section className="p-5 sm:p-6 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-4 min-w-0">
+      <h2 className="text-base font-bold text-on-surface flex items-center gap-2">
+        <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary">calendar_month</span>
+        Lịch học
+        <span className="text-sm font-normal text-on-surface-variant">({dailySummaries.length} buổi)</span>
+      </h2>
+
+      {/* Lối tắt chọn buổi: mở đúng buổi đó trong danh sách bên dưới */}
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Chọn buổi học" role="group">
+        {dailySummaries.map((d) => {
+          const selected = d.dayNum === openDay;
+          return (
+            <button
+              key={d.dayNum}
+              type="button"
+              aria-pressed={selected}
+              aria-controls={panelId(d.dayNum)}
+              onClick={() => setPickedDay(d.dayNum)}
+              className={`shrink-0 min-w-[84px] flex flex-col items-center px-4 py-2 rounded-xl border text-sm tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                selected
+                  ? "bg-primary border-primary text-on-primary"
+                  : d.isToday
+                    ? "border-primary text-primary bg-surface-container-lowest"
+                    : d.isPast
+                      ? "border-surface-container-high text-on-surface-variant/70 bg-surface-container-low"
+                      : "border-surface-container-high text-on-surface bg-surface-container-lowest hover:border-outline"
+              }`}
+            >
+              <span className="font-semibold">Buổi {d.dayNum}</span>
+              <span className={`text-xs ${selected ? "opacity-80" : "text-on-surface-variant"}`}>{d.isToday ? "Hôm nay" : d.dateLabel}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Danh sách từng buổi học hiển thị dọc */}
-      <div className="space-y-4">
-        {dailySummaries.map((summary) => (
-          <div
-            key={summary.dayNum}
-            className={`p-4 sm:p-5 rounded-2xl border transition-all ${
-              summary.isToday
-                ? "border-blue-500 bg-blue-50/20 shadow-sm ring-1 ring-blue-500/30"
-                : summary.isPast
-                  ? "border-slate-200 bg-slate-50/50 opacity-95"
-                  : "border-slate-200 bg-white hover:border-slate-300"
-            } space-y-3.5`}
-          >
-            {/* Header buổi học */}
-            <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
+      <ul className="flex flex-col gap-2">
+        {dailySummaries.map((d) => {
+          const open = d.dayNum === openDay;
+          const isFuture = !d.isToday && !d.isPast;
+          const titles = d.lessonItems.map((i) => i.chapterTitle).join(", ") || "Ôn tập";
+          return (
+            <li
+              key={d.dayNum}
+              className={`rounded-2xl border ${open ? "border-surface-container-high bg-surface-container-lowest shadow-xs" : "border-surface-container-high bg-surface-container-lowest"} ${d.isPast && !open ? "opacity-75" : ""}`}
+            >
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={panelId(d.dayNum)}
+                onClick={() => setPickedDay(open ? null : d.dayNum)}
+                className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
                 <span
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs ${
-                    summary.isToday
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "bg-slate-800 text-white"
+                  className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-sm font-bold tabular-nums ${
+                    open ? "bg-primary text-on-primary" : "bg-surface-container text-on-surface"
                   }`}
                 >
-                  {summary.dayNum}
+                  {d.dayNum}
                 </span>
-
-                <span className="px-2.5 py-0.5 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700">
-                  {summary.dateLabel}
+                <span className={`shrink-0 tabular-nums ${open ? "text-base font-semibold text-on-surface" : "text-sm text-on-surface-variant"}`}>
+                  {d.dateLabel}
                 </span>
-
-                <span className="font-bold text-sm text-slate-900">
-                  Buổi {summary.dayNum}
+                <span className={`flex-1 min-w-0 truncate ${open ? "text-base font-semibold text-on-surface" : "text-sm text-on-surface"}`}>
+                  {open ? `Buổi ${d.dayNum}` : `Buổi ${d.dayNum}: ${titles}`}
                 </span>
-
-                {summary.isToday && (
-                  <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white font-extrabold text-[10px] tracking-wide uppercase shadow-2xs">
-                    Hôm nay
-                  </span>
+                {d.isToday && (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-primary text-on-primary text-xs font-semibold">Hôm nay</span>
                 )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 font-bold text-xs">
-                  Tổng: {summary.totalLoad} thẻ
+                <span
+                  className={`shrink-0 px-2.5 py-0.5 rounded-lg tabular-nums ${
+                    open ? "bg-surface-container text-sm font-semibold text-on-surface" : "bg-surface-container-low text-xs text-on-surface-variant"
+                  }`}
+                >
+                  {open ? `Tổng: ${d.totalLoad} thẻ` : `${d.totalLoad} thẻ`}
                 </span>
-                <span className="text-[11px] text-slate-500 font-normal">
-                  ({summary.newCardsCount} học mới/tiếp · {summary.reviewCount} ôn tập)
+                <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-on-surface-variant">
+                  {open ? "expand_less" : "expand_more"}
                 </span>
-              </div>
-            </div>
+              </button>
 
-            {/* KHU VỰC 1: BÀI HỌC TRONG BUỔI (HỌC MỚI / TIẾP) */}
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-purple-600">school</span>
-                <span>Bài học trong buổi ({summary.newCardsCount} từ):</span>
-              </div>
-
-              {summary.lessonItems.length > 0 ? (
-                summary.lessonItems.map((item) => (
-                  <div
-                    key={item.chapterId}
-                    className="p-3 rounded-xl border border-purple-200/90 bg-purple-50/40 hover:bg-purple-50/80 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
-                  >
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <span className="px-2 py-0.5 rounded bg-purple-200 text-purple-900 font-extrabold text-[11px] shrink-0">
-                        Bài {item.chapterIndex}
+              {open && (
+                <div id={panelId(d.dayNum)} className="px-3 pb-3 flex flex-col gap-2">
+                  {d.lessonItems.map((item) => (
+                    <div
+                      key={item.chapterId}
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-3 py-2.5 rounded-xl border border-surface-container-high bg-surface-container-low"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary shrink-0">menu_book</span>
+                      <span className="flex-1 min-w-0 truncate text-sm text-on-surface" title={item.chapterTitle}>
+                        Bài {item.chapterIndex}: {item.chapterTitle}
                       </span>
-                      <span className="font-bold text-sm text-slate-900 truncate" title={item.chapterTitle}>
-                        {item.chapterTitle}
+                      <span className="shrink-0 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold">
+                        {item.isContinuation ? "Học tiếp" : "Học mới"} · {item.cards.length} thẻ
                       </span>
-                      {item.isContinuation ? (
-                        <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-                          <span>Học tiếp · {item.cards.length} thẻ</span>
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[11px] shrink-0 inline-flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[13px]">fiber_new</span>
-                          <span>Học mới · {item.cards.length} thẻ</span>
-                        </span>
-                      )}
+                      <span className="shrink-0 flex items-center gap-1.5 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewingLessonModal({ title: `Bài ${item.chapterIndex}: ${item.chapterTitle} (Buổi ${d.dayNum})`, cards: item.cards })
+                          }
+                          aria-label={`Xem ${item.cards.length} từ của bài ${item.chapterIndex}`}
+                          title="Xem danh sách từ"
+                          className="w-8 h-8 rounded-lg text-on-surface-variant hover:bg-surface-container flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">list_alt</span>
+                        </button>
+                        <Link
+                          to={sessionUrl(path.id, "chapter", item.chapterId)}
+                          title={isFuture ? "Học trước bài này (chưa tới buổi theo lịch)" : undefined}
+                          className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-primary text-sm font-semibold hover:bg-surface-container transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">play_arrow</span>
+                          {isFuture ? "Học trước" : "Học"}
+                        </Link>
+                      </span>
                     </div>
+                  ))}
 
-                    <div className="flex items-center gap-2 shrink-0 justify-end">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setViewingLessonModal({
-                            title: `Bài ${item.chapterIndex}: ${item.chapterTitle} (Buổi ${summary.dayNum})`,
-                            cards: item.cards,
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                        title="Xem danh sách từ vựng của bài này"
-                      >
-                        <span className="material-symbols-outlined text-[15px]">list_alt</span>
-                        <span>Xem từ ({item.cards.length})</span>
-                      </button>
-
-                      <Link
-                        to={sessionUrl(path.id, "chapter", item.chapterId)}
-                        className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-all cursor-pointer inline-flex items-center gap-1 shadow-xs active:scale-95"
-                        title="Mở phiên học flashcard bài này"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">play_arrow</span>
-                        <span>Học bài</span>
-                      </Link>
+                  {d.reviewCount > 0 && (
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60">
+                      <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-emerald-700 shrink-0">history_edu</span>
+                      <span className="flex-1 min-w-0 truncate text-sm text-on-surface">Ôn tập củng cố</span>
+                      <span className="shrink-0 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold">
+                        Ôn · {d.reviewCount} từ
+                      </span>
+                      <span className="shrink-0 flex items-center gap-1.5 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => setViewingReviewDay(d)}
+                          aria-label={`Xem ${d.reviewCount} từ ôn tập của buổi ${d.dayNum}`}
+                          title="Xem từ ôn tập theo bài và mốc"
+                          className="w-8 h-8 rounded-lg text-emerald-800 hover:bg-emerald-100 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">list_alt</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStartReviewStudy(d)}
+                          className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-emerald-800 text-sm font-semibold hover:bg-emerald-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">play_arrow</span>
+                          Ôn tập
+                        </button>
+                      </span>
                     </div>
-                  </div>
-                ))
-              ) : (
-                <div className="p-3 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 text-emerald-800 text-xs flex items-center justify-between">
-                  <span className="font-medium flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span>
-                    <span>Không có từ mới trong buổi này (Tập trung toàn bộ cho việc ôn luyện củng cố)</span>
-                  </span>
-                  <span className="font-bold text-emerald-700">0 thẻ mới</span>
+                  )}
+
+                  {d.lessonItems.length === 0 && d.reviewCount === 0 && (
+                    <p className="px-3 py-2.5 text-sm text-on-surface-variant">Buổi này không có thẻ mới hay thẻ ôn theo lịch.</p>
+                  )}
                 </div>
               )}
-            </div>
-
-            {/* KHU VỰC 2: ÔN TẬP XEN KẼ THEO CHU KỲ */}
-            {summary.reviewCount > 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-3">
-                {/* Hàng 1: Tiêu đề Ôn tập, nút Ôn tập ngay & Nút Xem chi tiết */}
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[20px] text-amber-700">history_edu</span>
-                    <span className="font-bold text-xs text-amber-950">
-                      Ôn tập củng cố: {summary.reviewCount} từ
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 ml-auto">
-                    <button
-                      type="button"
-                      onClick={() => setViewingReviewDay(summary)}
-                      className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/80 text-amber-900 font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                      title="Mở bảng danh sách từ vựng ôn tập chi tiết"
-                    >
-                      <span className="material-symbols-outlined text-[15px]">visibility</span>
-                      <span>Xem chi tiết {summary.reviewCount} từ ôn tập</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleStartReviewStudy(summary)}
-                      className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs active:scale-95"
-                      title="Bắt đầu học flashcard ôn tập các từ của buổi này"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">play_arrow</span>
-                      <span>Ôn tập ngay</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Hàng 2: Hàng bài để ôn */}
-                <div className="space-y-1.5 pt-0.5">
-                  <span className="text-[11px] font-semibold text-amber-900 block">
-                    Bài cần ôn:
-                  </span>
-                  <div className="grid grid-cols-1 min-[500px]:grid-cols-2 gap-2">
-                    {Array.from(new Set(summary.reviewCards.map((r) => r.sourceChapterTitle))).map((chapTitle) => {
-                      const chapCards = summary.reviewCards.filter((r) => r.sourceChapterTitle === chapTitle);
-                      return (
-                        <div
-                          key={chapTitle}
-                          className="inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-amber-200/90 text-amber-950 font-bold text-xs shadow-2xs min-w-0 w-full"
-                        >
-                          <span className="truncate">Ôn {chapTitle}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleStartReviewStudy(summary, chapCards)}
-                            className="shrink-0 bg-amber-100 hover:bg-white text-amber-900 px-2 py-0.5 rounded text-[11px] font-extrabold border border-amber-300/60 transition-colors cursor-pointer inline-flex items-center gap-1"
-                            title={`Ôn flashcard ${chapCards.length} từ của ${chapTitle}`}
-                          >
-                            <span>{chapCards.length} từ</span>
-                            <span className="material-symbols-outlined text-[13px]">play_arrow</span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Hàng 3: Chu kỳ ôn tập */}
-                <div className="flex items-center gap-2 pt-1 border-t border-amber-200/70 flex-wrap">
-                  <span className="text-[11px] font-semibold text-amber-900 shrink-0">
-                    Chu kỳ ôn tập:
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {Object.entries(summary.reviewMilestoneCounts).map(([milestone, count]) => (
-                      <span
-                        key={milestone}
-                        className="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-bold border border-amber-300/60 inline-flex items-center gap-1"
-                      >
-                        Mốc {milestone} ngày: <strong>{count} từ</strong>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-xs italic flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[15px] text-slate-400">info</span>
-                <span>Buổi này chưa có từ vựng đến hạn ôn tập theo chu kỳ ngắt quãng.</span>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+            </li>
+          );
+        })}
+      </ul>
 
       {/* Pop-up Xem chi tiết từ vựng ôn tập (ReviewCardsModal) */}
       {viewingReviewDay && (
@@ -429,7 +372,6 @@ export const ActiveDailySchedule: React.FC<ActiveDailyScheduleProps> = ({ path }
           isOpen={true}
           onClose={() => setViewingLessonModal(null)}
           title={viewingLessonModal.title}
-          subtitle={`Danh sách ${viewingLessonModal.cards.length} từ vựng được xếp trong buổi này`}
           icon="school"
           size="2xl"
           footer={

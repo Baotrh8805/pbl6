@@ -308,10 +308,6 @@ export const AdminDeckDetailPage: React.FC = () => {
                       {currentCard.reading}
                     </div>
                   )}
-                  <div className="absolute bottom-3 text-label-sm text-outline/80 flex items-center gap-1 group-hover:text-primary transition-colors">
-                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">touch_app</span>
-                    <span>Nhấn để xem ý nghĩa</span>
-                  </div>
                 </div>
 
                 {/* Mặt sau: Ý nghĩa / Giải nghĩa */}
@@ -325,10 +321,6 @@ export const AdminDeckDetailPage: React.FC = () => {
                   <div className="text-xs text-outline font-semibold mb-2">Mặt sau (Meaning)</div>
                   <div className="text-base font-medium text-on-surface text-center max-w-sm">
                     <CardContent text={currentCard.meaning} headClassName="font-semibold text-primary" />
-                  </div>
-                  <div className="absolute bottom-3 text-label-sm text-outline/80 flex items-center gap-1 group-hover:text-primary transition-colors">
-                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">rotate_left</span>
-                    <span>Nhấn để quay lại mặt trước</span>
                   </div>
                 </div>
               </div>

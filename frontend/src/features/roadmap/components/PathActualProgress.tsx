@@ -31,7 +31,7 @@ export const PathActualProgress: React.FC<{ path: LearningPath; reloadKey: numbe
         <div className="flex flex-wrap gap-3 mt-2">{h.due > 0 && <Link to={sessionUrl(path.id, 'due')} className="font-semibold underline">Ôn {h.due} thẻ đến hạn</Link>}{h.behind > 0 && <Link to={sessionUrl(path.id, 'catchup')} className="font-semibold underline">Học bù {h.behind} thẻ</Link>}</div>
       </div>
       <p className="text-sm">Hôm nay bạn đã học mới <strong>{today?.learnedNew ?? 0} từ</strong>, thực hiện <strong>{today?.reviews ?? 0} lượt học/ôn</strong> trên {today?.reviewedCards ?? 0} thẻ khác nhau{(today?.again ?? 0) > 0 ? `; bấm “Lại” ${today?.again} lượt` : ''}.</p>
-      {recent.length > 0 && <>
+      {recent.some((d) => d.plannedNew + d.learnedNew > 0) && <>
         <div className="overflow-x-auto"><div className="flex items-end gap-3 min-w-max h-32" role="img" aria-label="So sánh kế hoạch và số thẻ học mới thực tế theo ngày">
           {recent.map((d) => <div key={d.date} className="w-9 flex flex-col items-center gap-1" title={`${formatShortDate(d.date)}: kế hoạch ${d.plannedNew}, thực tế ${d.learnedNew}`}><div className="h-24 w-full flex items-end gap-1"><div className="w-1/2 bg-blue-400 rounded-t" style={{ height: `${100*d.plannedNew/max}%` }} /><div className="w-1/2 bg-emerald-500 rounded-t" style={{ height: `${100*d.learnedNew/max}%` }} /></div><span className="text-[10px] text-outline">{formatShortDate(d.date)}</span></div>)}
         </div></div>

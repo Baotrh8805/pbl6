@@ -79,7 +79,7 @@ export const VerifyEmailPage: React.FC = () => {
     const error = outcome?.token === token ? outcome.error : undefined;
 
     return (
-        <AuthLayout title="Xác thực email" subtitle="Kích hoạt tài khoản Hiyoko của bạn.">
+        <AuthLayout title="Xác thực email">
             {!token ? (
                 <div className="flex flex-col gap-4">
                     <p role="alert" className="p-3.5 rounded-lg bg-error-container text-error text-xs border border-error/20">

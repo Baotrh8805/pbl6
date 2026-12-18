@@ -27,7 +27,7 @@ export const CreateDecksModal: React.FC<Props> = ({ isOpen, onClose, ...props })
   const [saving, setSaving] = useState(false);
   const close = () => { if (!saving) onClose(); };
   return <Modal isOpen={isOpen} onClose={close} title="Chia & tạo bộ thẻ" icon="library_add" size="4xl"
-    subtitle="Chia từ vựng thành các bộ, xem chi tiết và chỉnh sửa trước khi tạo" closeOnBackdrop={!saving}
+    closeOnBackdrop={!saving}
     footer={<><Button type="button" variant="ghost" size="sm" onClick={close} disabled={saving}>Hủy</Button>
       <Button type="submit" form={formId} size="sm" isLoading={saving}>{saving ? "Đang tạo..." : "Tạo các bộ thẻ"}</Button></>}>
     <CreateDecksForm {...props} formId={formId} onSavingChange={setSaving} />

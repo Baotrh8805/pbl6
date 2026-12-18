@@ -13,6 +13,8 @@ export interface DeckPreviewModalProps {
   description?: string;
   cards: CardDto[];
   deckId?: string;
+  /** Link nút "Học Trực Tiếp"; mặc định trang học của deckId. */
+  studyHref?: string;
   onSaveToFolder?: () => void;
   /** Đã lưu bộ này (Thư viện): hiện "Đã lưu · Mở" tới bản đã lưu thay cho nút lưu. */
   savedHref?: string | null;
@@ -36,6 +38,7 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
   description,
   cards,
   deckId,
+  studyHref,
   onSaveToFolder,
   savedHref,
   loading,
@@ -58,7 +61,6 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
           <span className="line-clamp-1 text-base">{title}</span>
         </span>
       }
-      subtitle={loading ? "Đang tải thẻ..." : `Xem trước ${cards.length} thẻ từ vựng`}
       footer={
         <>
           <button
@@ -70,7 +72,7 @@ export const DeckPreviewModal: React.FC<DeckPreviewModalProps> = ({
           </button>
           {deckId && (
             <Link
-              to={`/decks/${encodeURIComponent(deckId)}/study`}
+              to={studyHref ?? `/decks/${encodeURIComponent(deckId)}/study`}
               onClick={onClose}
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
             >
@@ -305,34 +307,20 @@ const PreviewBody: React.FC<{ description?: string; cards: CardDto[] }> = ({ des
                 toggleFlip();
               }
             }}
-            className="w-full min-h-[220px] p-6 rounded-2xl bg-gradient-to-b from-surface-container-lowest to-surface-container-low border border-surface-container-high shadow-md hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between select-none relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="w-full min-h-[220px] p-6 rounded-2xl bg-gradient-to-b from-surface-container-lowest to-surface-container-low border border-surface-container-high shadow-md hover:shadow-lg transition-all cursor-pointer flex flex-col justify-center select-none relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <div className="flex items-center justify-between text-xs text-outline">
-              <span className="font-label-sm font-semibold">
-                Thẻ #{currentIdx + 1} / {cards.length}
-              </span>
-              <span className="flex items-center gap-1 text-primary group-hover:underline">
-                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
-                  sync
-                </span>
-                {isFlipped ? "Xem mặt trước" : "Lật xem nghĩa"}
-              </span>
-            </div>
-
             {!isFlipped ? (
               /* Mặt trước */
-              <div className="text-center py-6">
+              /* Furigana đặt absolute để chữ chính nằm đúng tâm thẻ */
+              <div className="relative text-center">
                 {currentCard.reading && (
-                  <p className="text-xs text-on-surface-variant mb-1 font-body">
+                  <p className="absolute inset-x-0 bottom-full text-xs text-on-surface-variant mb-1 font-body">
                     {currentCard.reading}
                   </p>
                 )}
                 <h2 className="text-3xl sm:text-4xl font-bold font-kanji text-primary tracking-wide">
                   {currentCard.term}
                 </h2>
-                <p className="text-[11px] text-outline mt-3">
-                  (Nhấn vào thẻ để xem nghĩa & ví dụ)
-                </p>
               </div>
             ) : (
               /* Mặt sau */
@@ -351,10 +339,6 @@ const PreviewBody: React.FC<{ description?: string; cards: CardDto[] }> = ({ des
                 )}
               </div>
             )}
-
-            <div className="flex items-center justify-center text-[10px] text-outline">
-              Flashcard Hiyoko
-            </div>
           </div>
 
           {/* Navigation controls */}

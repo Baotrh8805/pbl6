@@ -84,8 +84,10 @@ public class AccountDeletionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Tài khoản quản trị không tự xoá được; nhờ Super admin chuyển về người học trước.");
         }
-        if (!passwordEncoder.matches(password, u.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng!");
+        if (u.getPasswordHash() != null) {
+            if (password == null || password.isBlank() || !passwordEncoder.matches(password, u.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng!");
+            }
         }
         Long uid = u.getId();
         String oldEmail = u.getEmail();
@@ -94,10 +96,11 @@ public class AccountDeletionService {
         for (Deck d : decks.findByOwnerIdAndVisibility(uid, Deck.PRIVATE)) deckService.deleteDeck(d);
         // 2) Dữ liệu học & cá nhân (FK không cascade vì hàng users còn giữ lại)
         for (String table : new String[] {"reviews", "review_logs", "quiz_results", "quiz_attempts", "learning_paths",
-                "extraction_jobs", "notifications", "deck_shares", "folder_shares", "password_reset_tokens", "practice_logs",
-                "email_verification_tokens", "account_appeals"}) {
+                "extraction_jobs", "notifications", "deck_shares", "folder_shares", "custom_quiz_shares",
+                "password_reset_tokens", "practice_logs", "email_verification_tokens", "account_appeals"}) {
             jdbc.update("DELETE FROM " + table + " WHERE user_id = ?", uid);
         }
+        jdbc.update("DELETE FROM custom_quizzes WHERE owner_id = ?", uid);
         jdbc.update("DELETE FROM folders WHERE user_id = ?", uid); // decks.folder_id -> NULL (bộ thẻ public còn lại)
         refreshTokens.revokeAll(uid);
 

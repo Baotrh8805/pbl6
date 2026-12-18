@@ -18,8 +18,11 @@ public class QuizResult {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "deck_id", nullable = false)
+    @Column(name = "deck_id")
     private String deckId;
+
+    @Column(name = "custom_quiz_id")
+    private java.util.UUID customQuizId;
 
     @Column(nullable = false)
     private int score;
@@ -34,25 +37,38 @@ public class QuizResult {
     @Column(name = "attempt_id")
     private java.util.UUID attemptId;
 
+    @Column(name = "duration_seconds")
+    private Integer durationSeconds;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
     public QuizResult() {}
 
     public QuizResult(Long userId, String deckId, int score, int total, String mode, java.util.UUID attemptId) {
+        this(userId, deckId, null, score, total, mode, attemptId, null);
+    }
+
+    public QuizResult(Long userId, String deckId, java.util.UUID customQuizId, int score, int total,
+                      String mode, java.util.UUID attemptId, Integer durationSeconds) {
         this.userId = userId;
         this.deckId = deckId;
+        this.customQuizId = customQuizId;
         this.score = score;
         this.total = total;
         this.mode = mode;
         this.attemptId = attemptId;
+        this.durationSeconds = durationSeconds;
     }
 
     public Long getId() { return id; }
     public Long getUserId() { return userId; }
     public String getDeckId() { return deckId; }
+    public java.util.UUID getCustomQuizId() { return customQuizId; }
     public int getScore() { return score; }
     public int getTotal() { return total; }
     public String getMode() { return mode; }
+    public java.util.UUID getAttemptId() { return attemptId; }
+    public Integer getDurationSeconds() { return durationSeconds; }
     public Instant getCreatedAt() { return createdAt; }
 }

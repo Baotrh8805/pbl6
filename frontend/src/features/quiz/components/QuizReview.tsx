@@ -14,6 +14,8 @@ interface QuizReviewProps {
     /** Lượt đã nộp (finished): tổng kết + xem lại toàn bộ đáp án và lời giải. */
     attempt: TypedQuizAttempt;
     deckId: string;
+    /** Bài kiểm tra riêng (khi mở từ /quiz/custom/:quizId). */
+    customQuizId?: string | null;
     /** Bài "Kiểm tra chương" mở từ lộ trình: nút chính là quay về lộ trình (chương hiện "Đã qua" nếu đạt ngưỡng). */
     pathId?: string | null;
     flaggedIds: ReadonlySet<string>;
@@ -27,10 +29,19 @@ interface QuizReviewProps {
     children?: React.ReactNode;
 }
 
+const formatDurationVi = (seconds: number | null | undefined): string | null => {
+    if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return null;
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    if (mins > 0) return `${mins} phút ${secs} giây`;
+    return `${secs} giây`;
+};
+
 /** Màn xem lại sau khi nộp: điểm, thanh tỉ lệ, từng câu kèm phản hồi + nút báo lỗi câu hỏi. */
 export const QuizReview: React.FC<QuizReviewProps> = ({
     attempt,
     deckId,
+    customQuizId,
     pathId,
     flaggedIds,
     flagNotice,
@@ -39,6 +50,8 @@ export const QuizReview: React.FC<QuizReviewProps> = ({
     onRetakeIncorrect,
     children,
 }) => {
+    const isCustom = Boolean(customQuizId || attempt.customQuizId || !deckId);
+    const durationText = formatDurationVi(attempt.durationSeconds);
     const total = attempt.total ?? attempt.questions.length;
     const score = attempt.score ?? 0;
     const pct = total ? Math.round((score / total) * 100) : 0;
@@ -79,6 +92,12 @@ export const QuizReview: React.FC<QuizReviewProps> = ({
                                 {modeLabel(attempt.mode)}
                             </span>
                         </div>
+
+                        {attempt.quizTitle && (
+                            <p className="text-sm font-bold text-slate-800 truncate" title={attempt.quizTitle}>
+                                {attempt.quizTitle}
+                            </p>
+                        )}
 
                         {attempt.mode === "practice" && (
                             <p className="text-[11px] text-slate-500 -mt-2">
@@ -121,6 +140,16 @@ export const QuizReview: React.FC<QuizReviewProps> = ({
                             </span>
                         </div>
 
+                        {durationText && (
+                            <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600">
+                                <span className="inline-flex items-center gap-1.5 font-medium">
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">schedule</span>
+                                    Thời gian làm bài
+                                </span>
+                                <strong className="text-slate-900 tabular-nums">{durationText}</strong>
+                            </div>
+                        )}
+
                         {total > 0 && <HiyokoCelebration kind={selectQuizCelebration(score, total)} />}
 
                         {incorrectCardIds.length > 0 && onRetakeIncorrect && (
@@ -157,13 +186,31 @@ export const QuizReview: React.FC<QuizReviewProps> = ({
                                 <span aria-hidden="true" className="material-symbols-outlined text-[18px]">refresh</span>
                                 Làm lại bài mới
                             </button>
-                            <Link
-                                to={`/decks/${deckId}`}
-                                className={`${quizSecondaryBtn} w-full inline-flex items-center justify-center gap-1.5`}
-                            >
-                                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">style</span>
-                                Về bộ thẻ
-                            </Link>
+                            {isCustom ? (
+                                <Link
+                                    to="/quiz"
+                                    className={`${quizSecondaryBtn} w-full inline-flex items-center justify-center gap-1.5`}
+                                >
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">quiz</span>
+                                    Về Phòng thi Quiz
+                                </Link>
+                            ) : (
+                                <>
+                                    <Link
+                                        to={`/decks/${deckId}`}
+                                        className={`${quizSecondaryBtn} w-full inline-flex items-center justify-center gap-1.5`}
+                                    >
+                                        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">style</span>
+                                        Về bộ thẻ
+                                    </Link>
+                                    <Link
+                                        to="/quiz"
+                                        className="text-center text-xs font-semibold text-slate-500 hover:text-blue-600 pt-1 transition-colors"
+                                    >
+                                        Về Phòng thi Quiz
+                                    </Link>
+                                </>
+                            )}
                         </div>
                     </div>
 

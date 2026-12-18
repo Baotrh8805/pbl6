@@ -51,7 +51,7 @@ export const WeaknessCard: React.FC<Props> = ({ autoOpenRemedial = false, onAuto
   const { cards: pool, mergedIds } = mergeWeaknessPool(data?.cards ?? [], data?.pendingCards ?? [], mergePaths);
   const filtered = filterWeakCards(pool, filters);
   const pagination = weaknessPage(filtered.length, page);
-  const visibleCards = fullPage ? filtered.slice(pagination.from, pagination.to) : filtered.slice(0, 8);
+  const visibleCards = filtered.slice(pagination.from, pagination.to);
   const picked = scope === "selected" ? pool.filter((c) => selected.has(c.cardId)) : filtered;
   const needsMerge = picked.some((c) => c.remedialPathId && !mergePaths.has(c.remedialPathId));
   const canCreate = picked.length >= REMEDIAL_MIN_CARDS && !needsMerge;
@@ -84,6 +84,7 @@ export const WeaknessCard: React.FC<Props> = ({ autoOpenRemedial = false, onAuto
             <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={mergePaths.has(p.pathId)} onChange={(e) => { setMergePaths((prev) => { const next = new Set(prev); if(e.target.checked) next.add(p.pathId); else next.delete(p.pathId); return next; }); setPage(1); }} />Gộp phần còn tồn</label></div>
         </div>)}
       </div>}
+      {fullPage ? <>
       <input type="search" value={filters.query} onChange={(e) => update({ query: e.target.value })} aria-label="Tìm trong các từ yếu" placeholder="Tìm từ, cách đọc hoặc nghĩa tiếng Việt…" className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" />
       <div className="relative grid grid-cols-5 gap-1.5 sm:gap-2">
         <WeaknessFilterDropdown label="Lý do" allLabel="Tất cả lý do" selected={filters.reasons} onClear={() => update({ reasons: [] })} onToggle={value => toggleReason(value as WeaknessReason)}
@@ -104,7 +105,6 @@ export const WeaknessCard: React.FC<Props> = ({ autoOpenRemedial = false, onAuto
           setScope("selected");
         }} onReason={toggleReason} onDetails={() => setDetailCard(card)} />)}
       </ul>}
-      {!fullPage && filtered.length > 0 && <button type="button" className="self-start rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100" onClick={openFullList}>Xem danh sách đầy đủ · {filtered.length} từ →</button>}
       {fullPage && filtered.length > 0 && <nav aria-label="Trang danh sách từ cần củng cố" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
         <span className="text-sm text-slate-500">{pagination.from + 1}–{pagination.to} / {filtered.length} từ</span>
         <div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}>Trước</Button>
@@ -113,6 +113,11 @@ export const WeaknessCard: React.FC<Props> = ({ autoOpenRemedial = false, onAuto
       <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="font-semibold mb-2">Từ đưa vào lộ trình mới</legend><label className="flex items-center gap-1.5"><input type="radio" name={`${base}-scope`} checked={scope==="filtered"} onChange={()=>setScope("filtered")}/>Toàn bộ kết quả đã lọc ({filtered.length})</label><label className="flex items-center gap-1.5"><input type="radio" name={`${base}-scope`} checked={scope==="selected"} onChange={()=>setScope("selected")}/>Các từ đã đánh dấu ({pool.filter((c)=>selected.has(c.cardId)).length})</label></fieldset>
       {needsMerge && <p role="status" className="text-xs text-amber-800">Có từ đã được xếp lịch. Chọn “Gộp phần còn tồn” ở lộ trình tương ứng để chuyển sang kế hoạch mới, tránh học trùng.</p>}
       <div className="flex flex-wrap items-center gap-2"><Button type="button" size="sm" disabled={!canCreate} onClick={()=>setModalOpen(true)}>Tạo lộ trình từ {picked.length} từ</Button><span className="text-xs text-outline">{picked.length<REMEDIAL_MIN_CARDS?"Chọn ít nhất 1 từ để tạo lộ trình.":picked.length>150?"Bạn có thể chọn số từ muốn học ở bước tiếp theo (tối đa 150 từ mỗi lộ trình).":"Bạn sẽ xem lại số từ và lộ trình nguồn trước khi tạo."}</span></div>
+      </> : pool.length > 0 && <div className="flex flex-wrap items-center gap-2">
+        {/* Trang Lộ trình chỉ hiện tóm tắt + hành động; tìm/lọc/chọn từ nằm ở /roadmap/weaknesses. Modal tạo vẫn ở đây cho ?remedial=1. */}
+        <Button type="button" size="sm" disabled={!canCreate} onClick={() => setModalOpen(true)}>Tạo lộ trình bổ khuyết ({picked.length} từ)</Button>
+        <Button type="button" variant="outline" size="sm" onClick={openFullList}>Xem và chọn từ</Button>
+      </div>}
     </>}
     <CreateRemedialModal isOpen={modalOpen} onClose={()=>setModalOpen(false)} weakness={preview} cardIds={picked.map((c)=>c.cardId)} mergePathIds={[...mergePaths]} initialRequest={location.state?.remedialConfig} returnState={{ ...location.state, weakness: viewState }} />
     {detailCard && <WeaknessWordDetails card={detailCard} onClose={() => setDetailCard(null)} />}

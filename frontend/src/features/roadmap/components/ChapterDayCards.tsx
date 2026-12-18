@@ -16,14 +16,15 @@ export function ChapterDayDisclosure(props: Parameters<typeof ChapterDayCards>[0
   const [open, setOpen] = useState(false);
   return (
     <details
-      className="mt-3 rounded-xl border border-blue-100 p-3"
+      className="pt-1"
       onToggle={(e) => {
         if (e.target === e.currentTarget) setOpen(e.currentTarget.open);
       }}
     >
-      <summary className="cursor-pointer text-sm font-semibold text-blue-700 flex items-center gap-1.5 select-none">
-        <span className="material-symbols-outlined text-[18px]">calendar_view_day</span>
-        <span>Xem ngày học và thẻ</span>
+      <summary className="cursor-pointer text-xs font-semibold text-on-surface-variant hover:text-primary flex items-center gap-1.5 select-none">
+        <span aria-hidden="true" className="material-symbols-outlined text-[16px]">edit_calendar</span>
+        {/* Xem theo buổi đã có ở "Lịch theo buổi"; ở đây là chỗ duy nhất sửa thẻ / chuyển thẻ sang ngày, chương khác */}
+        <span>Sửa thẻ hoặc chuyển ngày</span>
       </summary>
       {open && <div className="pt-3"><ChapterDayCards {...props} /></div>}
     </details>

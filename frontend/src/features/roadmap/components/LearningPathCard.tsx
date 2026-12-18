@@ -2,9 +2,10 @@ import React from "react";
 import { Link } from "react-router-dom";
 import type { LearningPath } from "@/types/api.types";
 import { SOURCE_TYPE_LABELS } from "@/features/extraction/extractionUtils";
-import { dayIndexFor, isPathProcessing, pathDayLabel, todayCardCount, todayCountsLabel } from "../roadmapUtils";
+import { dayIndexFor, firstSessionLabel, isPathProcessing, pathDayLabel, todayCardCount } from "../roadmapUtils";
 import { PathStatusChip, RemedialChip } from "./PathStatusChip";
 import { ProgressBar } from "./ProgressBar";
+import { CountChip } from "./CountChip";
 
 interface LearningPathCardProps {
   path: LearningPath;
@@ -17,7 +18,9 @@ export const LearningPathCard: React.FC<LearningPathCardProps> = ({ path, now, o
   const today = active ? (path.today ?? null) : null;
   // 2.0: server tính ngày (theo mặt nạ ngày học) và ba nhóm thẻ; response 1.0 chỉ có tasks -> giữ cách hiện cũ.
   const hasCounts = !!today && today.dueCount != null;
-  const dayLabel = today
+  const dayLabel = today?.state === "before"
+    ? `Buổi đầu tiên: ${firstSessionLabel(path.startDate, path.studyDays)}`
+    : today
     ? pathDayLabel(today.state, Math.min(Math.max(today.dayIndex, 1), path.totalDays), path.totalDays)
     : active
       ? `Ngày ${dayIndexFor(path.startDate, now, path.totalDays, path.studyDays)}/${path.totalDays}`
@@ -25,7 +28,7 @@ export const LearningPathCard: React.FC<LearningPathCardProps> = ({ path, now, o
   const completion = active ? (path.completion ?? null) : null;
 
   return (
-    <li className="relative p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between gap-3">
+    <li className="group/card relative p-5 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs hover:border-primary/30 hover:shadow-md transition-all flex flex-col justify-between gap-3">
       <Link to={`/roadmap/${encodeURIComponent(path.id)}`} className="flex flex-col gap-2.5 min-w-0 group">
         <div className="flex items-center gap-2 flex-wrap pr-10">
           <PathStatusChip status={path.status} completed={!!path.completedAt} />
@@ -35,19 +38,25 @@ export const LearningPathCard: React.FC<LearningPathCardProps> = ({ path, now, o
             <span className="text-xs font-medium text-slate-500">{SOURCE_TYPE_LABELS[path.sourceType]}</span>
           )}
         </div>
-        <h2 className="text-base font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
+        <h2 title={path.title} className="text-base font-bold text-on-surface line-clamp-2 break-words group-hover:text-primary transition-colors">
           {path.title}
         </h2>
         <p className="text-xs font-medium text-slate-500">{dayLabel}</p>
         {today && hasCounts ? (
-          today.state === "during" || today.state === "after" ? (
-            <p className="text-xs font-semibold text-blue-600">
-              Hôm nay: {todayCountsLabel({
-                newCount: today.newCount ?? 0,
-                dueCount: today.dueCount ?? 0,
-                behindCount: today.behindCount ?? 0,
-              })}
-            </p>
+          today.state === "after" ? (
+            (today.dueCount ?? 0) + (today.behindCount ?? 0) > 0 && (
+              <p className="text-xs font-medium text-slate-500">
+                Ôn duy trì: {today.dueCount ?? 0} thẻ đến hạn
+                {(today.behindCount ?? 0) > 0 && ` · còn ${today.behindCount} thẻ chưa học`}
+              </p>
+            )
+          ) : today.state === "during" ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+              <span>Hôm nay</span>
+              <CountChip kind="due" count={today.dueCount ?? 0} />
+              <CountChip kind="new" count={today.newCount ?? 0} />
+              {(today.behindCount ?? 0) > 0 && <CountChip kind="behind" count={today.behindCount ?? 0} />}
+            </div>
           ) : today.state === "rest" && (today.dueCount ?? 0) > 0 ? (
             <p className="text-xs font-medium text-slate-500">Nghỉ theo lịch · ôn {today.dueCount} nếu muốn</p>
           ) : null
@@ -60,7 +69,7 @@ export const LearningPathCard: React.FC<LearningPathCardProps> = ({ path, now, o
           <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-100">
             <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
               <span>Đã học {completion.learnedPct}%</span>
-              <span>{completion.mastered} đã thuộc</span>
+              <span title="Thẻ có khoảng ôn từ 21 ngày trở lên">{completion.mastered} đã thuộc</span>
             </div>
             <ProgressBar pct={completion.learnedPct} label={`Đã học ${path.title}`} tone="primary" />
           </div>
@@ -70,7 +79,7 @@ export const LearningPathCard: React.FC<LearningPathCardProps> = ({ path, now, o
         <button
           type="button"
           onClick={() => onDelete(path)}
-          className="absolute top-3 right-3 p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+          className="absolute top-3 right-3 p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer sm:opacity-0 sm:group-hover/card:opacity-100 sm:group-focus-within/card:opacity-100 focus-visible:opacity-100"
           title="Xoá lộ trình này"
           aria-label={`Xoá ${path.title}`}
         >
