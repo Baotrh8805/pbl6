@@ -107,6 +107,7 @@ public class AccountDeletionService {
         // 3) Ẩn danh hoá: email duy nhất, mật khẩu ngẫu nhiên, khoá vĩnh viễn, token cũ vô hiệu (pcv)
         u.setEmail(anonymizedEmail(uid));
         u.setFullName(DELETED_NAME);
+        u.setAvatarUrl(null);
         u.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
         u.setPasswordChangedAt(Instant.now());
         u.setLockedAt(Instant.now().truncatedTo(ChronoUnit.MICROS)); // micro giây = timestamptz, như khoá của admin

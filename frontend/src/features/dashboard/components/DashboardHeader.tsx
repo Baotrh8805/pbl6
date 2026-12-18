@@ -7,6 +7,7 @@ import { getInitials } from "@/lib/textUtils";
 interface DashboardHeaderProps {
   displayName: string;
   userEmail: string | null;
+  avatarUrl?: string | null;
   currentLevel: string;
   metrics: UserMetrics;
   onOpenEditMetrics: () => void;
@@ -18,6 +19,7 @@ interface DashboardHeaderProps {
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   displayName,
   userEmail,
+  avatarUrl,
   currentLevel,
   metrics,
   onOpenEditMetrics,
@@ -26,6 +28,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onLogout,
 }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
   const accountPanelId = useId();
@@ -41,8 +44,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [userMenuOpen]);
 
-  // Avatar chữ cái đầu từ tên thật (không dùng ảnh stock)
+  // Avatar ảnh từ Google OAuth (nếu có), hoặc fallback chữ cái đầu từ tên thật
   const initials = getInitials(displayName);
+  const showAvatarImg = Boolean(avatarUrl && failedAvatarUrl !== avatarUrl);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(4,21,52,0.05)] border-b border-surface-container-high/40">
@@ -138,12 +142,22 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               <span className="hidden max-w-40 truncate font-label-md text-label-md text-on-surface font-semibold xl:block">
                 {displayName}
               </span>
-              <span
-                aria-hidden="true"
-                className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold shadow-sm ring-1 ring-surface-container-high shrink-0"
-              >
-                {initials}
-              </span>
+              {showAvatarImg ? (
+                <img
+                  src={avatarUrl!}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedAvatarUrl(avatarUrl ?? null)}
+                  className="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-surface-container-high shrink-0"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold shadow-sm ring-1 ring-surface-container-high shrink-0"
+                >
+                  {initials}
+                </span>
+              )}
             </button>
 
             <div

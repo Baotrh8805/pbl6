@@ -198,6 +198,7 @@ public class AuthService {
         if (email == null || email.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không lấy được email từ tài khoản Google.");
         }
+        String picture = sanitizePictureUrl(jwt.getClaimAsString("picture"));
         User user = userRepository.findByEmail(email).orElse(null);
 
         if (user == null) {
@@ -217,6 +218,7 @@ public class AuthService {
             int atIdx = email.indexOf('@');
             String fallbackName = atIdx > 0 ? email.substring(0, atIdx) : email;
             user.setFullName(name == null || name.isBlank() ? fallbackName : name.trim());
+            user.setAvatarUrl(picture);
             user.setRole(Role.USER);
             user.setJlptLevel("N5");
             user.setIsPremium(false);
@@ -244,16 +246,31 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, reason == null || reason.isBlank()
                     ? "Tài khoản đã bị khoá, vui lòng liên hệ hỗ trợ." : "Tài khoản đã bị khoá: " + reason);
         }
+        boolean dirty = false;
         if (user.getEmailVerifiedAt() == null) {
             // Tài khoản đăng ký bằng mật khẩu nhưng chưa xác thực: người giữ hộp thư thật vừa chứng minh qua Google.
             // Huỷ mật khẩu cũ + mọi phiên: người đăng ký trước có thể là kẻ chiếm email của người khác.
             user.setEmailVerifiedAt(java.time.Instant.now());
             user.setPasswordHash(null);
             user.setPasswordChangedAt(java.time.Instant.now());
-            userRepository.save(user);
             refreshTokens.revokeAll(user.getId());
+            dirty = true;
+        }
+        if (picture != null && !picture.equals(user.getAvatarUrl())) {
+            user.setAvatarUrl(picture);
+            dirty = true;
+        }
+        if (dirty) {
+            userRepository.save(user);
         }
         return refreshTokens.issueTokens(user);
+    }
+
+    private static String sanitizePictureUrl(String raw) {
+        if (raw == null) return null;
+        String url = raw.trim();
+        if (!url.startsWith("https://") || url.length() > 512) return null;
+        return url;
     }
 
     /** Hai ràng buộc unique trên email: cột (V1__baseline) và lower(email) (V2). */

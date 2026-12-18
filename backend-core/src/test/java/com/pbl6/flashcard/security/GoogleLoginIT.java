@@ -36,6 +36,7 @@ class GoogleLoginIT extends IntegrationTest {
                 .header("alg", "RS256")
                 .claim("email", email)
                 .claim("name", name)
+                .claim("picture", "https://lh3.googleusercontent.com/a/test-avatar")
                 .claim("email_verified", emailVerified)
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(300))
@@ -59,11 +60,12 @@ class GoogleLoginIT extends IntegrationTest {
         assertThat(created.getPasswordHash()).isNull();
         assertThat(created.getEmailVerifiedAt()).isNotNull();
 
-        // 2. /auth/me báo hasPassword = false, emailVerified = true
+        // 2. /auth/me báo hasPassword = false, emailVerified = true, avatarUrl từ Google
         call(get("/api/auth/me"), accessToken, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasPassword").value(false))
-                .andExpect(jsonPath("$.emailVerified").value(true));
+                .andExpect(jsonPath("$.emailVerified").value(true))
+                .andExpect(jsonPath("$.avatarUrl").value("https://lh3.googleusercontent.com/a/test-avatar"));
 
         // 3. Chưa có mật khẩu -> không thể login bằng form email/mật khẩu
         call(post("/api/auth/login"), null, Map.of("email", email, "password", "Anything123!"))

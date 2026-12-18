@@ -227,6 +227,7 @@ export const AppLayout: React.FC = () => {
             <DashboardHeader
                 displayName={displayName}
                 userEmail={userEmail}
+                avatarUrl={userProfile?.avatarUrl}
                 currentLevel={currentLevel}
                 metrics={metrics}
                 onOpenEditMetrics={() => setEditMetricsOpen(true)}

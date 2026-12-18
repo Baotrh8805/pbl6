@@ -36,6 +36,8 @@ export interface UserProfile {
   commentLockedUntil?: string | null;
   /** Tài khoản đã có mật khẩu chưa (false với tài khoản tạo bằng Google chưa thiết lập mật khẩu). */
   hasPassword?: boolean;
+  /** URL ảnh đại diện (tự động lấy từ Google khi đăng nhập OAuth; null nếu dùng avatar chữ cái đầu). */
+  avatarUrl?: string | null;
 }
 
 /** POST /auth/verify-email -> 200 {message, email}: email để điền sẵn ở trang đăng nhập. */

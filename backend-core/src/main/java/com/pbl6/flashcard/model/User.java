@@ -23,6 +23,9 @@ public class User {
     @Column(name = "full_name")
     private String fullName;
 
+    @Column(name = "avatar_url", length = 512)
+    private String avatarUrl;
+
     @Column(name = "jlpt_level")
     private String jlptLevel = "N5";
 
@@ -92,6 +95,9 @@ public class User {
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
 
     public String getJlptLevel() { return jlptLevel; }
     public void setJlptLevel(String jlptLevel) { this.jlptLevel = jlptLevel; }
