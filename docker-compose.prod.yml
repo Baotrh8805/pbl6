@@ -24,6 +24,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - .env
     environment:
       JAVA_OPTS: ${JAVA_OPTS:--Xmx1024m -Xms256m}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-pbl6_db}
@@ -36,14 +38,6 @@ services:
       # Kết nối sang AI Service do bạn bạn deploy riêng
       AI_SERVICE_URL: ${AI_SERVICE_URL:?Thieu AI_SERVICE_URL}
       AI_SERVICE_KEY: ${AI_SERVICE_KEY:-}
-      # Cấu hình Email SMTP (bỏ trống nếu chưa dùng)
-      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
-      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
-      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
-      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
-      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:-true}
-      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:-true}
-      MAIL_FROM: ${MAIL_FROM:-no-reply@nihongen.local}
 
   frontend:
     build:
