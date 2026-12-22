@@ -90,6 +90,8 @@ public class PasswordResetService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID));
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setPasswordChangedAt(Instant.now());
+        // Mở được link trong hộp thư = giữ email đó: tài khoản đăng ký chưa xác thực khỏi phải xác thực thêm lần nữa
+        if (user.getEmailVerifiedAt() == null) user.setEmailVerifiedAt(Instant.now());
         userRepository.save(user);
         tokenRepository.deleteByUserId(user.getId());
         refreshTokens.revokeAll(user.getId());

@@ -63,6 +63,8 @@ public class AuthService {
 
     public static final String EMAIL_TAKEN = "Email đã được sử dụng!";
     static final String REGISTERED = "Đăng ký tài khoản thành công!";
+    static final String UNVERIFIED_RESENT = "Email này đã được đăng ký nhưng chưa xác thực. Chúng tôi đã gửi lại liên kết "
+            + "xác thực; đăng nhập bằng mật khẩu đã đặt lần đầu, hoặc dùng \"Quên mật khẩu\" nếu không nhớ.";
     static final String REGISTERED_CHECK_MAIL = "Đăng ký tài khoản thành công! Hãy mở liên kết trong email chúng tôi vừa gửi "
             + "(hiệu lực " + EmailVerificationService.TTL.toHours() + " giờ) để xác thực rồi đăng nhập.";
 
@@ -132,8 +134,9 @@ public class AuthService {
         String email = User.normalizeEmail(request.getEmail());
         User stale = userRepository.findByEmail(email).orElse(null);
         if (stale != null) {
-            // Rà soát 27/10: tài khoản đăng ký trước nhưng chưa bao giờ xác thực email (link hết hạn, nhập nhầm...) không được
-            // chặn người thật sự giữ hộp thư: nhận đăng ký mới (mật khẩu, họ tên mới) và gửi lại link; ai bấm link mới là chủ.
+            // Tài khoản chưa bao giờ xác thực email (link hết hạn, nhập nhầm...) không được chặn người thật sự giữ hộp thư: gửi lại
+            // link. KHÔNG ghi đè mật khẩu: nếu ghi đè, người lạ đăng ký lại email của nạn nhân rồi chờ nạn nhân bấm link là có
+            // tài khoản mang mật khẩu của người lạ. Quên mật khẩu thì dùng "Quên mật khẩu" (cũng xác thực luôn email).
             // Chỉ khi tính năng xác thực đang bật (tắt thì tài khoản cũ có thể đang được dùng dù chưa xác thực).
             boolean reclaimable = stale.getRole() == Role.USER && stale.getEmailVerifiedAt() == null
                     && verification.required() && !AccountDeletionService.isDeleted(stale);
@@ -142,14 +145,9 @@ public class AuthService {
                 throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                         "Có quá nhiều tài khoản được tạo từ mạng của bạn. Vui lòng thử lại sau.");
             }
-            stale.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-            stale.setFullName(request.getFullName().trim());
-            stale.setPasswordChangedAt(java.time.Instant.now());
-            userRepository.save(stale);
-            refreshTokens.revokeAll(stale.getId());
             registerLimiter.record(ip);
             verification.issue(stale);
-            return new RegisterResponse(REGISTERED_CHECK_MAIL, true);
+            return new RegisterResponse(UNVERIFIED_RESENT, true);
         }
 
         User user = new User();

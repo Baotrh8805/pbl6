@@ -60,6 +60,21 @@ class PasswordResetIT extends IntegrationTest {
     }
 
     @Test
+    void resetting_from_the_mailbox_also_verifies_an_unverified_email() throws Exception {
+        String email = newEmail();
+        newUser(email);
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerifiedAt(null); // đăng ký chưa bấm link xác thực, rồi quên mật khẩu
+        userRepository.save(user);
+
+        call(post("/api/auth/forgot-password"), null, Map.of("email", email)).andExpect(status().isOk());
+        call(post("/api/auth/reset-password"), null, Map.of("token", tokenFromLastMail(), "newPassword", "moi-123456"))
+                .andExpect(status().isOk());
+        assertNotNull(userRepository.findByEmail(email).orElseThrow().getEmailVerifiedAt(),
+                "mở được link trong hộp thư = đã giữ email đó");
+    }
+
+    @Test
     void invalid_input_and_bad_tokens_are_rejected() throws Exception {
         call(post("/api/auth/forgot-password"), null, Map.of("email", "not-an-email")).andExpect(status().isBadRequest());
         call(post("/api/auth/reset-password"), null, Map.of("token", "khong-ton-tai", "newPassword", "Abcdef-1"))
