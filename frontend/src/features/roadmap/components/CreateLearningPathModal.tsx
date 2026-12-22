@@ -562,7 +562,7 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
       initializeDesign(rawItems, currentJob.stats);
     } catch (err: any) {
       console.error("Lỗi phân tích tài liệu:", err);
-      setError(extractErrorMessage(err) || err.message || "Không thể phân tích tài liệu.");
+      setError(extractErrorMessage(err));
     } finally {
       setIsAnalyzing(false);
     }
@@ -687,7 +687,7 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
       navigate(`/roadmap/${encodeURIComponent(path.id)}`);
     } catch (err: any) {
       console.error("Lỗi khi tạo lộ trình:", err);
-      setError(extractErrorMessage(err) || err.message || "Không thể tạo lộ trình. Vui lòng thử lại.");
+      setError(extractErrorMessage(err));
       setSaving(false);
     }
   };

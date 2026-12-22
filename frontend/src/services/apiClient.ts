@@ -49,11 +49,12 @@ let refreshing: Promise<string> | null = null;
  * lỗi mạng -> ném lỗi không có response (giữ nguyên phiên, người dùng thử lại được).
  */
 function refreshAccessToken(): Promise<string> {
+  const refreshToken = tokenStorage.getRefreshToken();
   refreshing ??= axios
-    .post<{ accessToken: string }>(`${apiClient.defaults.baseURL}/auth/refresh`, {
-      refreshToken: tokenStorage.getRefreshToken(),
-    })
+    .post<{ accessToken: string }>(`${apiClient.defaults.baseURL}/auth/refresh`, { refreshToken })
     .then((res) => {
+      // Đăng xuất / đổi tài khoản trong lúc chờ: không ghi lại access token của phiên cũ vào storage
+      if (tokenStorage.getRefreshToken() !== refreshToken) throw new Error("Phiên đăng nhập đã thay đổi.");
       tokenStorage.setToken(res.data.accessToken);
       return res.data.accessToken;
     })

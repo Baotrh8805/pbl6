@@ -18,6 +18,7 @@ import {
     type DeckSortKey,
 } from "../classroomFormUtils";
 import { dayKey } from "@/lib/learningStats";
+import { extractErrorMessage } from "@/services/apiClient";
 
 interface Props {
     isOpen: boolean;
@@ -284,7 +285,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
             onUpdated(updated);
             onClose();
         } catch (err: any) {
-            setError(err.response?.data?.message || err.message || "Không thể cập nhật lớp học.");
+            setError(extractErrorMessage(err));
         } finally {
             setSubmitting(false);
         }

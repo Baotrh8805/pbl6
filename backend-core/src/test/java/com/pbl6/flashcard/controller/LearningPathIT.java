@@ -161,7 +161,10 @@ class LearningPathIT extends IntegrationTest {
     }
 
     @BeforeEach
-    void stubAi() {
+    void stubAi() throws InterruptedException {
+        // Job nền của test trước còn gọi mock lúc reset -> ai.analyze trả null, job FAILED (chập chờn khi chạy cả bộ)
+        java.util.concurrent.ThreadPoolExecutor pool = extractionExecutor.getThreadPoolExecutor();
+        for (int i = 0; i < 200 && (pool.getActiveCount() > 0 || !pool.getQueue().isEmpty()); i++) Thread.sleep(50);
         Mockito.reset(ai);
         Mockito.when(ai.extractText(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
             byte[] data = inv.getArgument(0);

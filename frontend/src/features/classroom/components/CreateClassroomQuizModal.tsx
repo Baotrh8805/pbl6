@@ -10,6 +10,7 @@ import type {
     QuizCustomQuestion,
 } from "@/types/classroom.types";
 import type { Deck } from "@/types/api.types";
+import { extractErrorMessage } from "@/services/apiClient";
 
 interface CreateClassroomQuizModalProps {
     isOpen: boolean;
@@ -103,6 +104,9 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
         return lessons.reduce((sum, l) => sum + getCardsCountForLesson(l), 0);
     };
 
+    // Mở modal ngay sau khi vào trang: bộ thẻ của shell có thể chưa tải xong -> số câu mặc định tính lại một lần khi có thẻ
+    const decksLoaded = myDecks.length > 0;
+
     // Khởi tạo form khi mở modal
     useEffect(() => {
         if (!isOpen) return;
@@ -138,7 +142,7 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
         setShuffleQuestions(true);
         setPreviewQuestions([]);
         setIsPreviewLoaded(false);
-    }, [isOpen, initialLesson]);
+    }, [isOpen, initialLesson, decksLoaded]);
 
     // Khi chuyển đổi sang Tab Tự Soạn Thủ Công
     const handleSwitchToManual = () => {
@@ -192,7 +196,7 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
             setPreviewQuestions(questions);
             setIsPreviewLoaded(true);
         } catch (err: any) {
-            alert(err.response?.data?.message || err.message || "Không thể sinh câu hỏi từ cấu hình đã chọn.");
+            alert(extractErrorMessage(err));
         } finally {
             setGeneratingPreview(false);
         }
@@ -272,7 +276,7 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
             onQuizCreated(created);
             onClose();
         } catch (err: any) {
-            alert(err.response?.data?.message || err.message || "Không thể tạo bài kiểm tra.");
+            alert(extractErrorMessage(err));
         } finally {
             setSaving(false);
         }

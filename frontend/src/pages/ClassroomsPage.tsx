@@ -7,6 +7,7 @@ import { fetchMyTeachingClassrooms, fetchMyEnrolledClassrooms } from "@/services
 import { CreateClassroomModal } from "@/features/classroom/components/CreateClassroomModal";
 import { JoinClassModal } from "@/features/classroom/components/JoinClassModal";
 import type { Classroom, JoinClassroomResult } from "@/types/classroom.types";
+import { extractErrorMessage } from "@/services/apiClient";
 
 export const ClassroomsPage: React.FC = () => {
     const navigate = useNavigate();
@@ -42,7 +43,7 @@ export const ClassroomsPage: React.FC = () => {
                 setActiveTab("teaching");
             }
         } catch (err: any) {
-            setError(err.message || "Không thể tải danh sách lớp học.");
+            setError(extractErrorMessage(err));
         } finally {
             setLoading(false);
         }
@@ -61,7 +62,7 @@ export const ClassroomsPage: React.FC = () => {
                 setError(null);
             })
             .catch((err: any) => {
-                if (active) setError(err.message || "Không thể tải danh sách lớp học.");
+                if (active) setError(extractErrorMessage(err));
             })
             .finally(() => {
                 if (active) setLoading(false);

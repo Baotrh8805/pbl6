@@ -1,5 +1,5 @@
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
@@ -31,6 +31,7 @@ import type {
     QuizStudentSubmission,
     LeaderboardMember,
 } from "@/types/classroom.types";
+import { extractErrorMessage } from "@/services/apiClient";
 
 export const ClassroomDetailPage: React.FC = () => {
     const { id = "" } = useParams();
@@ -133,7 +134,7 @@ export const ClassroomDetailPage: React.FC = () => {
             await applyClassroomData(data);
         } catch (err: any) {
             console.error("[ClassroomDetail] Lỗi tải chi tiết lớp học:", err);
-            setError(err.response?.data?.message || err.message || "Không thể tải thông tin lớp học.");
+            setError(extractErrorMessage(err));
         } finally {
             setLoading(false);
         }
@@ -150,7 +151,7 @@ export const ClassroomDetailPage: React.FC = () => {
             .catch((err: any) => {
                 if (!active) return;
                 console.error("[ClassroomDetail] Lỗi tải chi tiết lớp học:", err);
-                setError(err.response?.data?.message || err.message || "Không thể tải thông tin lớp học.");
+                setError(extractErrorMessage(err));
             })
             .finally(() => {
                 if (active) setLoading(false);
@@ -218,7 +219,7 @@ export const ClassroomDetailPage: React.FC = () => {
             setActionMsg("Đã cập nhật cài đặt lớp học thành công!");
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Không thể lưu cài đặt");
+            alert(extractErrorMessage(err));
         } finally {
             setSavingSettings(false);
         }
@@ -245,23 +246,26 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Không thể thêm buổi học");
+            alert(extractErrorMessage(err));
         } finally {
             setSavingLesson(false);
         }
     };
 
+    // Mở buổi khác trong lúc buổi trước còn đang tải: bỏ response cũ, không để nó ghi đè danh sách / tắt spinner sớm
+    const submissionsRequest = useRef(0);
     const handleOpenSubmissions = async (lesson: ClassroomLesson) => {
+        const request = ++submissionsRequest.current;
         setSubmissionLesson(lesson);
+        setSubmissions([]);
         setLoadingSubmissions(true);
         try {
             const data = await fetchLessonSubmissions(classroomId, lesson.id);
-            setSubmissions(data || []);
+            if (request === submissionsRequest.current) setSubmissions(data || []);
         } catch (err: any) {
             console.warn("Lỗi nạp submissions:", err);
-            setSubmissions([]);
         } finally {
-            setLoadingSubmissions(false);
+            if (request === submissionsRequest.current) setLoadingSubmissions(false);
         }
     };
 
@@ -296,23 +300,25 @@ export const ClassroomDetailPage: React.FC = () => {
             setActionMsg("Đã xóa bài kiểm tra!");
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.response?.data?.message || err.message || "Không thể xóa bài kiểm tra");
+            alert(extractErrorMessage(err));
         }
     };
 
     // Mở modal xem danh sách học sinh nộp bài thi (Giáo viên)
+    const quizSubmissionsRequest = useRef(0);
     const handleOpenQuizSubmissions = async (quiz: ClassroomQuiz) => {
+        const request = ++quizSubmissionsRequest.current;
         setViewingQuiz(quiz);
         setQuizSubmissionsModalOpen(true);
+        setQuizSubmissions([]);
         setLoadingQuizSubmissions(true);
         try {
             const data = await fetchQuizSubmissions(classroomId, quiz.id);
-            setQuizSubmissions(data || []);
+            if (request === quizSubmissionsRequest.current) setQuizSubmissions(data || []);
         } catch (err: any) {
             console.warn("Lỗi nạp danh sách nộp bài quiz:", err);
-            setQuizSubmissions([]);
         } finally {
-            setLoadingQuizSubmissions(false);
+            if (request === quizSubmissionsRequest.current) setLoadingQuizSubmissions(false);
         }
     };
 
@@ -323,7 +329,7 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Lỗi duyệt học viên");
+            alert(extractErrorMessage(err));
         }
     };
 
@@ -334,7 +340,7 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Lỗi từ chối");
+            alert(extractErrorMessage(err));
         }
     };
 
@@ -346,7 +352,7 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Lỗi xóa học viên");
+            alert(extractErrorMessage(err));
         }
     };
 

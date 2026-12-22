@@ -94,9 +94,9 @@ class ConflictIT extends IntegrationTest {
                 new AiDtos.Item("vocab", 1, "学校", "学校", "がくこう", List.of(Map.of("kanji", "学校", "kana", "がくこう")),
                         "HỌC HIỆU", "名詞", "school", null, "N5", 1.0, List.of("jlpt_list:N5"), 1, TEXT, null, false, 1,
                         List.of(readingConflict()), "がくこう", "school"),
+                // ai-service cũ: không có conflicts / doc* (hàm dựng 18 tham số) -> vẫn lưu conflicts là mảng rỗng
                 new AiDtos.Item("vocab", 2, "勉強", "勉強し", "べんきょう", null, "MIỄN CƯỜNG", "名詞", "study", "học", "N5",
-                        1.0, List.of("jlpt_list:N5"), 1, TEXT, null, false, 1, List.of(), null, null),
-                // ai-service cũ: không có conflicts / doc* (hàm dựng 18 tham số)
+                        1.0, List.of("jlpt_list:N5"), 1, TEXT, null, false, 1),
                 new AiDtos.Item("grammar", 3, "〜ます", null, null, null, null, "文法", null, "thể lịch sự", "N5", 1.0,
                         List.of(), 1, TEXT, null, false, chapterOfLast));
     }
@@ -262,7 +262,7 @@ class ConflictIT extends IntegrationTest {
             assertEquals(0.9, c.get("confidence").asDouble(), 1e-9);
             assertTrue(c.get("noteVi").asText().startsWith("Tài liệu đọc"));
             assertFalse(c.has("note_vi"), "khoá Python được đổi thành noteVi");
-            assertTrue(itemByTerm(token, id, "勉強").get("conflicts").isArray());
+            assertTrue(itemByTerm(token, id, "勉強").get("conflicts").isArray(), "ai-service cũ không trả conflicts -> vẫn là mảng");
             assertEquals(0, itemByTerm(token, id, "勉強").get("conflicts").size());
             // Bóc tách chỉ tạo thẻ từ vựng: mẫu ngữ pháp ai-service trả về không được lưu (ExtractionWorker bỏ kind grammar)
             JsonNode all = read(call(get("/api/extractions/" + id + "/items"), token, null).andExpect(status().isOk()));

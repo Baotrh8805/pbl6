@@ -223,7 +223,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
             } catch (err: any) {
                 if (ctrl.signal.aborted) return;
                 console.error("Lỗi phân tích tài liệu:", err);
-                setError(extractErrorMessage(err) || err.message || "Không thể phân tích tài liệu.");
+                setError(extractErrorMessage(err));
             } finally {
                 setAiGenerating(false);
             }
@@ -365,7 +365,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
             onCreated(res.id);
             onClose();
         } catch (err: any) {
-            setError(err.response?.data?.message || err.message || "Không thể tạo lớp học.");
+            setError(extractErrorMessage(err));
         } finally {
             setSubmitting(false);
         }
