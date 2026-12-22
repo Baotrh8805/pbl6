@@ -9,6 +9,8 @@ interface ParseCurriculumOptions {
     startPage?: number;
     endPage?: number;
     onStage?: (stage: ExtractionStage) => void;
+    /** Huỷ khi người dùng đóng modal: dừng vòng chờ OCR thay vì gọi tiếp mỗi 1,5 giây. */
+    signal?: AbortSignal;
 }
 
 export interface ParsedCurriculumResult {
@@ -32,6 +34,7 @@ export async function parseCurriculumFromFile(file: File, config: ParseCurriculu
     config.onStage?.(job.stage);
     while (job.status === "QUEUED" || job.status === "RUNNING") {
         await new Promise((resolve) => setTimeout(resolve, 1500));
+        config.signal?.throwIfAborted();
         job = await fetchExtraction(job.id);
         config.onStage?.(job.stage);
     }

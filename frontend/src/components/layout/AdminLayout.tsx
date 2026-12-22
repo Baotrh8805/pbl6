@@ -4,7 +4,7 @@ import { useAuth } from "@/context/useAuth";
 import { useAsync } from "@/lib/useAsync";
 import { STAFF_ACCOUNT_PATH, type Role } from "@/lib/roles";
 import { DATA_CHANGED_EVENT } from "@/services/apiClient";
-import { fetchAdminQueueCounts } from "@/services/adminService";
+import { clearAdminStatsCache, fetchAdminQueueCounts } from "@/services/adminService";
 import { fetchFlaggedQuestionCount } from "@/services/adminQuestionService";
 import { RoleStatusBadge } from "@/features/admin/components/AdminStatusBadge";
 import { AdminErrorBoundary } from "@/features/admin/components/AdminErrorBoundary";
@@ -101,7 +101,11 @@ export const AdminLayout: React.FC = () => {
 
   // reload (không phải deps): tải lại ngầm, badge giữ số cũ thay vì chớp tắt mỗi lần dữ liệu đổi
   const queues = useAsync(loadQueueCounts, [], version);
-  const reloadQueues = useCallback(() => setVersion((v) => v + 1), []);
+  // Số việc chờ đọc từ /admin/stats (cache 45 giây): dữ liệu vừa đổi thì bỏ cache, không thì badge cũ tới 45 giây
+  const reloadQueues = useCallback(() => {
+    clearAdminStatsCache();
+    setVersion((v) => v + 1);
+  }, []);
   // Trang kiểm duyệt đọc số này cho tab (useAdminQueues) thay vì tự gọi lại /admin/stats lần nữa.
   const outletContext = useMemo<AdminOutletContext>(
     () => ({ queues: queues.data ?? null, reloadQueues }),
@@ -112,14 +116,14 @@ export const AdminLayout: React.FC = () => {
     let timer: number | undefined;
     const onChanged = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setVersion((v) => v + 1), 300);
+      timer = window.setTimeout(reloadQueues, 300);
     };
     window.addEventListener(DATA_CHANGED_EVENT, onChanged);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
     };
-  }, []);
+  }, [reloadQueues]);
 
   // null (trường chưa có) và 0 đều không hiện badge
   const badgeCount = (key: QueueKey | undefined): number => (key ? queues.data?.[key] ?? 0 : 0);

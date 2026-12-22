@@ -1,9 +1,10 @@
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
-import React, { useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fetchDecks, moveDeckToFolder, cloneDeck } from "@/services/deckService";
+import { moveDeckToFolder, cloneDeck } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import { fetchLibrary } from "@/services/libraryService";
-import type { Deck, LibraryDeck } from "@/types/api.types";
+import type { LibraryDeck } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
@@ -40,34 +41,21 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>("personal");
   const navigate = useNavigate();
-  const [personalDecks, setPersonalDecks] = useState<Deck[]>([]);
-  const [loadingDecks, setLoadingDecks] = useState(true);
+  const { decks: myDecks, statsLoading: loadingDecks, statsError } = useShell();
+  // Bộ đã thêm xong trong lần thử trước (lỗi giữa chừng): ẩn ngay, không chờ shell tải lại
+  const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
   const [searchTerm, setSearchTerm] = useState("");
   const [levelFilter, setLevelFilter] = useState("");
   const [selectedDeckIds, setSelectedDeckIds] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const error = submitError ?? statsError ?? null;
 
-  // Tải bộ thẻ của người dùng khi mở modal
-  useEffect(() => {
-    let isMounted = true;
-    fetchDecks(null)
-      .then((allDecks) => {
-        if (!isMounted) return;
-        // Bỏ các bộ thẻ đã nằm trong thư mục này
-        setPersonalDecks(allDecks.filter((d) => d.folderId !== targetFolder.id));
-      })
-      .catch((err) => {
-        if (isMounted) setError(extractErrorMessage(err));
-      })
-      .finally(() => {
-        if (isMounted) setLoadingDecks(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [targetFolder.id]);
+  // Bộ thẻ của mình (shell đã tải), bỏ các bộ đã nằm trong thư mục này
+  const personalDecks = useMemo(
+    () => myDecks.filter((d) => d.folderId !== targetFolder.id && !addedIds.has(d.id)),
+    [myDecks, targetFolder.id, addedIds]
+  );
 
   const toggleSelectDeck = (deckId: string) => {
     setSelectedDeckIds((prev) => {
@@ -91,9 +79,10 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
 
   // Bộ thẻ Thư viện: tìm/lọc ở backend (tối đa 50 kết quả đầu, sắp theo lượt tải), chờ ngừng gõ mới gọi
   const librarySearch = useDebouncedValue(searchTerm.trim(), 300);
+  // Ô tìm dùng chung hai tab: chỉ gọi Thư viện khi đang ở tab Thư viện
   const library = useAsync(
-    () => fetchLibrary({ q: librarySearch, level: levelFilter, size: 50 }),
-    [librarySearch, levelFilter]
+    () => (activeTab === "library" ? fetchLibrary({ q: librarySearch, level: levelFilter, size: 50 }) : Promise.resolve(null)),
+    [activeTab, librarySearch, levelFilter]
   );
   const filteredLibraryDecks = library.data?.items ?? [];
 
@@ -101,7 +90,7 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
   const handleAddPersonalDecks = async () => {
     if (selectedDeckIds.size === 0) return;
     setIsSubmitting(true);
-    setError(null);
+    setSubmitError(null);
     const decksToMove = personalDecks.filter((d) => selectedDeckIds.has(d.id));
     const done = new Set<string>();
     try {
@@ -119,11 +108,11 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
     } catch (err) {
       // Mỗi bộ thẻ là 1 request riêng: bộ đã chuyển xong thì bỏ khỏi danh sách và báo trang cha tải lại
       if (done.size > 0) {
-        setPersonalDecks((prev) => prev.filter((d) => !done.has(d.id)));
+        setAddedIds((prev) => new Set([...prev, ...done]));
         setSelectedDeckIds((prev) => new Set([...prev].filter((id) => !done.has(id))));
         onSuccess();
       }
-      setError(`Đã thêm ${done.size}/${decksToMove.length} bộ thẻ. Lỗi: ${extractErrorMessage(err)}`);
+      setSubmitError(`Đã thêm ${done.size}/${decksToMove.length} bộ thẻ. Lỗi: ${extractErrorMessage(err)}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -132,13 +121,13 @@ const AddExistingDeckDialog: React.FC<AddExistingDeckModalProps> = ({
   // Handle cloning a library deck into folder
   const handleImportLibraryDeck = async (libraryDeck: LibraryDeck) => {
     setIsSubmitting(true);
-    setError(null);
+    setSubmitError(null);
     try {
       await cloneDeck(libraryDeck.id, targetFolder.id);
       onSuccess();
       onClose();
     } catch (err) {
-      setError(extractErrorMessage(err));
+      setSubmitError(extractErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }

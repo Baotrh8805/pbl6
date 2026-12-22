@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link, useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { parseCreatedDeckIds, prioritizeCreatedDecks } from "@/features/decks/deckCreationFeedback";
 import { CreatedDeckNotice } from "@/features/decks/components/CreatedDeckNotice";
-import { fetchDecks, deleteDeck, unenrollDeck, moveDeckToFolder } from "@/services/deckService";
+import { deleteDeck, unenrollDeck, moveDeckToFolder } from "@/services/deckService";
 import { fetchFolders, createFolder, updateFolder } from "@/services/folderService";
 import { moveTargets, calcDeckProgress } from "@/lib/deckUtils";
 import type { Deck, FolderNode, FolderDto } from "@/types/api.types";
@@ -11,7 +11,7 @@ import { FolderModal } from "@/features/decks/components/DeckModals";
 import { AddExistingDeckModal } from "@/features/decks/components/AddExistingDeckModal";
 import { MergeDecksModal } from "@/features/decks/components/MergeDecksModal";
 import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
-import { fetchFolderDecks } from "@/features/folders/folderDecks";
+import { useFolderDecks } from "@/features/folders/useFolderDecks";
 import { DeckFilterBar } from "@/features/decks/components/DeckFilterBar";
 import { DeckCard } from "@/features/decks/components/DeckCard";
 import { DeckGrid, DeckGridSkeleton } from "@/features/decks/components/DeckGrid";
@@ -37,24 +37,20 @@ export const DecksPage: React.FC = () => {
   const periodParam = params.get("period") ?? "";
   const period = isDeckPeriod(periodParam) ? periodParam : "";
   const dueOnly = params.get("filter") === "due";
-  const { reviews, statsLoading, statsError } = useShell();
+  const { decks: myDecks, reviews, statsLoading, statsError, reloadStats } = useShell();
 
   const [refreshIndex, setRefreshIndex] = useState(0);
   const { data: folderTree, loading: foldersLoading } = useAsync(fetchFolders, [refreshIndex]);
   const tree = useMemo(() => folderTree || [], [folderTree]);
   const waitingForFolders = Boolean(folderId) && foldersLoading;
-  const { data: decksData, error: decksError, loading: deckRequestLoading } = useAsync(
-    () => waitingForFolders ? Promise.resolve([]) : folderId ? fetchFolderDecks(folderId, tree) : fetchDecks(),
-    [folderId, refreshIndex, waitingForFolders]
-  );
-  const decksLoading = waitingForFolders || deckRequestLoading;
+  const folderDecks = useFolderDecks(folderId || null, tree, waitingForFolders, refreshIndex);
+  const { decks: decksData, error: decksError, loading: decksLoading } = folderDecks;
 
   // Modal state
   const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
   const [editingFolder, setEditingFolder] = useState<FolderNode | null>(null);
   const [isAddExistingModalOpen, setIsAddExistingModalOpen] = useState(false);
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
-  const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
   const [folderForAddExisting, setFolderForAddExisting] = useState<{ id: string; title: string } | null>(null);
 
   const currentFolder = folderId ? findFolder(tree, folderId) : null;
@@ -198,11 +194,6 @@ export const DecksPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setIsMergeModalOpen(true);
-                if (folderId) {
-                  fetchDecks()
-                    .then(setAllDecksForMerge)
-                    .catch(() => setAllDecksForMerge(decksData ?? []));
-                }
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
               title="Gộp nhiều bộ thẻ thành một bộ mới hoặc nhập vào bộ có sẵn"
@@ -445,7 +436,7 @@ export const DecksPage: React.FC = () => {
             <span>{decksError}</span>
             <button
               type="button"
-              onClick={() => setRefreshIndex((n) => n + 1)}
+              onClick={() => (folderDecks.isShared ? setRefreshIndex((n) => n + 1) : reloadStats())}
               className="px-3 py-1 bg-white border border-rose-200 rounded-lg text-rose-700 text-xs font-semibold hover:bg-rose-100"
             >
               Thử lại
@@ -545,7 +536,7 @@ export const DecksPage: React.FC = () => {
       <MergeDecksModal
         isOpen={isMergeModalOpen}
         onClose={() => setIsMergeModalOpen(false)}
-        decks={folderId ? (allDecksForMerge ?? decksData ?? []) : (decksData ?? [])}
+        decks={folderId ? myDecks : (decksData ?? [])}
         folders={tree}
         defaultFolderId={folderId || null}
         onMerged={(merged) => {

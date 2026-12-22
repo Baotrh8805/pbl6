@@ -3,6 +3,8 @@ import type { Deck } from "../../src/types/api.types.ts";
 import { deckCreationDestination, parseCreatedDeckIds, prioritizeCreatedDecks } from "../../src/features/decks/deckCreationFeedback.ts";
 import { existingDeckCurriculum } from "../../src/features/roadmap/existingDeckCurriculum.ts";
 import { filterExistingDecks, retainVisibleDeckSelection, toggleVisibleDeckSelection } from "../../src/features/roadmap/existingDeckSearch.ts";
+import { ownFolderDecks } from "../../src/features/folders/folderDecks.ts";
+import type { FolderNode } from "../../src/types/api.types.ts";
 
 assert.deepEqual(deckCreationDestination([{ id: "d1", folderId: "Unit 1" }]), {
   pathname: "/folders?folderId=Unit%201", state: { createdDeckIds: ["d1"] },
@@ -59,3 +61,17 @@ assert.deepEqual([...narrowed], ["n2"]);
 assert.deepEqual([...retainVisibleDeckSelection(narrowed, searchable)], ["n2"], "Clearing search must not restore hidden selections");
 assert.deepEqual([...retainVisibleDeckSelection(selectedAll, [])], [], "No matches must select no decks");
 console.log("Existing deck search and filtered selection checks passed");
+
+// Bộ thẻ của thư mục: thư mục của mình lọc cả nhánh từ danh sách shell; thư mục được chia sẻ / không có trong cây -> null (gọi API)
+const folderTree = [
+  { id: "root", title: "Gốc", access: "owner", children: [{ id: "child", title: "Con", access: "owner", children: [] }] },
+  { id: "shared", title: "Được chia sẻ", access: "viewer", children: [] },
+] as FolderNode[];
+const myDecks = [
+  { id: "a", folderId: "root" }, { id: "b", folderId: "child" }, { id: "c", folderId: null }, { id: "d", folderId: "other" },
+] as Deck[];
+assert.deepEqual(ownFolderDecks("root", folderTree, myDecks)?.map((d) => d.id), ["a", "b"]);
+assert.deepEqual(ownFolderDecks("child", folderTree, myDecks)?.map((d) => d.id), ["b"]);
+assert.equal(ownFolderDecks("shared", folderTree, myDecks), null);
+assert.equal(ownFolderDecks("missing", folderTree, myDecks), null);
+console.log("Own folder deck filtering checks passed");

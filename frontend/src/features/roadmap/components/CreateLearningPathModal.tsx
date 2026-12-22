@@ -1,5 +1,5 @@
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
 import { Modal } from "@/components/ui/Modal";
@@ -367,6 +367,14 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
 }) => {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
+  // Body chỉ mount khi modal mở: đóng modal thì vòng chờ OCR dừng, không gọi tiếp /extractions/{id}
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Step 1 vs Step 2
   const [step, setStep] = useState<1 | 2>(1);
@@ -523,6 +531,7 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
       let currentJob = job;
       while (currentJob.status === "QUEUED" || currentJob.status === "RUNNING") {
         await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (!mounted.current) return;
         currentJob = await fetchExtraction(currentJob.id);
         if (currentJob.stage) {
           setOcrStage(currentJob.stage);

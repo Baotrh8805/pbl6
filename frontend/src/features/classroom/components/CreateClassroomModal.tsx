@@ -1,11 +1,12 @@
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
 import { buildFolderMap } from "@/features/folders/components/folderTree";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
 import { Modal } from "@/components/ui/Modal";
 import { useAuth } from "@/context/useAuth";
-import { fetchDecks, createDeck } from "@/services/deckService";
+import { createDeck } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import { fetchFolders } from "@/services/folderService";
 import { createClassroom } from "@/services/classroomService";
 import type { Deck, FolderNode } from "@/types/api.types";
@@ -67,7 +68,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
     const [selectedDays, setSelectedDays] = useState<number[]>([1, 3, 5]); // T2, T4, T6
     const [lessons, setLessons] = useState<CreateLessonInput[]>([]);
-    const [myDecks, setMyDecks] = useState<Deck[]>([]);
+    const { decks: myDecks } = useShell();
     const [folders, setFolders] = useState<FolderNode[]>([]);
     const [aiGenerating, setAiGenerating] = useState(false);
     const [aiDecks, setAiDecks] = useState<AiDeck[]>([]);
@@ -90,9 +91,15 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [pickerFolderFilter, setPickerFolderFilter] = useState("ALL");
     const [pickerSortBy, setPickerSortBy] = useState<DeckSortKey>("newest");
 
+    // Vòng chờ OCR đang chạy: đóng modal (modal vẫn mount) hoặc rời trang thì huỷ
+    const ocrAbort = useRef<AbortController | null>(null);
+    useEffect(() => {
+        if (!isOpen) ocrAbort.current?.abort();
+    }, [isOpen]);
+    useEffect(() => () => ocrAbort.current?.abort(), []);
+
     useEffect(() => {
         if (isOpen) {
-            void fetchDecks().then(setMyDecks).catch(() => {});
             void fetchFolders().then(setFolders).catch(() => {});
         }
     }, [isOpen]);
@@ -202,14 +209,18 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
             }
             setOcrStage("QUEUED");
             setAiGenerating(true);
+            ocrAbort.current?.abort();
+            const ctrl = new AbortController();
+            ocrAbort.current = ctrl;
             try {
                 const parsed = await parseCurriculumFromFile(bookFile, {
                     userLevel: jlptLevel === "ALL" ? "N5" : jlptLevel,
-                    startPage, endPage, onStage: setOcrStage,
+                    startPage, endPage, onStage: setOcrStage, signal: ctrl.signal,
                 });
                 applyExtractedLessons(parsed.lessons);
                 setStep(2);
             } catch (err: any) {
+                if (ctrl.signal.aborted) return;
                 console.error("Lỗi phân tích tài liệu:", err);
                 setError(extractErrorMessage(err) || err.message || "Không thể phân tích tài liệu.");
             } finally {

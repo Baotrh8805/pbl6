@@ -21,7 +21,7 @@ import {
     fetchQuizSubmissions,
     fetchClassroomLeaderboard,
 } from "@/services/classroomService";
-import { fetchDecks } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import type {
     Classroom,
     ClassroomLesson,
@@ -31,7 +31,6 @@ import type {
     QuizStudentSubmission,
     LeaderboardMember,
 } from "@/types/classroom.types";
-import type { Deck } from "@/types/api.types";
 
 export const ClassroomDetailPage: React.FC = () => {
     const { id = "" } = useParams();
@@ -65,7 +64,8 @@ export const ClassroomDetailPage: React.FC = () => {
     const [newLessonHasQuiz, setNewLessonHasQuiz] = useState(false);
     const [newLessonQuizDuration, setNewLessonQuizDuration] = useState(15);
     const [newLessonDeckIds, setNewLessonDeckIds] = useState<string[]>([]);
-    const [myDecks, setMyDecks] = useState<Deck[]>([]);
+    // Bộ thẻ của giáo viên (để gắn vào buổi học / quiz) lấy từ shell, không gọi lại /decks
+    const { decks: myDecks } = useShell();
     const [savingLesson, setSavingLesson] = useState(false);
 
     // Modal Xem học viên nộp bài / hoàn thành của từng buổi
@@ -103,18 +103,14 @@ export const ClassroomDetailPage: React.FC = () => {
 
         try {
             if (data.isOwner) {
-                const [pending, approved, quizList, decks] = await Promise.all([
+                const [pending, approved, quizList] = await Promise.all([
                     fetchPendingMembers(classroomId).catch(() => []),
                     fetchApprovedMembers(classroomId).catch(() => []),
                     fetchClassroomQuizzes(classroomId).catch(() => []),
-                    fetchDecks().catch(() => []),
                 ]);
                 setPendingMembers(pending);
                 setApprovedMembers(approved);
                 setQuizzes(quizList);
-                if (decks && decks.length > 0) {
-                    setMyDecks(decks);
-                }
             } else {
                 const [approved, quizList] = await Promise.all([
                     fetchApprovedMembers(classroomId).catch(() => []),
@@ -163,16 +159,6 @@ export const ClassroomDetailPage: React.FC = () => {
             active = false;
         };
     }, [classroomId, applyClassroomData]);
-
-    const myDecksCount = myDecks.length;
-    // Khi giáo viên mở modal thêm buổi học hoặc tạo quiz, nạp danh sách bộ thẻ của giáo viên
-    useEffect(() => {
-        if ((addLessonModalOpen || createQuizModalOpen) && myDecksCount === 0) {
-            void fetchDecks()
-                .then((d) => setMyDecks(d || []))
-                .catch(() => {});
-        }
-    }, [addLessonModalOpen, createQuizModalOpen, myDecksCount]);
 
     const [loadedLeaderboardFor, setLoadedLeaderboardFor] = useState<string | null>(null);
     const lbKey = activeTab === "leaderboard" && classroomId ? String(classroomId) : null;

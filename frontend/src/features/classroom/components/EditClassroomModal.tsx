@@ -3,10 +3,10 @@ import { FolderFilterDropdown } from "@/features/folders/components/FolderFilter
 import { buildFolderMap } from "@/features/folders/components/folderTree";
 import React, { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { fetchDecks } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import { fetchFolders } from "@/services/folderService";
 import { updateClassroom } from "@/services/classroomService";
-import type { Deck, FolderNode } from "@/types/api.types";
+import type { FolderNode } from "@/types/api.types";
 import type { Classroom, ClassroomPrivacy } from "@/types/classroom.types";
 import {
     CLASSROOM_JLPT_LEVELS as JLPT_LEVELS,
@@ -60,7 +60,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
             completedMembersCount: l.completedMembersCount || 0,
         }))
     );
-    const [myDecks, setMyDecks] = useState<Deck[]>([]);
+    const { decks: myDecks } = useShell();
     const [folders, setFolders] = useState<FolderNode[]>([]);
 
     // Lịch tuần & ngày bắt đầu để dời lịch hàng loạt
@@ -88,9 +88,8 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
     const [pickerFolderFilter, setPickerFolderFilter] = useState("ALL");
     const [pickerSortBy, setPickerSortBy] = useState<DeckSortKey>("newest");
 
-    // Nạp danh sách bộ thẻ và thư mục khi mở modal
+    // Nạp danh sách thư mục khi mở modal (bộ thẻ lấy từ shell)
     useEffect(() => {
-        void fetchDecks().then(setMyDecks).catch(() => {});
         void fetchFolders().then(setFolders).catch(() => {});
     }, []);
 

@@ -12,7 +12,7 @@ import { ShareCustomQuizModal } from "@/features/quiz/components/ShareCustomQuiz
 import { CustomQuizHistoryModal } from "@/features/quiz/components/CustomQuizHistoryModal";
 import { modeLabel } from "@/features/quiz/quizUi";
 import { QUESTION_TYPE_LABELS } from "@/features/quiz/quizUtils";
-import { fetchDecks } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import { fetchFolders } from "@/services/folderService";
 import {
     deleteOrLeaveCustomQuiz,
@@ -111,12 +111,11 @@ export const QuizRoomPage: React.FC = () => {
     const [reloadTick, setReloadTick] = useState(0);
     const { data, error, loading } = useAsync(
         async () => {
-            const [decks, folders, customQuizzes] = await Promise.all([
-                fetchDecks(),
+            const [folders, customQuizzes] = await Promise.all([
                 fetchFolders().catch(() => [] as FolderNode[]),
                 fetchCustomQuizzes(),
             ]);
-            return { decks, folders, customQuizzes };
+            return { folders, customQuizzes };
         },
         [],
         reloadTick
@@ -214,7 +213,8 @@ export const QuizRoomPage: React.FC = () => {
         }
     };
 
-    const decks = useMemo(() => data?.decks ?? [], [data?.decks]);
+    // Bộ thẻ của mình lấy từ shell (AppLayout đã tải), không gọi lại /decks
+    const { decks } = useShell();
     const folders = useMemo(() => data?.folders ?? [], [data?.folders]);
     const customQuizzes = useMemo(() => data?.customQuizzes ?? [], [data?.customQuizzes]);
 
