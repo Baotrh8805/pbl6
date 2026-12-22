@@ -40,10 +40,12 @@ def test_corrupt_pdf_is_400_style_error():
         read_source("bad.pdf", b"%PDF-1.4 garbage", None, "auto")
 
 
-def _text_pdf(text: str, image: tuple[int, int] | None = None) -> bytes:
-    """PDF 1 trang có text layer (font Helvetica chuẩn, chỉ ASCII); image=(rộng, cao) gắn thêm một ảnh XObject."""
+def _text_pdf(text: str, image: tuple[int, int] | list[tuple[int, int]] | None = None) -> bytes:
+    """PDF 1 trang có text layer (font Helvetica chuẩn, chỉ ASCII); image=(rộng, cao) hoặc danh sách: gắn thêm ảnh XObject."""
+    images = [image] if isinstance(image, tuple) else (image or [])
     stream = f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode()
-    xobject = b" /XObject << /Im1 6 0 R >>" if image else b""
+    refs = b"".join(b" /Im%d %d 0 R" % (i + 1, i + 6) for i in range(len(images)))
+    xobject = b" /XObject <<" + refs + b" >>" if images else b""
     objs = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -52,9 +54,9 @@ def _text_pdf(text: str, image: tuple[int, int] | None = None) -> bytes:
         b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     ]
-    if image:
+    for size in images:
         objs.append(b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray"
-                    b" /BitsPerComponent 8 /Length 0 >>\nstream\n\nendstream" % image)
+                    b" /BitsPerComponent 8 /Length 0 >>\nstream\n\nendstream" % size)
     out, offsets = b"%PDF-1.4\n", []
     for i, body in enumerate(objs, 1):
         offsets.append(len(out))
@@ -79,6 +81,8 @@ def test_plain_latin_pdf_does_not_trigger_japanese_recovery():
     # Logo nhỏ ở đầu trang không kéo cả tài liệu sang OCR; ảnh cỡ trang scan thì có
     assert not pdf_reader.may_hide_japanese(_text_pdf("CHUONG 1", image=(200, 80)))
     assert pdf_reader.may_hide_japanese(_text_pdf("CHUONG 1", image=(1240, 1754)))
+    # Máy scan cắt trang thành nhiều dải ảnh, mỗi dải nhỏ hơn ngưỡng: cộng lại vẫn là trang scan
+    assert pdf_reader.may_hide_japanese(_text_pdf("CHUONG 1", image=[(1240, 200)] * 8))
 
 
 @pytest.mark.parametrize("recovered,expected",[("日本語を勉強します。","日本語を勉強します。"),("OCR English only","Original Latin layer text")])

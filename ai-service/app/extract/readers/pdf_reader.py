@@ -460,19 +460,25 @@ def read_pdf(data: bytes, ocr_mode: str = "auto", start_page: Optional[int] = No
 MIN_TEXT_IMAGE_PIXELS = 250_000
 
 
-def _has_large_image(resources, depth: int = 0) -> bool:
-    """Ảnh đủ lớn để là trang scan / ảnh chụp chữ, kể cả ảnh bọc trong Form XObject (vài máy scan làm vậy)."""
+def _has_large_image(resources) -> bool:
+    """Ảnh đủ lớn để là trang scan / ảnh chụp chữ. Cộng diện tích mọi ảnh của trang: vài máy scan cắt trang thành nhiều dải
+    ảnh nhỏ, hoặc bọc ảnh trong Form XObject."""
+    return _image_pixels(resources) >= MIN_TEXT_IMAGE_PIXELS
+
+
+def _image_pixels(resources, depth: int = 0) -> int:
     objects = resources.get("/XObject") if resources else None
+    total = 0
     for ref in (objects.get_object().values() if objects else []):
         xobj = ref.get_object()
         subtype = xobj.get("/Subtype")
-        if subtype == "/Image" and int(xobj.get("/Width", 0)) * int(xobj.get("/Height", 0)) >= MIN_TEXT_IMAGE_PIXELS:
-            return True
-        if subtype == "/Form" and depth < 3:
+        if subtype == "/Image":
+            total += int(xobj.get("/Width", 0)) * int(xobj.get("/Height", 0))
+        elif subtype == "/Form" and depth < 3:
             inner = xobj.get("/Resources")
-            if inner and _has_large_image(inner.get_object(), depth + 1):
-                return True
-    return False
+            if inner:
+                total += _image_pixels(inner.get_object(), depth + 1)
+    return total
 
 
 def may_hide_japanese(data: bytes, start_page: Optional[int] = None, end_page: Optional[int] = None) -> bool:
