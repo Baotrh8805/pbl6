@@ -250,9 +250,9 @@ export const AppLayout: React.FC = () => {
 
             <div
                 style={{ "--sidebar-w": `${sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : sidebarWidth}px` } as React.CSSProperties}
-                className={`pt-16 md:pl-[var(--sidebar-w)] ${isResizing ? "transition-none" : "transition-[padding] duration-200"}`}
+                className={`pt-16 lg:pl-[var(--sidebar-w)] ${isResizing ? "transition-none" : "transition-[padding] duration-200"}`}
             >
-                <main className="w-full px-gutter pt-4 pb-margin md:pt-6">
+                <main className="w-full px-gutter-mobile sm:px-gutter pt-4 pb-margin md:pt-6">
                     {announcementText && !announcementHidden && (
                         <div
                             role="status"

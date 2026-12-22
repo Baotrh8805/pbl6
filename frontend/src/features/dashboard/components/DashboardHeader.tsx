@@ -56,7 +56,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           {/* Mobile hamburger button */}
           <button
             onClick={onToggleMobileSidebar}
-            className="md:hidden flex size-9 items-center justify-center rounded-lg text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+            className="lg:hidden flex size-9 items-center justify-center rounded-lg text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
             aria-label="Mở menu"
           >
             <span aria-hidden="true" className="material-symbols-outlined size-6 overflow-hidden text-[24px]">menu</span>

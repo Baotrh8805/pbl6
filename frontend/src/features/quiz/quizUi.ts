@@ -5,7 +5,7 @@ export const SECONDS_PER_QUESTION = 30; // QuizService.SECONDS_PER_QUESTION (ser
 
 export const modeLabel = (m: QuizMode) => (m === "practice" ? "Làm từng câu" : "Làm hết bài thi");
 
-export const quizShell = "min-h-screen bg-slate-50 text-slate-900 px-4 sm:px-6 py-6 md:py-8";
+export const quizShell = "min-h-dvh bg-slate-50 text-slate-900 px-4 sm:px-6 py-6 md:py-8";
 export const quizPrimaryBtn =
     "px-5 py-2.5 min-h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs transition-all active:scale-95 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer";
 export const quizSecondaryBtn =

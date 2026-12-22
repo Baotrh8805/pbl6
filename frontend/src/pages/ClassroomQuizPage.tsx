@@ -350,7 +350,7 @@ export const ClassroomQuizPage: React.FC = () => {
     const isUrgent = timeLeft < 120; // Dưới 2 phút
 
     return (
-        <div className="min-h-screen bg-slate-50/60 pb-16">
+        <div className="min-h-dvh bg-slate-50/60 pb-16">
             {/* Top Bar cố định */}
             <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 shadow-2xs">
                 <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">

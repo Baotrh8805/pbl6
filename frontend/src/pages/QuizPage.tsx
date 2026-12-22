@@ -50,7 +50,7 @@ type SaveState = "saved" | "saving" | "error";
 const isStateConflict = (e: unknown) => isAxiosError(e) && (e.response?.status === 409 || e.response?.status === 404);
 
 const QuizPageSkeleton: React.FC = () => (
-    <section className="min-h-screen bg-slate-50 py-8 px-4" aria-busy="true" aria-live="polite">
+    <section className="min-h-dvh bg-slate-50 py-8 px-4" aria-busy="true" aria-live="polite">
         <div className="max-w-2xl mx-auto flex flex-col gap-6 animate-pulse">
             <div className="flex items-center justify-between pb-2">
                 <div className="h-5 w-36 rounded bg-slate-200" />
@@ -772,7 +772,7 @@ export const QuizPage: React.FC = () => {
             <FlagQuestionModal target={flagTarget} onClose={() => setFlagTarget(null)} onFlagged={onFlagged} />
 
             {/* Thanh hành động cố định ở đáy: dễ chạm bằng ngón cái trên điện thoại */}
-            <div className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-sm border-t border-slate-200/90 px-4 py-3 shadow-md z-10">
+            <div className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-sm border-t border-slate-200/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-md z-10">
                 <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
                     {isExam ? (
                         <>

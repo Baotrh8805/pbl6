@@ -533,11 +533,11 @@ export const ClassroomDetailPage: React.FC = () => {
             )}
 
             {/* Tabs */}
-            <div className="flex items-center gap-2 border-b border-slate-200">
+            <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto scrollbar-none">
                 <button
                     type="button"
                     onClick={() => setActiveTab("lessons")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "lessons"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"
@@ -550,7 +550,7 @@ export const ClassroomDetailPage: React.FC = () => {
                 <button
                     type="button"
                     onClick={() => setActiveTab("members")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "members"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"
@@ -568,7 +568,7 @@ export const ClassroomDetailPage: React.FC = () => {
                 <button
                     type="button"
                     onClick={() => setActiveTab("leaderboard")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "leaderboard"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"
@@ -581,7 +581,7 @@ export const ClassroomDetailPage: React.FC = () => {
                 <button
                     type="button"
                     onClick={() => setActiveTab("announcements")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "announcements"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"

@@ -185,18 +185,18 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         <div
           aria-hidden="true"
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-inverse-surface/40 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-40 bg-inverse-surface/40 backdrop-blur-sm lg:hidden"
         />
       )}
 
       <aside
         style={{ "--sidebar-w": `${effectiveWidth}px` } as React.CSSProperties}
-        className={`fixed left-0 top-16 bottom-0 w-64 md:w-[var(--sidebar-w)] bg-surface-container-lowest/95 backdrop-blur-md shadow-[1px_0_8px_rgba(4,21,52,0.03)] z-40 flex flex-col justify-between ${
-          collapsed ? "md:p-2 p-3.5" : "p-3.5"
+        className={`fixed left-0 top-16 bottom-0 w-64 lg:w-[var(--sidebar-w)] bg-surface-container-lowest/95 backdrop-blur-md shadow-[1px_0_8px_rgba(4,21,52,0.03)] z-40 flex flex-col justify-between ${
+          collapsed ? "lg:p-2 p-3.5" : "p-3.5"
         } border-r border-surface-container-high/40 ${
           isResizing ? "transition-none select-none" : "transition-[transform,width] duration-200"
-        } md:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        } lg:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         {/* Thanh kéo chỉnh độ rộng sidebar khi đang mở */}
@@ -208,7 +208,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             title="Kéo để chỉnh độ rộng (nhấp đúp để đặt lại)"
             onPointerDown={onStartResize}
             onDoubleClick={onResetWidth}
-            className="hidden md:flex items-center justify-center group/resize absolute top-0 right-0 bottom-0 w-2 cursor-col-resize hover:bg-primary/10 active:bg-primary/20 transition-colors z-40"
+            className="hidden lg:flex items-center justify-center group/resize absolute top-0 right-0 bottom-0 w-2 cursor-col-resize hover:bg-primary/10 active:bg-primary/20 transition-colors z-40"
           >
             <span
               aria-hidden="true"
@@ -220,7 +220,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         {/* Nút đóng/mở kiểu Gemini ở đầu sidebar trên desktop */}
         {onToggleCollapse && (
           <div
-            className={`hidden md:flex items-center shrink-0 mb-2 ${
+            className={`hidden lg:flex items-center shrink-0 mb-2 ${
               collapsed ? "justify-center" : "justify-between px-1"
             }`}
           >
@@ -263,7 +263,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     title={collapsed ? item.label : undefined}
                     onClick={onCloseMobile}
                     className={({ isActive }) =>
-                      `flex items-center ${collapsed ? "md:justify-center md:px-2 justify-between px-3" : "justify-between px-3"} py-2 rounded-lg transition-all text-[13px] font-medium ${
+                      `flex items-center ${collapsed ? "lg:justify-center lg:px-2 justify-between px-3" : "justify-between px-3"} py-2 rounded-lg transition-all text-[13px] font-medium ${
                         isActive
                           ? "bg-primary-container text-on-primary shadow-sm font-semibold"
                           : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -281,10 +281,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           >
                             {item.icon}
                           </span>
-                          <span className={`truncate ${collapsed ? "md:hidden" : ""}`}>{item.label}</span>
+                          <span className={`truncate ${collapsed ? "lg:hidden" : ""}`}>{item.label}</span>
                         </div>
                         {item.renderBadge && (
-                          <div className={`shrink-0 ml-1.5 ${collapsed ? "md:hidden" : ""}`}>
+                          <div className={`shrink-0 ml-1.5 ${collapsed ? "lg:hidden" : ""}`}>
                             {item.renderBadge({ isActive, metrics })}
                           </div>
                         )}
@@ -297,7 +297,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ))}
         </div>
 
-        <div className={`shrink-0 pt-3 border-t border-surface-container-high/50 bg-surface-container-lowest lg:hidden ${collapsed ? "md:hidden" : ""}`}>
+        <div className={`shrink-0 pt-3 border-t border-surface-container-high/50 bg-surface-container-lowest lg:hidden`}>
           <div className="bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-orange-200/70 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="material-symbols-outlined text-[22px] text-amber-600 select-none shrink-0" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">local_fire_department</span>
