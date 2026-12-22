@@ -79,6 +79,9 @@ export const DictionaryPage: React.FC = () => {
     [go, tab, params]
   );
 
+  // Ổn định để timer debounce 300 ms trong WordsTab không bị đặt lại mỗi khi trang re-render
+  const searchWords = useCallback((q: string) => go("words", { q: q || null, e: null }, true), [go]);
+
   const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
     e.preventDefault();
@@ -142,7 +145,7 @@ export const DictionaryPage: React.FC = () => {
           <WordsTab
             query={params.get("q") ?? ""}
             entryKey={params.get("e")}
-            onQuery={(q) => go("words", { q: q || null, e: null }, true)}
+            onQuery={searchWords}
             onOpen={openKey}
             onTranslate={(t) => go("sentences", { t, s: t.length <= 64 ? t : null })}
           />

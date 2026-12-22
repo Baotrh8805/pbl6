@@ -4,6 +4,7 @@ import { deckCreationDestination, parseCreatedDeckIds, prioritizeCreatedDecks } 
 import { existingDeckCurriculum } from "../../src/features/roadmap/existingDeckCurriculum.ts";
 import { filterExistingDecks, retainVisibleDeckSelection, toggleVisibleDeckSelection } from "../../src/features/roadmap/existingDeckSearch.ts";
 import { ownFolderDecks } from "../../src/features/folders/folderDecks.ts";
+import { levelSourceKey, parseLevelSourceKey } from "../../src/features/decks/editor/editorCards.ts";
 import type { FolderNode } from "../../src/types/api.types.ts";
 
 assert.deepEqual(deckCreationDestination([{ id: "d1", folderId: "Unit 1" }]), {
@@ -75,3 +76,10 @@ assert.deepEqual(ownFolderDecks("child", folderTree, myDecks)?.map((d) => d.id),
 assert.equal(ownFolderDecks("shared", folderTree, myDecks), null);
 assert.equal(ownFolderDecks("missing", folderTree, myDecks), null);
 console.log("Own folder deck filtering checks passed");
+
+// Gợi ý cấp độ chỉ chạy lại khi từ / cách đọc đổi: sửa nghĩa giữ nguyên khoá; khoá giải ngược đúng từng hàng
+const editorRows = [{ term: "学校", reading: "がっこう", meaning: "trường" }, { term: "本", reading: null, meaning: "sách" }];
+assert.equal(levelSourceKey(editorRows), levelSourceKey([{ ...editorRows[0], meaning: "đổi nghĩa" }, editorRows[1]]));
+assert.notEqual(levelSourceKey(editorRows), levelSourceKey([{ ...editorRows[0], reading: "がく" }, editorRows[1]]));
+assert.deepEqual(parseLevelSourceKey(levelSourceKey(editorRows)), [{ term: "学校", reading: "がっこう" }, { term: "本", reading: "" }]);
+console.log("Deck level source key checks passed");

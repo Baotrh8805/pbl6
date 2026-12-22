@@ -24,6 +24,7 @@ import {
 } from "@/services/customQuizService";
 import { extractErrorMessage } from "@/services/apiClient";
 import type { Deck, FolderNode } from "@/types/api.types";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import type { QuizCustomQuestion } from "@/types/classroom.types";
 import type {
     CustomQuizFixedQuestion,
@@ -176,16 +177,18 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
         }
     }, [isOpen, editingQuiz, initialSourceDeckIds]);
 
-    // Tải năng lực câu hỏi trên các bộ thẻ đã chọn
+    // Tải năng lực câu hỏi trên các bộ thẻ đã chọn: chờ ngừng tick 300 ms, không gọi API mỗi lần tick một bộ
+    const selectedKey = selectedSourceIds.join(",");
+    const debouncedKey = useDebouncedValue(selectedKey, 300);
     useEffect(() => {
         if (!isOpen) return;
-        if (selectedSourceIds.length === 0) {
+        if (!debouncedKey) {
             setMultiCaps(null);
             return;
         }
         let cancelled = false;
         setCapsLoading(true);
-        fetchMultiDeckCapabilities(selectedSourceIds)
+        fetchMultiDeckCapabilities(debouncedKey.split(","))
             .then((res) => {
                 if (!cancelled) setMultiCaps(res);
             })
@@ -198,7 +201,7 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
         return () => {
             cancelled = true;
         };
-    }, [isOpen, selectedSourceIds]);
+    }, [isOpen, debouncedKey]);
 
     const ownedFolders = useMemo(() => folders.filter((f) => f.access !== "viewer"), [folders]);
     const flatFolders = useMemo(() => flattenFolders(ownedFolders), [ownedFolders]);
@@ -769,7 +772,7 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
                                         <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                                             3. Số câu & Dạng câu hỏi mỗi lượt
                                         </span>
-                                        {capsLoading && (
+                                        {(capsLoading || selectedKey !== debouncedKey) && (
                                             <span className="text-[11px] text-slate-400">Đang tính số thẻ đáp ứng...</span>
                                         )}
                                     </div>

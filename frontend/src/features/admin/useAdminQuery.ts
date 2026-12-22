@@ -7,9 +7,13 @@ import { useSearchParams } from "react-router-dom";
  */
 export function useAdminQuery(defaults: Record<string, string> = {}) {
   const [params, setParams] = useSearchParams();
-  const get = useCallback((key: string): string => params.get(key) ?? defaults[key] ?? "", [params, defaults]);
+  // Trang gọi với object literal (mới mỗi lần render): giữ bản ổn định theo nội dung, để get / q không đổi mỗi render
+  // (q đổi -> timer debounce ô tìm kiếm bị đặt lại).
+  const defaultsKey = JSON.stringify(defaults);
+  const stableDefaults = useMemo<Record<string, string>>(() => JSON.parse(defaultsKey), [defaultsKey]);
+  const get = useCallback((key: string): string => params.get(key) ?? stableDefaults[key] ?? "", [params, stableDefaults]);
   const page = Number(params.get("page") ?? 0) || 0;
-  const size = Number(params.get("size") ?? defaults["size"] ?? 10) || 10;
+  const size = Number(params.get("size") ?? stableDefaults["size"] ?? 10) || 10;
 
   const set = useCallback(
     (patch: Record<string, string | number | undefined>, keepPage = false) => {
