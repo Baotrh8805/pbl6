@@ -96,6 +96,40 @@ class ClassroomSecurityIT extends IntegrationTest {
         call(post(base + "/submit"), student, Map.of("attemptId", late, "answers", Map.of())).andExpect(status().isConflict());
     }
 
+    @Test
+    void students_do_not_get_the_answer_key_and_double_start_does_not_fail() throws Exception {
+        String teacher = premiumUser();
+        JsonNode classroom = createClassroom(teacher, "Lớp đáp án");
+        long a = classroom.get("id").asLong();
+        String student = newUser();
+        join(student, classroom);
+        long quizId = manualQuiz(teacher, a).get("id").asLong();
+
+        JsonNode asTeacher = read(call(get("/api/classrooms/" + a + "/quizzes"), teacher, null).andExpect(status().isOk()));
+        assertEquals(0, asTeacher.get(0).get("questions").get(0).get("correctIndex").asInt(), "chủ lớp vẫn xem được đề để sửa");
+        JsonNode asStudent = read(call(get("/api/classrooms/" + a + "/quizzes"), student, null).andExpect(status().isOk()));
+        assertTrue(asStudent.get(0).get("questions").isNull(), "học viên không được thấy correctIndex trước khi làm");
+
+        // Bấm hai lần / hai tab / StrictMode: hai lượt bắt đầu cùng lúc đều phải thành công
+        String start = "/api/classrooms/" + a + "/quizzes/" + quizId + "/start";
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 3; round++) {
+                java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.Callable<Integer> task = () -> {
+                    go.await();
+                    return call(post(start), student, null).andReturn().getResponse().getStatus();
+                };
+                var first = pool.submit(task);
+                var second = pool.submit(task);
+                go.countDown();
+                assertEquals(List.of(200, 200), List.of(first.get(), second.get()));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     private String premiumUser() throws Exception {
         String email = newEmail();
         String token = newUser(email);

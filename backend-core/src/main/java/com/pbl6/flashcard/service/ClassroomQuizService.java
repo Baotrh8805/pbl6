@@ -388,7 +388,7 @@ public class ClassroomQuizService {
             reqLessonTitle = lessonRepo.findById(quiz.getRequiredLessonId()).map(ClassroomLesson::getTitle).orElse(null);
         }
 
-        return toQuizResponse(quiz, null, 0L, false, reqLessonTitle);
+        return toQuizResponse(quiz, null, 0L, false, reqLessonTitle, true);
     }
 
     /** Sinh danh sách câu hỏi xem trước để giáo viên duyệt và tùy chỉnh trước khi lưu bài thi */
@@ -596,7 +596,7 @@ public class ClassroomQuizService {
                     }
                 }
             }
-            return toQuizResponse(q, myScores.get(q.getId()), submissionCounts.getOrDefault(q.getId(), 0L), isLocked, reqTitle);
+            return toQuizResponse(q, myScores.get(q.getId()), submissionCounts.getOrDefault(q.getId(), 0L), isLocked, reqTitle, isOwner);
         }).toList();
     }
 
@@ -1035,7 +1035,7 @@ public class ClassroomQuizService {
     }
 
     private ClassroomQuizResponse toQuizResponse(ClassroomQuiz q, Integer myLatestScore, Long submissionCount,
-                                                 Boolean isLockedForUser, String requiredLessonTitle) {
+                                                 Boolean isLockedForUser, String requiredLessonTitle, boolean includeQuestions) {
         String lessonTitle = null;
         if (q.getLessonId() != null) {
             lessonTitle = lessonRepo.findById(q.getLessonId()).map(ClassroomLesson::getTitle).orElse(null);
@@ -1044,8 +1044,9 @@ public class ClassroomQuizService {
             requiredLessonTitle = lessonRepo.findById(q.getRequiredLessonId()).map(ClassroomLesson::getTitle).orElse(null);
         }
 
+        // Đề tự soạn có correctIndex: chỉ chủ lớp được xem, học viên nhận câu hỏi qua /start (không kèm đáp án)
         List<CustomQuestionDto> questions = null;
-        if (q.getQuestionsJson() != null && !q.getQuestionsJson().isBlank() && !q.getQuestionsJson().trim().equals("[]")) {
+        if (includeQuestions && q.getQuestionsJson() != null && !q.getQuestionsJson().isBlank() && !q.getQuestionsJson().trim().equals("[]")) {
             try {
                 questions = objectMapper.readValue(q.getQuestionsJson(), new TypeReference<List<CustomQuestionDto>>() {});
             } catch (Exception ignored) {}
