@@ -17,7 +17,7 @@ export const searchDictionary = async (
 
 /** Vẽ chữ Hán để tra: các nét (toạ độ khung vẽ) → chữ gợi ý, giống nhất trước. */
 export const recognizeHandwriting = async (strokes: { x: number; y: number }[][]): Promise<{ char: string; score: number }[]> =>
-    (await apiClient.post<{ candidates: { char: string; score: number }[] }>("/dictionary/handwriting", { strokes })).data.candidates ?? [];
+    (await apiClient.post<{ candidates: { char: string; score: number }[] }>("/dictionary/handwriting", { strokes }, { skipDataChanged: true })).data.candidates ?? [];
 
 export const fetchDictEntry = async (key: DictKey, q?: string): Promise<DictEntry> =>
     (await apiClient.get<DictEntry>(`/dictionary/entries/${enc(key)}`, { params: q ? { q } : undefined, timeout: 120_000 })).data;
@@ -26,14 +26,14 @@ export const translateDictExamples = async (
     key: DictKey,
     exampleIds: string[]
 ): Promise<{ state: string; examples: DictExample[]; meaningVi: string | null; aiLeft: number }> =>
-    (await apiClient.post(`/dictionary/entries/${enc(key)}/translate-examples`, { exampleIds })).data;
+    (await apiClient.post(`/dictionary/entries/${enc(key)}/translate-examples`, { exampleIds }, { skipDataChanged: true })).data;
 
 export const tokenizeForDictionary = async (text: string): Promise<DictToken[]> =>
-    (await apiClient.post<{ tokens: DictToken[] }>("/dictionary/tokenize", { text })).data.tokens;
+    (await apiClient.post<{ tokens: DictToken[] }>("/dictionary/tokenize", { text }, { skipDataChanged: true })).data.tokens;
 
 /** Tab Dịch: HY-MT local cho mỗi request, không cache/quota Gemini; chờ cả lượt nạp model đầu tiên. */
 export const translateText = async (text: string, direction: DictTranslateDirection = "auto", signal?: AbortSignal): Promise<DictTranslation> =>
-    (await apiClient.post<DictTranslation>("/dictionary/translate", { text, direction }, { signal, timeout: 200_000 })).data;
+    (await apiClient.post<DictTranslation>("/dictionary/translate", { text, direction }, { signal, timeout: 200_000, skipDataChanged: true })).data;
 
 // ---------- bình luận ----------
 

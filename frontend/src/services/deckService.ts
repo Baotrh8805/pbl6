@@ -102,7 +102,7 @@ export const suggestDeckLevel = async (
     terms: string[],
     readings?: string[]
 ): Promise<SuggestLevelResult> =>
-    (await apiClient.post<SuggestLevelResult>("/decks/suggest-level", { title, terms, readings })).data;
+    (await apiClient.post<SuggestLevelResult>("/decks/suggest-level", { title, terms, readings }, { skipDataChanged: true })).data;
 
 /** Ghép nhiều bộ thẻ thành một bộ mới hoặc gộp vào bộ thẻ đã có sẵn. */
 export const mergeDecks = async (req: MergeDecksRequest): Promise<Deck> =>

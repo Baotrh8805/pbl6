@@ -11,6 +11,13 @@ export const AUTH_EXPIRED_EVENT = "auth:expired";
  */
 export const DATA_CHANGED_EVENT = "data:changed";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** POST chỉ đọc (tra cứu, dịch, xem trước...): không phát DATA_CHANGED_EVENT, tránh tải lại cả shell. */
+    skipDataChanged?: boolean;
+  }
+}
+
 // Base API client pointing to Vite proxy (/api -> http://localhost:8080)
 export const apiClient = axios.create({
   baseURL: "/api",
@@ -67,7 +74,7 @@ function expireSession() {
 apiClient.interceptors.response.use(
   (response) => {
     const method = response.config.method?.toLowerCase();
-    if (method && method !== "get" && typeof window !== "undefined") {
+    if (method && method !== "get" && !response.config.skipDataChanged && typeof window !== "undefined") {
       window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
     }
     return response;
