@@ -253,13 +253,18 @@ export interface PitchScore {
  */
 export const pitchScore = (userHL: readonly MoraLevel[], refHL: readonly PitchLevel[]): PitchScore => {
     if (refHL.length === 0) return { pct: 0, wrongMora: [] };
-    const wrongMora: number[] = [];
+    let wrongMora: number[] = [];
     let scored = 0;
     for (let i = 0; i < refHL.length; i++) {
         const u = userHL[i];
         if (u === null) continue;
         scored += 1;
         if (u !== refHL[i]) wrongMora.push(i);
+    }
+    if (scored * 2 < refHL.length) {
+        // Quá ít mora có thanh (ho một tiếng, chỉ nói âm đầu): bỏ mora câm thì 1 khung đúng = 100 %; chấm mọi mora
+        wrongMora = refHL.flatMap((r, i) => (userHL[i] === r ? [] : [i]));
+        scored = refHL.length;
     }
     if (scored === 0) return { pct: 0, wrongMora };
     return { pct: Math.round(((scored - wrongMora.length) / scored) * 100), wrongMora };

@@ -515,7 +515,14 @@ public class ExtractionService {
 
     @Transactional
     public void delete(Long uid, UUID id) {
-        deleteJob(owned(uid, id));
+        ExtractionJob job = owned(uid, id);
+        // Hạn mức ngày đếm dòng extraction_jobs: cho người dùng xoá lượt còn được tính là hoàn lượt (xoá-tạo-lại không giới hạn)
+        if (!ExtractionJob.PURPOSE_LEARNING_PATH.equals(job.getPurpose()) && job.getFailureKind() == null && job.getCreatedAt() != null
+                && job.getCreatedAt().isAfter(Instant.now().minus(Duration.ofHours(24)))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Lượt này vẫn tính vào hạn mức 24 giờ, chỉ xoá được sau 24 giờ kể từ lúc tạo.");
+        }
+        deleteJob(job);
     }
 
     /**

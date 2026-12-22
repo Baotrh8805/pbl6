@@ -724,6 +724,8 @@ async function runSelfCheck() {
   assertStrictEqual(`${silentOk.pct}:${silentOk.wrongMora.join(",")}`, "100:", "Mora không có thanh bị loại khỏi tử lẫn mẫu số");
   const silentOne = pitchScore(["L", null, "L", "H"], referenceHL(4, 0));
   assertStrictEqual(`${silentOne.pct}:${silentOne.wrongMora.join(",")}`, "67:2", "3 mora có thanh, 1 sai -> 67, không báo mora câm");
+  const cough = pitchScore(["L", null, null, null], referenceHL(4, 0));
+  assertStrictEqual(`${cough.pct}:${cough.wrongMora.join(",")}`, "25:1,2,3", "Chỉ 1/4 mora có thanh -> mora câm tính sai, không 100");
   const svgUser = contourToSvgPoints(lowHigh, 320, 120, 8);
   assertStrictEqual(svgUser.length, 40, "Mỗi điểm có thanh một toạ độ");
   assertStrictEqual(svgUser[0].y > svgUser[39].y, true, "Cao độ cao hơn -> y nhỏ hơn (SVG)");
@@ -857,12 +859,12 @@ async function runSelfCheck() {
   assertStrictEqual(ocrDegradedNotice({ pages: 1 }), null, "Đọc file / OCR bình thường -> không cảnh báo");
   assertStrictEqual(
     ocrDegradedNotice({ ocrDegraded: true, ocrDegradedPages: 1, pages: 1 }),
-    "Ảnh chưa được AI soát lại (dịch vụ AI quá tải); văn bản dưới đây là bản OCR thô, có thể sai chữ — hãy đối chiếu và sửa rồi phân tích lại.",
+    "Ảnh chưa được soát lỗi tự động; văn bản dưới đây có thể sai chữ — hãy kiểm tra và sửa rồi phân tích lại.",
     "Một trang -> nói 'Ảnh'"
   );
   assertStrictEqual(
     ocrDegradedNotice({ ocrDegraded: true, ocrDegradedPages: 3, pages: 10 }),
-    "3/10 trang chưa được AI soát lại (dịch vụ AI quá tải); văn bản dưới đây là bản OCR thô, có thể sai chữ — hãy đối chiếu và sửa rồi phân tích lại.",
+    "3/10 trang chưa được soát lỗi tự động; văn bản dưới đây có thể sai chữ — hãy kiểm tra và sửa rồi phân tích lại.",
     "Nhiều trang -> nêu số trang hạ cấp / tổng"
   );
   const distPct = levelDistribution({ byLevel: {}, byLevelAll: { N5: 1, N4: 1 }, levelPct: { N5: 70.4, N4: 29.6 } })!;

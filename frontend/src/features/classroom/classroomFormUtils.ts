@@ -1,5 +1,5 @@
 import { JLPT_LEVELS } from "@/lib/deckUtils";
-import { WEEKDAYS } from "@/features/insights/remedialPreview";
+import { WEEKDAYS, calculateDates } from "@/features/insights/remedialPreview";
 import { collectSubtreeFolderIds } from "@/features/folders/components/folderTree";
 import type { Deck, FolderNode } from "@/types/api.types";
 
@@ -41,20 +41,10 @@ export function filterAndSortDecks(decks: Deck[], opts: DeckFilterOptions, folde
     });
 }
 
-/** Tính danh sách ngày học theo lịch tuần bắt đầu từ `startStr`. */
+/** Tính danh sách ngày học theo lịch tuần bắt đầu từ `startStr` (giờ địa phương); chưa chọn ngày nào thì giữ đủ `count` ô trống. */
 export function calculateScheduleDates(startStr: string, days: number[], count: number): (string | null)[] {
   if (!startStr || days.length === 0) return Array(count).fill(null);
-  const res: (string | null)[] = [];
-  const curr = new Date(startStr);
-  let safety = 0;
-  while (res.length < count && safety < 300) {
-    safety++;
-    if (days.includes(curr.getDay())) {
-      res.push(curr.toISOString().split("T")[0]);
-    }
-    curr.setDate(curr.getDate() + 1);
-  }
-  return res;
+  return calculateDates(startStr, days, count);
 }
 
 /** Tổng số thẻ trong các bộ thẻ đã chọn. */

@@ -26,6 +26,7 @@ public class ClassroomService {
     private final UserRepository userRepo;
     private final ClassroomAnnouncementRepository announcementRepo;
     private final ClassroomAnnouncementCommentRepository commentRepo;
+    private final DeckService deckService;
 
     public ClassroomService(ClassroomRepository classroomRepo,
                             ClassroomMemberRepository memberRepo,
@@ -33,7 +34,8 @@ public class ClassroomService {
                             ClassroomLessonProgressRepository progressRepo,
                             UserRepository userRepo,
                             ClassroomAnnouncementRepository announcementRepo,
-                            ClassroomAnnouncementCommentRepository commentRepo) {
+                            ClassroomAnnouncementCommentRepository commentRepo,
+                            DeckService deckService) {
         this.classroomRepo = classroomRepo;
         this.memberRepo = memberRepo;
         this.lessonRepo = lessonRepo;
@@ -41,6 +43,7 @@ public class ClassroomService {
         this.userRepo = userRepo;
         this.announcementRepo = announcementRepo;
         this.commentRepo = commentRepo;
+        this.deckService = deckService;
     }
 
     private String generateUniqueCode(String jlptLevel) {
@@ -94,6 +97,7 @@ public class ClassroomService {
                 lesson.setHasQuiz(Boolean.TRUE.equals(lReq.hasQuiz()));
                 lesson.setQuizDurationMinutes(lReq.quizDurationMinutes() != null ? lReq.quizDurationMinutes() : 15);
                 if (lReq.deckIds() != null) {
+                    deckService.requireReadable(user.getId(), lReq.deckIds());
                     lesson.setDeckIds(new ArrayList<>(lReq.deckIds()));
                 }
                 lesson = lessonRepo.save(lesson);
@@ -265,6 +269,11 @@ public class ClassroomService {
     public List<ClassroomMemberDto> getApprovedMembers(User user, Long classroomId) {
         Classroom c = classroomRepo.findById(classroomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lớp học."));
+        boolean isOwner = c.getOwnerId().equals(user.getId());
+        Optional<ClassroomMember> member = memberRepo.findByClassroomIdAndUserId(c.getId(), user.getId());
+        if (!isOwner && (member.isEmpty() || !ClassroomMember.STATUS_APPROVED.equals(member.get().getStatus()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn chưa tham gia lớp học này.");
+        }
         List<ClassroomMember> approved = memberRepo.findByClassroomIdAndStatus(c.getId(), ClassroomMember.STATUS_APPROVED);
         return toMemberDtos(c.getId(), approved);
     }
@@ -409,6 +418,9 @@ public class ClassroomService {
                 ClassroomLesson lesson = null;
                 if (item.id() != null) {
                     lesson = lessonRepo.findById(item.id()).orElse(null);
+                    if (lesson != null && !lesson.getClassroomId().equals(c.getId())) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi học không thuộc lớp này.");
+                    }
                 }
                 if (lesson == null) {
                     lesson = new ClassroomLesson();
@@ -418,6 +430,7 @@ public class ClassroomService {
                 lesson.setTitle(item.title() != null ? item.title().trim() : "Buổi " + (i + 1));
                 lesson.setScheduledDate(item.scheduledDate());
                 if (item.deckIds() != null) {
+                    deckService.requireReadable(user.getId(), item.deckIds());
                     lesson.setDeckIds(new ArrayList<>(item.deckIds()));
                 }
                 lessonRepo.save(lesson);
@@ -441,6 +454,7 @@ public class ClassroomService {
         lesson.setHasQuiz(Boolean.TRUE.equals(req.hasQuiz()));
         lesson.setQuizDurationMinutes(req.quizDurationMinutes() != null ? req.quizDurationMinutes() : 15);
         if (req.deckIds() != null) {
+            deckService.requireReadable(user.getId(), req.deckIds());
             lesson.setDeckIds(new ArrayList<>(req.deckIds()));
         }
         lesson = lessonRepo.save(lesson);
@@ -642,6 +656,11 @@ public class ClassroomService {
 
         if (!cm.getAnnouncementId().equals(announcementId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bình luận không khớp thông báo.");
+        }
+        ClassroomAnnouncement a = announcementRepo.findById(announcementId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo."));
+        if (!a.getClassroomId().equals(c.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thông báo không thuộc lớp này.");
         }
 
         if (!c.getOwnerId().equals(user.getId()) && !cm.getUserId().equals(user.getId())) {

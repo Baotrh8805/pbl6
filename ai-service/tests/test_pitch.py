@@ -165,7 +165,9 @@ def test_pitch_score_matches_frontend():
     assert pitch.pitch_score(["L", None, "L", "H"], pitch.reference_hl(4, 0)) == (67, [2])
     assert pitch.pitch_score([], ["L", "H"]) == (0, [0, 1])
     assert pitch.pitch_score(["L", "H"], []) == (0, [])
-    assert pitch.pitch_score([None, None], ["L", "H"]) == (0, [])
+    assert pitch.pitch_score([None, None], ["L", "H"]) == (0, [0, 1])
+    # Chỉ 1/4 mora có thanh (ho, nói mỗi âm đầu): mora câm tính sai, không được 100 %
+    assert pitch.pitch_score(["L", None, None, None], pitch.reference_hl(4, 0)) == (25, [1, 2, 3])
 
 
 def test_pitch_score_rounds_half_up_like_js():

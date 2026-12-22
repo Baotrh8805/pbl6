@@ -24,6 +24,7 @@ import {
 import { PreviewRemedialDeckModal } from "./PreviewRemedialDeckModal";
 import { ReviewCardsModal } from "@/features/roadmap/components/ReviewCardsModal";
 import type { CreateRemedialDto, RemedialPreview, WeaknessGroupBy, WeaknessResponse } from "@/types/api.types";
+import { dayKey } from "@/lib/learningStats";
 
 interface Props {
     isOpen: boolean;
@@ -88,7 +89,7 @@ const RemedialWizard: React.FC<
     const [numLessons, setNumLessons] = useState<number>(3);
     const [daysInput, setDaysInput] = useState<string>(() => String(Number(days) || 9));
     const [lessonsInput, setLessonsInput] = useState<string>("3");
-    const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
+    const [startDate, setStartDate] = useState<string>(() => dayKey(new Date()));
     const [selectedDays, setSelectedDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 0]); // Mặc định cả tuần
     const [preview, setPreview] = useState<RemedialPreview | null>(null);
     const [currentDto, setCurrentDto] = useState<CreateRemedialDto | null>(null);

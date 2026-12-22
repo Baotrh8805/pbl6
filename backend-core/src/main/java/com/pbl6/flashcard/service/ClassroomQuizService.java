@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -186,6 +187,8 @@ public class ClassroomQuizService {
     @Transactional
     public ClassroomQuizResponse createQuiz(User user, Long classroomId, CreateClassroomQuizRequest req) {
         Classroom classroom = getOwnedClassroom(user, classroomId);
+        deckService.requireReadable(user.getId(), req.deckIds());
+        deckService.requireReadable(user.getId(), req.extraDeckIds());
 
         String sourceType = req.sourceType() != null && !req.sourceType().isBlank()
                 ? req.sourceType().trim().toUpperCase()
@@ -392,6 +395,8 @@ public class ClassroomQuizService {
     @Transactional(readOnly = true)
     public List<CustomQuestionDto> generateQuizPreview(User user, Long classroomId, QuizPreviewRequest req) {
         getOwnedClassroom(user, classroomId);
+        deckService.requireReadable(user.getId(), req.deckIds());
+        deckService.requireReadable(user.getId(), req.extraDeckIds());
 
         String scopeType = req.scopeType() != null && !req.scopeType().isBlank()
                 ? req.scopeType().trim().toUpperCase()
@@ -781,11 +786,19 @@ public class ClassroomQuizService {
         ClassroomQuiz quiz = quizRepo.findById(quizId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài kiểm tra."));
 
+        if (!quiz.getClassroomId().equals(classroomId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài kiểm tra không thuộc lớp này.");
+        }
+
         ClassroomQuizAttempt attempt = attemptRepo.findById(req.attemptId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Phiên làm bài không tồn tại hoặc đã nộp."));
 
         if (!attempt.getQuizId().equals(quiz.getId()) || !attempt.getUserId().equals(user.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Phiên làm bài không hợp lệ.");
+        }
+        Instant submittedAt = Instant.now();
+        if (submittedAt.isAfter(attempt.getExpiresAt())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã hết thời gian làm bài.");
         }
 
         List<QuizInternalItem> items;
@@ -819,7 +832,9 @@ public class ClassroomQuizService {
         }
 
         int score = total > 0 ? (int) Math.round((correct * 100.0) / total) : 0;
-        int timeSpent = req.timeSpentSeconds() != null && req.timeSpentSeconds() >= 0 ? req.timeSpentSeconds() : 0;
+        // Thời gian làm bài tính ở server từ lúc bắt đầu, không tin số client gửi lên.
+        int timeSpent = (int) Math.min(Duration.between(attempt.getCreatedAt(), submittedAt).getSeconds(),
+                quiz.getDurationMinutes() * 60L);
 
         ClassroomQuizSubmission submission = new ClassroomQuizSubmission();
         submission.setQuizId(quiz.getId());
@@ -877,6 +892,11 @@ public class ClassroomQuizService {
     @Transactional(readOnly = true)
     public List<QuizStudentSubmissionDto> getQuizSubmissions(User user, Long classroomId, Long quizId) {
         getOwnedClassroom(user, classroomId);
+        ClassroomQuiz quiz = quizRepo.findById(quizId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài kiểm tra."));
+        if (!quiz.getClassroomId().equals(classroomId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài kiểm tra không thuộc lớp này.");
+        }
 
         List<ClassroomQuizSubmission> submissions = submissionRepo.findByQuizIdOrderByCompletedAtDesc(quizId);
         if (submissions.isEmpty()) return Collections.emptyList();

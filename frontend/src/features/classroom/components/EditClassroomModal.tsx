@@ -17,6 +17,7 @@ import {
     sumSelectedDeckCards,
     type DeckSortKey,
 } from "../classroomFormUtils";
+import { dayKey } from "@/lib/learningStats";
 
 interface Props {
     isOpen: boolean;
@@ -65,7 +66,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
 
     // Lịch tuần & ngày bắt đầu để dời lịch hàng loạt
     const [startDate, setStartDate] = useState<string>(
-        () => classroom.lessons?.[0]?.scheduledDate || new Date().toISOString().split("T")[0]
+        () => classroom.lessons?.[0]?.scheduledDate || dayKey(new Date())
     );
     const [selectedDays, setSelectedDays] = useState<number[]>([1, 3, 5]);
     const [recalculatedMsg, setRecalculatedMsg] = useState(false);

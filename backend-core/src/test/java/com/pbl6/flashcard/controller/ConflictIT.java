@@ -264,9 +264,12 @@ class ConflictIT extends IntegrationTest {
             assertFalse(c.has("note_vi"), "khoá Python được đổi thành noteVi");
             assertTrue(itemByTerm(token, id, "勉強").get("conflicts").isArray());
             assertEquals(0, itemByTerm(token, id, "勉強").get("conflicts").size());
-            JsonNode grammar = itemByTerm(token, id, "〜ます");
-            assertTrue(grammar.get("conflicts").isArray(), "ai-service cũ không trả conflicts -> vẫn là mảng");
-            assertEquals(0, grammar.get("conflicts").size());
+            // Bóc tách chỉ tạo thẻ từ vựng: mẫu ngữ pháp ai-service trả về không được lưu (ExtractionWorker bỏ kind grammar)
+            JsonNode all = read(call(get("/api/extractions/" + id + "/items"), token, null).andExpect(status().isOk()));
+            assertFalse(all.isEmpty(), "các mục từ vựng vẫn được lưu");
+            for (JsonNode item : all) {
+                assertEquals("vocab", item.get("kind").asText(), "không lưu mục ngữ pháp: " + item.get("term").asText());
+            }
 
             ExtractionItem stored = items.findById(UUID.fromString(school.get("id").asText())).orElseThrow();
             assertEquals("がくこう", stored.getDocReading());
@@ -420,7 +423,9 @@ class ConflictIT extends IntegrationTest {
         UUID sourceId = source(KnowledgeSource.KIND_VOCAB, KnowledgeSource.ACTIVE, null, List.of(entry("学校", null, "nghiên cứu", null)));
         jdbc.update("UPDATE extraction_items SET doc_level = 'N1', doc_reading = NULL, doc_meaning_en = NULL, conflicts = CAST(? AS jsonb) WHERE id = ?",
                 json.writeValueAsString(List.of(levelConflict())), itemIdByTerm(id, "勉強"));
-        jdbc.update("UPDATE extraction_items SET doc_level = 'N2' WHERE id = ?", itemIdByTerm(id, "〜ます"));
+        // Bóc tách mới không lưu ngữ pháp nữa: dựng mẫu ngữ pháp của job cũ thẳng trong DB để phủ nhánh kiểm tra lại grammar
+        jdbc.update("INSERT INTO extraction_items (id, job_id, kind, position, term, pos, meaning_vi, level, doc_level) "
+                + "VALUES (?, ?, 'grammar', 3, '〜ます', '文法', 'thể lịch sự', 'N5', 'N2')", UUID.randomUUID(), UUID.fromString(id));
         try {
             stubRecheck("学校", sourceId.toString());   // ai-service giả: mọi item khác [] -> cảnh báo cấp cũ của 勉強 được thay
             JsonNode job = read(call(post("/api/extractions/" + id + "/recheck-conflicts"), token, null).andExpect(status().isOk()));

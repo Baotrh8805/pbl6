@@ -111,8 +111,8 @@ await section("sửa văn bản -> phân tích lại", async () => {
     assert.equal(job.deckIds.length, 1); // bộ thẻ đã tạo vẫn ghi nhận
 });
 
-await section("dọn: xoá job, bộ thẻ còn nguyên", async () => {
-    assert.equal((await api("DELETE", `/extractions/${jobId}`)).status, 204);
+await section("xoá job trong 24 giờ bị chặn (không hoàn hạn mức), bộ thẻ còn nguyên", async () => {
+    assert.equal((await api("DELETE", `/extractions/${jobId}`)).status, 409);
     assert.equal((await api("GET", `/decks/${deckId}`)).status, 200);
 });
 

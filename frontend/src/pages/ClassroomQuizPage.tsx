@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { startClassroomQuiz, submitClassroomQuiz } from "../services/classroomService";
+import { extractErrorMessage } from "../services/apiClient";
 import type { QuizStartResponse, QuizSubmissionResult } from "../types/classroom.types";
 import { HiyokoCelebration } from "@/components/ui/HiyokoCelebration";
 import { selectQuizCelebration } from "@/lib/celebrations";
@@ -25,7 +26,8 @@ export const ClassroomQuizPage: React.FC = () => {
 
     // Ref để tính thời gian làm bài thực tế
     const startTimeRef = useRef<number>(0);
-    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    // Hạn chót theo thời lượng thật (expiresAt của server cộng thêm 120 giây bù mạng, không dùng để hiển thị)
+    const deadlineRef = useRef<number>(0);
 
     // Bắt đầu bài kiểm tra
     useEffect(() => {
@@ -38,17 +40,13 @@ export const ClassroomQuizPage: React.FC = () => {
                 if (!isMounted) return;
                 setQuizData(data);
                 startTimeRef.current = Date.now();
+                deadlineRef.current = startTimeRef.current + data.durationMinutes * 60_000;
                 setError(null);
-
-                // Tính thời gian làm bài (giây)
-                const expires = new Date(data.expiresAt).getTime();
-                const now = Date.now();
-                const remaining = Math.max(10, Math.floor((expires - now) / 1000));
-                setTimeLeft(remaining);
+                setTimeLeft(data.durationMinutes * 60);
             })
-            .catch((err: any) => {
+            .catch((err: unknown) => {
                 if (!isMounted) return;
-                setError(err.response?.data?.message || err.message || "Không thể tải đề thi");
+                setError(extractErrorMessage(err));
             })
             .finally(() => {
                 if (isMounted) setLoading(false);
@@ -56,7 +54,6 @@ export const ClassroomQuizPage: React.FC = () => {
 
         return () => {
             isMounted = false;
-            if (timerRef.current) clearInterval(timerRef.current);
         };
     }, [classroomId, quizId]);
 
@@ -71,33 +68,31 @@ export const ClassroomQuizPage: React.FC = () => {
                 answers: userAnswers,
             });
             setResult(res);
-        } catch (err: any) {
-            console.error("Lỗi tự động nộp bài:", err);
+        } catch (err: unknown) {
+            // Giữ nguyên màn làm bài: còn 120 giây bù ở server để bấm "Nộp bài" lại
+            alert(`Không tự nộp được bài khi hết giờ, hãy bấm "Nộp bài" lại. ${extractErrorMessage(err)}`);
         } finally {
             setIsSubmitting(false);
         }
     }, [classroomId, quizId, quizData, isSubmitting, result, userAnswers]);
 
-    // Đếm ngược thời gian
+    // Đếm ngược theo đồng hồ thật (tab bị ẩn thì setInterval chạy chậm, đếm lùi từng giây sẽ lệch)
     useEffect(() => {
-        if (!quizData || result || timeLeft <= 0) return;
-
-        timerRef.current = setInterval(() => {
-            setTimeLeft((prev) => {
-                if (prev <= 1) {
-                    if (timerRef.current) clearInterval(timerRef.current);
-                    // Hết giờ -> Tự động nộp bài
-                    void handleAutoSubmit();
-                    return 0;
-                }
-                return prev - 1;
-            });
+        if (!quizData || result) return;
+        const timer = setInterval(() => {
+            setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
         }, 1000);
+        return () => clearInterval(timer);
+    }, [quizData, result]);
 
-        return () => {
-            if (timerRef.current) clearInterval(timerRef.current);
-        };
-    }, [quizData, result, timeLeft, handleAutoSubmit]);
+    // Hết giờ -> Tự động nộp bài (gọi ngoài updater của setState để StrictMode không gửi hai lần)
+    const timeUp = !!quizData && !result && timeLeft === 0;
+    const autoSubmittedRef = useRef(false);
+    useEffect(() => {
+        if (!timeUp || autoSubmittedRef.current) return;
+        autoSubmittedRef.current = true;
+        void handleAutoSubmit();
+    }, [timeUp, handleAutoSubmit]);
 
     // Xử lý nộp bài
     const handleSubmitQuiz = async () => {
@@ -115,8 +110,8 @@ export const ClassroomQuizPage: React.FC = () => {
                 answers: userAnswers,
             });
             setResult(res);
-        } catch (err: any) {
-            alert(err.response?.data?.message || err.message || "Lỗi khi nộp bài");
+        } catch (err: unknown) {
+            alert(extractErrorMessage(err));
         } finally {
             setIsSubmitting(false);
         }

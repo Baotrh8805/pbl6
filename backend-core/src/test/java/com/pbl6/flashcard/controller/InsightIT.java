@@ -231,9 +231,11 @@ class InsightIT extends IntegrationTest {
         assertEquals(1, level.get("N4"));
         assertEquals(1, level.get("Khác"));
         Map<String, Integer> kind = groupCounts(groups.get("kind"));
-        assertEquals(Map.of("vocab", 4, "grammar", 1), kind);
+        // Nhóm loại chồng lấn (WeaknessMetadata.types): thẻ từ vựng chưa có từ loại thuộc cả "vocab" lẫn "other"
+        assertEquals(Map.of("vocab", 4, "grammar", 1, "other", 4), kind);
         Map<String, Integer> kanji = groupCounts(groups.get("kanji"));
-        assertEquals(List.of("水", "火", "金", "飲", "Khác"), new ArrayList<>(kanji.keySet()), kanji.toString());
+        // Mỗi chữ Hán trong term một nhóm (chồng lấn: 水曜日 vào 水, 曜, 日); thẻ không có chữ Hán -> "Khác"
+        assertEquals(List.of("山", "日", "曜", "水", "火", "金", "飲", "魚", "Khác"), new ArrayList<>(kanji.keySet()), kanji.toString());
         kanji.values().forEach(n -> assertEquals(1, n));
         JsonNode deckGroup = groups.get("deck");
         assertEquals(1, deckGroup.size());
@@ -352,6 +354,7 @@ class InsightIT extends IntegrationTest {
         List<Map<String, Object>> cards = new ArrayList<>();
         for (int i = 1; i <= 300; i++) cards.add(card(String.format("語%03d", i), "nghĩa " + i, "N5", null));
         Map<String, String> ids = deck(token, "Ba trăm", cards, null);
+        makePremium(email); // gom theo cấp chỉ dành cho Premium
         List<Object[]> logs = new ArrayList<>();
         for (String id : ids.values()) for (int i = 0; i < 3; i++) logs.add(new Object[] {uid, id});
         jdbc.batchUpdate("INSERT INTO review_logs (user_id, card_id, grade, source) VALUES (?, ?, 'again', 'flip')", logs);
@@ -532,8 +535,9 @@ class InsightIT extends IntegrationTest {
         assertEquals(2, withDue.get(0).get("count").asInt());
         assertEquals("/decks", withDue.get(0).get("to").asText());
 
-        // Tạo lộ trình bổ khuyết (ACTIVE từ hôm nay) -> phiên hôm nay đứng đầu, rồi due, remedial (thẻ gốc vẫn yếu), chương kế
-        // (chương chưa tới ngày), rồi Thư viện; thẻ đến hạn là thẻ gốc, không nằm trong lộ trình (lộ trình học bản clone)
+        makePremium(email); // gom theo chữ Hán chỉ dành cho Premium
+        // Tạo lộ trình bổ khuyết (ACTIVE từ hôm nay) -> phiên hôm nay đứng đầu, rồi due, chương kế (chương chưa tới ngày), rồi
+        // Thư viện; không còn "remedial" vì cả 12 thẻ yếu đã được xếp vào lộ trình; thẻ đến hạn là thẻ gốc (lộ trình học bản clone)
         JsonNode path = read(call(post("/api/learning-paths/remedial"), token, Map.of("days", 5, "groupBy", "kanji"))
                 .andExpect(status().isCreated()));
         String pid = path.get("id").asText();
@@ -542,14 +546,14 @@ class InsightIT extends IntegrationTest {
         assertTrue(todayNew > 0, path.toString());
         JsonNode withPath = next(token);
         List<String> ks = kinds(withPath);
-        assertEquals(List.of("path_today", "due", "remedial", "next_chapter"), ks.subList(0, 4), withPath.toString());
+        assertEquals(List.of("path_today", "due", "next_chapter"), ks.subList(0, 3), withPath.toString());
         assertEquals("library", ks.get(ks.size() - 1));
         JsonNode first = withPath.get(0);
         assertEquals(path.get("title").asText(), first.get("title").asText());
         assertEquals(todayNew, first.get("count").asInt());
         assertEquals("/session?session=today&path=" + pid, first.get("to").asText());
         assertEquals(2, withPath.get(1).get("count").asInt());
-        assertEquals(12, withPath.get(2).get("count").asInt());
+        assertNull(firstOf(withPath, "remedial"), "thẻ yếu đã nằm trong lộ trình bổ khuyết đang chạy");
         JsonNode chapter = firstOf(withPath, "next_chapter");
         assertEquals("/roadmap/" + pid, chapter.get("to").asText());
         String lockedTitle = null;
@@ -572,7 +576,7 @@ class InsightIT extends IntegrationTest {
         assertEquals(todayNew, catchup.get("count").asInt());
         assertEquals("/session?session=catchup&path=" + pid, catchup.get("to").asText());
         List<String> lk = kinds(later);
-        assertEquals(List.of("path_today", "due", "catchup", "remedial", "next_chapter"), lk.subList(0, 5), later.toString());
+        assertEquals(List.of("path_today", "due", "catchup", "next_chapter"), lk.subList(0, 4), later.toString());
 
         // Học hết 12 thẻ (clone) rồi chốt hoàn thành: lộ trình không còn gợi ý (phiên hôm nay / chương kế), và thẻ đến hạn của nó
         // về lại mục "due" thay vì biến mất khỏi "học gì tiếp"

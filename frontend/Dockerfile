@@ -1,5 +1,5 @@
 # Multi-stage build cho Frontend React + Vite, phục vụ bằng Nginx
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
 ARG VITE_GOOGLE_CLIENT_ID=""

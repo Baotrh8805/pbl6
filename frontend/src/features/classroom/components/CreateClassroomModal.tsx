@@ -25,6 +25,7 @@ import {
     sumSelectedDeckCards,
     type DeckSortKey,
 } from "../classroomFormUtils";
+import { dayKey } from "@/lib/learningStats";
 
 interface Props {
     isOpen: boolean;
@@ -65,7 +66,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
     const [numLessons, setNumLessons] = useState<number>(6);
     const [wordsPerLesson, setWordsPerLesson] = useState(30);
     const [wordsPerLessonInput, setWordsPerLessonInput] = useState("30");
-    const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
+    const [startDate, setStartDate] = useState<string>(() => dayKey(new Date()));
     const [selectedDays, setSelectedDays] = useState<number[]>([1, 3, 5]); // T2, T4, T6
     const [lessons, setLessons] = useState<CreateLessonInput[]>([]);
     const { decks: myDecks } = useShell();

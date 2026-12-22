@@ -215,6 +215,10 @@ def pitch_score(user_hl: Sequence[MoraLevel], ref_hl: Sequence[str]) -> tuple[in
         scored += 1
         if u != r:
             wrong.append(i)
+    if scored * 2 < len(ref_hl):
+        # Quá ít mora có thanh (ho một tiếng, chỉ nói âm đầu): bỏ mora câm thì 1 khung đúng = 100 %; chấm mọi mora
+        wrong = [i for i, r in enumerate(ref_hl) if (user_hl[i] if i < len(user_hl) else "") != r]
+        scored = len(ref_hl)
     if scored == 0:
         return 0, wrong
     return int(math.floor((scored - len(wrong)) / scored * 100 + 0.5)), wrong

@@ -11,7 +11,7 @@ import {
   type SessionMark,
 } from "@/features/auth/authUtils";
 import { AUTH_EXPIRED_EVENT } from "@/services/apiClient";
-import { tokenStorage } from "@/services/tokenStorage";
+import { REFRESH_KEY, tokenStorage } from "@/services/tokenStorage";
 import { AuthContext } from "./authContextValue";
 
 const isAuthError = (e: unknown) =>
@@ -44,6 +44,19 @@ const writeSessionMark = (mark: SessionMark | null) => {
     // không lưu được: chỉ mất khả năng nhớ qua lần tải lại
   }
 };
+
+/** Tab khác đăng xuất / đăng nhập tài khoản khác (localStorage dùng chung): tab này không được giữ hồ sơ cũ với token mới. */
+function useCrossTabSession(clearSession: (reason: "logout" | "expired") => void) {
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage || (e.key !== null && e.key !== REFRESH_KEY)) return;
+      if (!tokenStorage.getToken()) clearSession("logout");
+      else if (e.newValue !== e.oldValue) window.location.reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [clearSession]);
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Đọc storage ngay lúc khởi tạo state thay vì setState trong effect.
@@ -125,6 +138,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [clearSession]);
+
+  useCrossTabSession(clearSession);
 
   const login = (newToken: string, refreshToken: string, email?: string, remember?: boolean) => {
     tokenStorage.save(newToken, refreshToken, email, remember);

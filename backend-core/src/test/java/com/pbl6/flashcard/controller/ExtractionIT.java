@@ -230,6 +230,9 @@ class ExtractionIT extends IntegrationTest {
 
         // Lịch sử + xoá: xoá job không xoá bộ thẻ
         assertEquals(1, read(call(get("/api/extractions"), token, null)).size());
+        // Còn trong cửa sổ hạn mức 24 giờ: không xoá được (xoá là hoàn lượt)
+        call(delete("/api/extractions/" + id), token, null).andExpect(status().isConflict());
+        jdbc.update("UPDATE extraction_jobs SET created_at = created_at - interval '25 hours' WHERE id = ?", java.util.UUID.fromString(id));
         call(delete("/api/extractions/" + id), token, null).andExpect(status().isNoContent());
         call(get("/api/extractions/" + id), token, null).andExpect(status().isNotFound());
         call(get("/api/decks/" + deckId), token, null).andExpect(status().isOk());
@@ -317,6 +320,9 @@ class ExtractionIT extends IntegrationTest {
         try {
             postText(owner, TEXT, null).andExpect(status().isAccepted());
             postText(owner, TEXT, null).andExpect(status().isAccepted());
+            postText(owner, TEXT, null).andExpect(status().isTooManyRequests());
+            // Xoá lượt vừa dùng không hoàn lại hạn mức
+            call(delete("/api/extractions/" + id), owner, null).andExpect(status().isConflict());
             postText(owner, TEXT, null).andExpect(status().isTooManyRequests());
         } finally {
             free.setValue("5");

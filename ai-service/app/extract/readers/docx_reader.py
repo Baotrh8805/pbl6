@@ -7,10 +7,14 @@ from __future__ import annotations
 
 import io
 import re
+import zipfile
 from typing import Optional
 
 from app.extract.readers import Block, ReaderError, TextResult
 from app.extract.readers.text_reader import extract_paren_rubies, normalize
+
+# python-docx đọc cả gói vào RAM: chặn "zip bomb" (vài MB nén bung ra hàng GB) trước khi mở. File Word thật vài chục MB.
+MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
@@ -87,6 +91,13 @@ def _heading_level(p_el, para_styles: dict) -> Optional[int]:
 
 
 def read_docx(data: bytes) -> TextResult:
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            unpacked = sum(i.file_size for i in z.infolist())
+    except zipfile.BadZipFile as exc:
+        raise ReaderError(f"Không đọc được file DOCX: {exc}") from exc
+    if unpacked > MAX_UNPACKED_BYTES:
+        raise ReaderError("File DOCX giải nén quá lớn.")
     try:
         import docx
         document = docx.Document(io.BytesIO(data))
