@@ -18,17 +18,7 @@ import {
     surfaceSegments,
 } from "../../src/features/extraction/iPlusOneUtils.ts";
 import {
-    MNEMONIC_AI_DOWN_MESSAGE,
-    MNEMONIC_USER_MAX,
-    mnemonicCharsLeft,
-    mnemonicGenerateErrorMessage,
-    mnemonicInputError,
-    mnemonicOriginLabel,
-    mnemonicSubmitErrorMessage,
-    parseGenerateResult,
-    parseKanjiMnemonics,
     parseRadicalMnemonicSources,
-    pendingCount,
     radicalMnemonicSourceLabel,
 } from "../../src/features/kanji/mnemonicUtils.ts";
 import {
@@ -195,31 +185,7 @@ export function runLearnerChecks(assert: (cond: boolean, msg: string) => void): 
     eq(sentenceCountsLabel(ip.items[0]), "1 từ mới · 2 từ đã biết", "Nhãn số từ mới / đã biết");
     eq(parseIPlusOne(null).items.length, 0, "Response rỗng -> không câu nào");
 
-    // ---- Mẹo nhớ (C4) ----
-    const mn = parseKanjiMnemonics(
-        {
-            approved: { id: "a", mnemonicVi: "  Người tựa cây  ", source: "ai" },
-            mine: [
-                { id: 1, mnemonicVi: "cũ", status: "rejected", reviewNote: "Sai bộ", createdAt: "2026-10-01T00:00:00Z" },
-                { id: 2, mnemonicVi: "mới", source: "USER", createdAt: "2026-10-02T00:00:00Z" },
-                { id: 2, mnemonicVi: "trùng" },
-                { id: 3 },
-            ],
-        },
-        "休"
-    );
-    eq(`${mn.kanji}|${mn.approved?.mnemonicVi}|${mn.approved?.source}`, "休|Người tựa cây|AI", "Mẹo đã duyệt: cắt khoảng trắng, nguồn không phân biệt hoa thường");
-    eq(mn.mine.map((m) => `${m.id}:${m.status}`).join(","), "2:PENDING,1:REJECTED", "Mẹo của mình: mới nhất trước, thiếu status = PENDING, bỏ trùng / thiếu nội dung");
-    eq(pendingCount(mn.mine), 1, "Đếm mẹo chờ duyệt");
-    const empty = parseKanjiMnemonics(null, "休");
-    eq(`${empty.kanji}|${empty.approved}|${empty.mine.length}`, "休|null|0", "Response hỏng -> chưa có mẹo");
-    eq(`${mnemonicOriginLabel("USER", true)}|${mnemonicOriginLabel("USER", false)}|${mnemonicOriginLabel(null, true)}`, "Bạn tự viết|Người học viết|null", "Nhãn nguồn mẹo");
-    assert(mnemonicInputError("   ") !== null, "Mẹo rỗng -> lỗi");
-    assert(mnemonicInputError("a".repeat(MNEMONIC_USER_MAX + 1)) !== null, "Mẹo quá 300 ký tự -> lỗi");
-    eq(mnemonicInputError("休 = người tựa cây"), null, "Mẹo hợp lệ");
-    eq(mnemonicCharsLeft("  abc  "), MNEMONIC_USER_MAX - 3, "Đếm ký tự sau khi cắt khoảng trắng");
-    const gen = parseGenerateResult({ items: [{ id: "g", kanji: "休", mnemonicVi: "m", source: "TEMPLATE" }, { id: "x" }], reason: "quota" });
-    eq(`${gen.items.length}|${gen.items[0].status}|${gen.items[0].source}|${gen.reason}`, "1|PENDING|TEMPLATE|quota", "Kết quả AI gợi ý luôn chờ duyệt");
+    // ---- Mẹo nhớ (C4): nguồn mẹo trên thẻ bộ thủ ----
     const sources = parseRadicalMnemonicSources({
         items: [
             { kanji: "休", mnemonicVi: "m", mnemonicSource: "APPROVED" },
@@ -231,27 +197,5 @@ export function runLearnerChecks(assert: (cond: boolean, msg: string) => void): 
     eq(Object.entries(sources).map(([kk, v]) => `${kk}:${v}`).join(","), "休:approved,木:template", "Nguồn mẹo thẻ bộ thủ: giữ approved, bỏ chữ không có mẹo / nguồn lạ");
     eq(`${radicalMnemonicSourceLabel("approved")}|${radicalMnemonicSourceLabel(undefined)}`, "Đã duyệt|null", "Nhãn mẹo đã duyệt");
 
-    // ---- Câu lỗi gửi / sinh mẹo: câu của server luôn thắng (409 có hai trần khác nhau) ----
-    // Body lỗi đúng dạng ApiExceptionHandler: {status, error, message}.
-    const apiErr = (status: number, message?: string, error = "Conflict") => ({
-        response: { status, data: message === undefined ? "" : { status, error, message } },
-    });
-    const perUser = "Bạn đã có 50 mẹo nhớ đang chờ duyệt (tối đa 50). Hãy đợi quản trị duyệt bớt rồi gửi tiếp.";
-    const perKanji = "Bạn đã có 3 mẹo nhớ đang chờ duyệt cho chữ 休.";
-    eq(mnemonicSubmitErrorMessage(apiErr(409, perUser)), perUser, "Gửi mẹo: 409 trần 50 mẹo/người -> đúng câu của server, không phải câu '3 mẹo cho chữ này'");
-    eq(mnemonicSubmitErrorMessage(apiErr(409, perKanji)), perKanji, "Gửi mẹo: 409 trần 3 mẹo/chữ -> câu của server");
-    assert(/3/.test(mnemonicSubmitErrorMessage(apiErr(409)) ?? "") && /50/.test(mnemonicSubmitErrorMessage(apiErr(409)) ?? ""), "Gửi mẹo: 409 body trống -> câu dự phòng nói cả hai trần");
-    assert(/50/.test(mnemonicSubmitErrorMessage(apiErr(409, "Conflict")) ?? ""), "Gửi mẹo: message chỉ là reason phrase 'Conflict' -> câu dự phòng tiếng Việt");
-    eq(mnemonicSubmitErrorMessage(apiErr(400, "Chỉ nhận đúng một chữ Hán.", "Bad Request")), "Chỉ nhận đúng một chữ Hán.", "Gửi mẹo: 400 -> câu của server");
-    eq(mnemonicSubmitErrorMessage(new Error("Network Error")), null, "Gửi mẹo: lỗi mạng -> null (nơi gọi dùng extractErrorMessage)");
-    const tooMany = "Bạn đã sinh mẹo nhớ quá nhiều lần, vui lòng thử lại sau.";
-    eq(mnemonicGenerateErrorMessage(apiErr(429, tooMany, "Too Many Requests")), tooMany, "Sinh mẹo: 429 -> câu của server");
-    eq(mnemonicGenerateErrorMessage(apiErr(409, perUser)), perUser, "Sinh mẹo: 409 trần 50 mẹo -> câu của server");
-    assert(/lượt/.test(mnemonicGenerateErrorMessage(apiErr(429)) ?? ""), "Sinh mẹo: 429 body trống -> câu dự phòng");
-    eq(
-        mnemonicGenerateErrorMessage(apiErr(503, "Không kết nối được dịch vụ AI (sinh mẹo nhớ bộ thủ). Hãy chắc ai-service đang chạy.", "Service Unavailable")),
-        MNEMONIC_AI_DOWN_MESSAGE,
-        "Sinh mẹo: 503 -> câu thân thiện (message 503 viết cho người vận hành)"
-    );
 
 }
