@@ -240,31 +240,42 @@ export const referenceHL = (moraCount: number, accentType: number): PitchLevel[]
     return out;
 };
 
+// Vô thanh hoá: mora có nguyên âm i/u sau phụ âm vô thanh, đứng trước mora mở đầu bằng phụ âm vô thanh (hoặc っ).
+const DEVOICEABLE = "きくしすちつひふぴぷ";
+const VOICELESS_ONSET = "かきくけこさしすせそたちつてとはひふへほぱぴぷぺぽっ";
+
+/**
+ * Mora thứ i được phép không có thanh khi đọc chuẩn Tokyo: っ, hoặc nguyên âm i/u vô thanh hoá
+ * (き く し す ち つ ひ ふ ぴ ぷ, kể cả きゅ しゅ…) trước phụ âm vô thanh hay ở cuối từ (ふ「く」し, です).
+ * moras là hiragana như moraSplit trả. Bản Python: ai-service pitch.may_be_silent.
+ */
+export const mayBeSilent = (moras: readonly string[], i: number): boolean => {
+    const m = moras[i] ?? "";
+    if (m === "っ") return true;
+    if (!m || !DEVOICEABLE.includes(m[0]) || (m.length > 1 && m.slice(1) !== "ゅ")) return false;
+    return i + 1 >= moras.length || VOICELESS_ONSET.includes(moras[i + 1][0]);
+};
+
 export interface PitchScore {
-    /** % mora CÓ THANH trùng mức H/L với mẫu (mora null không có thanh không tính vào mẫu số). */
+    /** % mora trùng mức H/L với mẫu (mora null được phép vô thanh không tính vào mẫu số). */
     pct: number;
     /** Chỉ số (0-based) các mora sai mức, hoặc thiếu khi người học nói ngắn hơn mẫu. */
     wrongMora: number[];
 }
 
 /**
- * Mora null (っ, nguyên âm vô thanh hoá...) bị loại khỏi cả tử lẫn mẫu số: người học không thể làm nó
- * có thanh nên không được chấm sai. Mora thiếu (undefined, nói ngắn hơn mẫu) vẫn tính là sai.
+ * Mora null chỉ bị loại khỏi cả tử lẫn mẫu số khi mayBeSilent (người học không thể làm nó có thanh);
+ * null ở mora khác là nói thầm / ngắt hơi nên tính sai. Mora thiếu (undefined, nói ngắn hơn mẫu) vẫn tính là sai.
  */
-export const pitchScore = (userHL: readonly MoraLevel[], refHL: readonly PitchLevel[]): PitchScore => {
+export const pitchScore = (userHL: readonly MoraLevel[], refHL: readonly PitchLevel[], moras: readonly string[]): PitchScore => {
     if (refHL.length === 0) return { pct: 0, wrongMora: [] };
-    let wrongMora: number[] = [];
+    const wrongMora: number[] = [];
     let scored = 0;
     for (let i = 0; i < refHL.length; i++) {
         const u = userHL[i];
-        if (u === null) continue;
+        if (u === null && mayBeSilent(moras, i)) continue;
         scored += 1;
         if (u !== refHL[i]) wrongMora.push(i);
-    }
-    if (scored * 2 < refHL.length) {
-        // Quá ít mora có thanh (ho một tiếng, chỉ nói âm đầu): bỏ mora câm thì 1 khung đúng = 100 %; chấm mọi mora
-        wrongMora = refHL.flatMap((r, i) => (userHL[i] === r ? [] : [i]));
-        scored = refHL.length;
     }
     if (scored === 0) return { pct: 0, wrongMora };
     return { pct: Math.round(((scored - wrongMora.length) / scored) * 100), wrongMora };

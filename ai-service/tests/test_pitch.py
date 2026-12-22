@@ -158,21 +158,43 @@ def test_quantize_ignores_non_finite_points():
 # ----------------------------------------------------------------------------- pitch_score (selfCheck.ts)
 
 def test_pitch_score_matches_frontend():
-    assert pitch.pitch_score(["L", "H", "H", "H"], pitch.reference_hl(4, 0)) == (100, [])
-    assert pitch.pitch_score(["L", "L", "H", "H"], ["L", "H", "L", "L"]) == (25, [1, 2, 3])
-    assert pitch.pitch_score(["L"], ["L", "H"]) == (50, [1])                  # nói thiếu mora → tính sai
-    assert pitch.pitch_score(["L", None, "H", "H"], pitch.reference_hl(4, 0)) == (100, [])   # mora câm bỏ khỏi tử và mẫu
-    assert pitch.pitch_score(["L", None, "L", "H"], pitch.reference_hl(4, 0)) == (67, [2])
-    assert pitch.pitch_score([], ["L", "H"]) == (0, [0, 1])
-    assert pitch.pitch_score(["L", "H"], []) == (0, [])
-    assert pitch.pitch_score([None, None], ["L", "H"]) == (0, [0, 1])
-    # Chỉ 1/4 mora có thanh (ho, nói mỗi âm đầu): mora câm tính sai, không được 100 %
-    assert pitch.pitch_score(["L", None, None, None], pitch.reference_hl(4, 0)) == (25, [1, 2, 3])
+    gakkou, nihongo = ["が", "っ", "こ", "う"], ["に", "ほ", "ん", "ご"]
+    assert pitch.pitch_score(["L", "H", "H", "H"], pitch.reference_hl(4, 0), nihongo) == (100, [])
+    assert pitch.pitch_score(["L", "L", "H", "H"], ["L", "H", "L", "L"], nihongo) == (25, [1, 2, 3])
+    assert pitch.pitch_score(["L"], ["L", "H"], ["あ", "め"]) == (50, [1])        # nói thiếu mora → tính sai
+    assert pitch.pitch_score(["L", None, "H", "H"], pitch.reference_hl(4, 0), gakkou) == (100, [])  # っ bỏ khỏi tử và mẫu
+    assert pitch.pitch_score(["L", None, "L", "H"], pitch.reference_hl(4, 0), gakkou) == (67, [2])
+    assert pitch.pitch_score([], ["L", "H"], ["あ", "め"]) == (0, [0, 1])
+    assert pitch.pitch_score(["L", "H"], [], []) == (0, [])
+    assert pitch.pitch_score([None, None], ["L", "H"], ["あ", "め"]) == (0, [0, 1])
+    # Ho một tiếng / chỉ nói âm đầu: mora không được phép vô thanh mà câm thì tính sai
+    assert pitch.pitch_score(["L", None, None, None], pitch.reference_hl(4, 0), nihongo) == (25, [1, 2, 3])
+    # Nói thầm nửa giữa ともだち: も だ không thể vô thanh → sai (quy tắc "đủ nửa mora có thanh" cũ cho 100)
+    assert pitch.pitch_score(["L", None, None, "H"], pitch.reference_hl(4, 0), ["と", "も", "だ", "ち"]) == (50, [1, 2])
+    # ひとつ (LHL) đọc chuẩn: ひ vô thanh hoá trước と → không bị trừ
+    assert pitch.pitch_score([None, "H", "L"], pitch.reference_hl(3, 2), ["ひ", "と", "つ"]) == (100, [])
+    # Không mora nào có thanh → 0 dù mọi mora đều được phép vô thanh
+    assert pitch.pitch_score([None, None], ["L", "H"], ["き", "く"]) == (0, [])
+
+
+@pytest.mark.parametrize("moras, i, silent", [
+    (["が", "っ", "こ", "う"], 1, True),        # っ luôn câm
+    (["ふ", "く", "し"], 1, True),              # く trước し
+    (["で", "す"], 1, True),                    # cuối từ
+    (["きゅ", "う"], 0, False),                 # trước nguyên âm
+    (["しゅ", "く"], 0, True),                  # しゅ trước く
+    (["きゃ", "く"], 0, False),                 # nguyên âm a không vô thanh hoá
+    (["く", "ろ"], 0, False),                   # trước phụ âm hữu thanh
+    (["ぶ", "た"], 0, False),                   # phụ âm hữu thanh
+    (["あ"], 5, False),                         # ngoài dải
+])
+def test_may_be_silent(moras, i, silent):
+    assert pitch.may_be_silent(moras, i) is silent
 
 
 def test_pitch_score_rounds_half_up_like_js():
     # 1/8 đúng = 12.5 → Math.round cho 13; round() của Python cho 12
-    assert pitch.pitch_score(["L"] + ["H"] * 7, ["L"] * 8)[0] == 13
+    assert pitch.pitch_score(["L"] + ["H"] * 7, ["L"] * 8, ["あ"] * 8)[0] == 13
 
 
 # ----------------------------------------------------------------------------- score

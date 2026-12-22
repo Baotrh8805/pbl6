@@ -56,6 +56,7 @@ import {
   estimateF0,
   hlToSvgPoints,
   medianOf,
+  mayBeSilent,
   pitchScore,
   quantizeHL,
   referenceHL,
@@ -716,16 +717,26 @@ async function runSelfCheck() {
   assertStrictEqual(referenceHL(4, 3).join(""), "LHHL", "Nakadaka (kiểu 3)");
   assertStrictEqual(referenceHL(4, 4).join(""), "LHHH", "Odaka (kiểu 4): hạ ở trợ từ, ngoài từ");
   assertStrictEqual(referenceHL(0, 1).length, 0, "0 mora -> []");
-  assertStrictEqual(pitchScore(["L", "H", "H", "H"], referenceHL(4, 0)).pct, 100, "Trùng hoàn toàn = 100");
-  const pscore = pitchScore(["L", "L", "H", "H"], ["L", "H", "L", "L"]);
+  const nihongo = ["に", "ほ", "ん", "ご"];
+  const gakkou = ["が", "っ", "こ", "う"];
+  assertStrictEqual(pitchScore(["L", "H", "H", "H"], referenceHL(4, 0), nihongo).pct, 100, "Trùng hoàn toàn = 100");
+  const pscore = pitchScore(["L", "L", "H", "H"], ["L", "H", "L", "L"], nihongo);
   assertStrictEqual(`${pscore.pct}:${pscore.wrongMora.join(",")}`, "25:1,2,3", "1/4 đúng, báo đúng chỉ số mora sai");
-  assertStrictEqual(pitchScore(["L"], ["L", "H"]).wrongMora.join(","), "1", "Người học nói thiếu mora -> tính sai");
-  const silentOk = pitchScore(["L", null, "H", "H"], referenceHL(4, 0));
-  assertStrictEqual(`${silentOk.pct}:${silentOk.wrongMora.join(",")}`, "100:", "Mora không có thanh bị loại khỏi tử lẫn mẫu số");
-  const silentOne = pitchScore(["L", null, "L", "H"], referenceHL(4, 0));
-  assertStrictEqual(`${silentOne.pct}:${silentOne.wrongMora.join(",")}`, "67:2", "3 mora có thanh, 1 sai -> 67, không báo mora câm");
-  const cough = pitchScore(["L", null, null, null], referenceHL(4, 0));
-  assertStrictEqual(`${cough.pct}:${cough.wrongMora.join(",")}`, "25:1,2,3", "Chỉ 1/4 mora có thanh -> mora câm tính sai, không 100");
+  assertStrictEqual(pitchScore(["L"], ["L", "H"], ["あ", "め"]).wrongMora.join(","), "1", "Người học nói thiếu mora -> tính sai");
+  const silentOk = pitchScore(["L", null, "H", "H"], referenceHL(4, 0), gakkou);
+  assertStrictEqual(`${silentOk.pct}:${silentOk.wrongMora.join(",")}`, "100:", "っ không có thanh bị loại khỏi tử lẫn mẫu số");
+  const silentOne = pitchScore(["L", null, "L", "H"], referenceHL(4, 0), gakkou);
+  assertStrictEqual(`${silentOne.pct}:${silentOne.wrongMora.join(",")}`, "67:2", "3 mora có thanh, 1 sai -> 67, không báo っ");
+  const cough = pitchScore(["L", null, null, null], referenceHL(4, 0), nihongo);
+  assertStrictEqual(`${cough.pct}:${cough.wrongMora.join(",")}`, "25:1,2,3", "Ho một tiếng -> mora câm không được phép vô thanh tính sai");
+  const whisper = pitchScore(["L", null, null, "H"], referenceHL(4, 0), ["と", "も", "だ", "ち"]);
+  assertStrictEqual(`${whisper.pct}:${whisper.wrongMora.join(",")}`, "50:1,2", "Nói thầm も だ -> tính sai, không 100");
+  assertStrictEqual(pitchScore([null, "H", "L"], referenceHL(3, 2), ["ひ", "と", "つ"]).pct, 100, "ひ vô thanh hoá trước と -> không bị trừ");
+  assertStrictEqual(pitchScore([null, null], ["L", "H"], ["き", "く"]).pct, 0, "Không mora nào có thanh -> 0");
+  assertStrictEqual(pitchScore(["L", "H", "H", "H", "H", "H", "H", "H"], ["L", "L", "L", "L", "L", "L", "L", "L"], Array(8).fill("あ")).pct, 13, "Làm tròn .5 lên như bản Python");
+  const silentAt = (w: string, i: number) => mayBeSilent(moraSplit(w), i);
+  assertStrictEqual([silentAt("がっこう", 1), silentAt("ふくし", 1), silentAt("しゅくだい", 0), silentAt("です", 1)].join(","), "true,true,true,true", "っ, く trước し, しゅ trước く, す cuối từ được phép vô thanh");
+  assertStrictEqual([silentAt("きゃく", 0), silentAt("くろ", 0), silentAt("ぶた", 0), silentAt("あ", 5)].join(","), "false,false,false,false", "Nguyên âm a, trước phụ âm hữu thanh, phụ âm hữu thanh, ngoài dải -> không");
   const svgUser = contourToSvgPoints(lowHigh, 320, 120, 8);
   assertStrictEqual(svgUser.length, 40, "Mỗi điểm có thanh một toạ độ");
   assertStrictEqual(svgUser[0].y > svgUser[39].y, true, "Cao độ cao hơn -> y nhỏ hơn (SVG)");
