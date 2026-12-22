@@ -124,11 +124,11 @@ public class HousekeepingJob {
         for (User u : users.findStaleUnverified(before)) {
             try {
                 // Transaction riêng: FK lỗi ở một tài khoản chỉ huỷ việc xoá tài khoản đó, không kéo cả đêm dọn dẹp rollback
-                ownTx.executeWithoutResult(s -> {
+                Integer deleted = ownTx.execute(s -> {
                     verificationTokens.deleteByUserId(u.getId());
-                    users.deleteById(u.getId());
+                    return users.deleteIfUnverified(u.getId());
                 });
-                n++;
+                if (deleted != null) n += deleted;
             } catch (RuntimeException ex) {
                 log.warn("Housekeeping: không xoá được tài khoản chưa xác thực {}: {}", u.getId(), ex.getMessage());
             }

@@ -321,7 +321,8 @@ class ExtractionIT extends IntegrationTest {
             postText(owner, TEXT, null).andExpect(status().isAccepted());
             postText(owner, TEXT, null).andExpect(status().isAccepted());
             postText(owner, TEXT, null).andExpect(status().isTooManyRequests());
-            // Xoá lượt vừa dùng không hoàn lại hạn mức
+            // Xoá lượt vừa dùng không hoàn lại hạn mức (đợi job xong: job đang chạy cũng 409 nhưng vì lý do khác)
+            awaitTerminal(owner, id);
             call(delete("/api/extractions/" + id), owner, null).andExpect(status().isConflict());
             postText(owner, TEXT, null).andExpect(status().isTooManyRequests());
         } finally {

@@ -237,6 +237,7 @@ public class ExtractionService {
             task.run();
         } catch (RejectedExecutionException e) {
             job.setStatus(ExtractionJob.FAILED);
+            job.setFailureKind(ExtractionJob.FAILURE_SYSTEM);
             job.setErrorMessage("Hệ thống đang bận, vui lòng thử lại sau ít phút.");
             job.setFinishedAt(Instant.now());
             jobs.save(job);

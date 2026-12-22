@@ -151,7 +151,7 @@ public interface ExtractionJobRepository extends JpaRepository<ExtractionJob, UU
      * chưa ghi instance (trước V37) tạo trước {@code cutoff} (30 phút) — job của instance khác đang chạy không bị đụng.
      */
     @Modifying
-    @Query("UPDATE ExtractionJob j SET j.status = 'FAILED', j.errorMessage = :message, j.finishedAt = :now "
+    @Query("UPDATE ExtractionJob j SET j.status = 'FAILED', j.failureKind = 'SYSTEM', j.errorMessage = :message, j.finishedAt = :now "
             + "WHERE j.status IN ('QUEUED', 'RUNNING') "
             + "AND (j.instanceId = :instance OR (j.instanceId IS NULL AND j.createdAt < :cutoff))")
     int failUnfinished(@Param("message") String message, @Param("now") Instant now, @Param("instance") String instance,

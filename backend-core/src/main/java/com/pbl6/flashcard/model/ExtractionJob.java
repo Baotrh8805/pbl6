@@ -33,6 +33,9 @@ public class ExtractionJob {
 
     /** failure_kind (V30): FAILED vì ai-service báo AI quá tải (spec 21/10) -> không tính vào hạn mức 24 giờ. */
     public static final String FAILURE_AI_OVERLOADED = "AI_OVERLOADED";
+    /** FAILED vì máy chủ (hàng đợi đầy, khởi động lại giữa chừng): người dùng không tự gây ra được -> không tính lượt. Lỗi nội bộ
+     *  khác vẫn tính: có thể xảy ra sau khi đã gọi AI, miễn lượt thì input lỗi lặp lại thành gọi AI không giới hạn. */
+    public static final String FAILURE_SYSTEM = "SYSTEM";
 
     @Id
     private UUID id;
@@ -66,7 +69,7 @@ public class ExtractionJob {
     @Column(name = "error_message", length = 500)
     private String errorMessage;
 
-    /** null = không lỗi / lỗi khác (tính lượt); {@link #FAILURE_AI_OVERLOADED} = lỗi do hệ thống AI (không tính lượt). */
+    /** null = không lỗi / lỗi khác (tính lượt); {@link #FAILURE_AI_OVERLOADED}, {@link #FAILURE_SYSTEM} = lỗi do hệ thống (không tính lượt). */
     @Column(name = "failure_kind", length = 32)
     private String failureKind;
 
