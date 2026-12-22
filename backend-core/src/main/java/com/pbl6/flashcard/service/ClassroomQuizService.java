@@ -564,11 +564,13 @@ public class ClassroomQuizService {
 
         Map<Long, Boolean> completedLessonsMap = new HashMap<>();
         Map<Long, String> lessonTitlesMap = new HashMap<>();
+        // Nạp một lần mọi buổi học mà quiz trỏ tới: findById trong toQuizResponse lấy lại từ persistence context, không query từng quiz.
+        Set<Long> allLessonIds = new HashSet<>(reqLessonIds);
+        quizzes.stream().map(ClassroomQuiz::getLessonId).filter(Objects::nonNull).forEach(allLessonIds::add);
+        for (ClassroomLesson l : lessonRepo.findAllById(allLessonIds)) {
+            lessonTitlesMap.put(l.getId(), l.getTitle());
+        }
         if (!reqLessonIds.isEmpty()) {
-            List<ClassroomLesson> reqLessons = lessonRepo.findAllById(reqLessonIds);
-            for (ClassroomLesson l : reqLessons) {
-                lessonTitlesMap.put(l.getId(), l.getTitle());
-            }
             List<ClassroomLessonProgress> progressList = progressRepo.findByLessonIdInAndUserId(new ArrayList<>(reqLessonIds), user.getId());
             for (ClassroomLessonProgress p : progressList) {
                 if (Boolean.TRUE.equals(p.getIsCompleted())) {

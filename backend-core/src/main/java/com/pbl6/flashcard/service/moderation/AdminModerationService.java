@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Hàng chờ kiểm duyệt AI của admin (spec 2026-10-27 đêm §6.3): bỏ qua / ẩn / khôi phục / xoá, quét lại, công tắc mục từ nhạy cảm.
@@ -74,11 +75,11 @@ public class AdminModerationService {
         int s = Math.max(1, Math.min(size, 100));
         List<ModerationStore.Row> rows = store.queue(st, k, q, p, s);
         Instant since = Instant.now().minus(ModerationPolicy.LOCK_WINDOW);
-        Map<Long, Long> blocked = new HashMap<>();
+        Map<Long, Long> blocked = store.countBlockedSince(rows.stream().map(ModerationStore.Row::userId).collect(Collectors.toSet()), since);
         Map<String, Boolean> sensitive = new HashMap<>();
         List<QueueItem> items = new ArrayList<>(rows.size());
         for (ModerationStore.Row r : rows) {
-            long b = blocked.computeIfAbsent(r.userId(), uid -> store.countBlockedSince(uid, since));
+            long b = blocked.getOrDefault(r.userId(), 0L);
             Boolean sens = null;
             if (ModerationStore.KIND_COMMENT.equals(r.kind())) {
                 DictionaryKeys.Key key = DictionaryKeys.tryParse(r.targetKey());
