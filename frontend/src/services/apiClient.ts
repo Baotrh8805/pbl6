@@ -58,6 +58,11 @@ function refreshAccessToken(): Promise<string> {
       tokenStorage.setToken(res.data.accessToken);
       return res.data.accessToken;
     })
+    .catch((e: unknown) => {
+      // Refresh token cũ bị từ chối vì vừa đổi mật khẩu / đăng nhập lại: phiên mới đã nằm trong storage, không đăng xuất
+      if (tokenStorage.getRefreshToken() !== refreshToken) throw new Error("Phiên đăng nhập đã thay đổi.");
+      throw e;
+    })
     .finally(() => {
       refreshing = null;
     });
