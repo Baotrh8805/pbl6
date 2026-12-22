@@ -74,6 +74,20 @@ class PasswordResetIT extends IntegrationTest {
                 "mở được link trong hộp thư = đã giữ email đó");
     }
 
+    /** Người lạ đăng ký trước email của nạn nhân: chủ hộp thư đăng ký lại thì đặt mật khẩu qua link, mật khẩu người lạ hết dùng. */
+    @Test
+    void mailbox_owner_takes_back_an_email_someone_else_registered_first() throws Exception {
+        String email = newEmail();
+        call(post("/api/auth/register"), null, Map.of("email", email, "password", "Squatter-Pass1!", "fullName", "Người lạ"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.needsVerification").value(true));
+        call(post("/api/auth/register"), null, Map.of("email", email, "password", "Owner-Pass1!", "fullName", "Chủ hộp thư"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passwordResetSent").value(true));
+        call(post("/api/auth/reset-password"), null, Map.of("token", tokenFromLastMail(), "newPassword", "Owner-Pass2!"))
+                .andExpect(status().isOk());
+        call(post("/api/auth/login"), null, Map.of("email", email, "password", "Squatter-Pass1!")).andExpect(status().isUnauthorized());
+        call(post("/api/auth/login"), null, Map.of("email", email, "password", "Owner-Pass2!")).andExpect(status().isOk());
+    }
+
     @Test
     void invalid_input_and_bad_tokens_are_rejected() throws Exception {
         call(post("/api/auth/forgot-password"), null, Map.of("email", "not-an-email")).andExpect(status().isBadRequest());

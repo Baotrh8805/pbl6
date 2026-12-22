@@ -14,6 +14,8 @@ export interface RegisterResult {
     message: string;
     /** true = phải bấm link trong email trước khi đăng nhập được. */
     needsVerification: boolean;
+    /** true = thư vừa gửi là link ĐẶT MẬT KHẨU (đăng ký lại email chưa xác thực), không phải link kích hoạt. */
+    passwordResetSent: boolean;
 }
 
 /**
@@ -29,13 +31,13 @@ export const parseRegisterResponse = (data: unknown): RegisterResult => {
             // không phải JSON: dùng nguyên chuỗi
         }
     }
-    if (typeof d === "string") return { message: d.trim() || REGISTER_DEFAULT_MESSAGE, needsVerification: false };
+    if (typeof d === "string") return { message: d.trim() || REGISTER_DEFAULT_MESSAGE, needsVerification: false, passwordResetSent: false };
     if (typeof d === "object" && d !== null && !Array.isArray(d)) {
         const o = d as Record<string, unknown>;
         const message = typeof o.message === "string" && o.message.trim() ? o.message.trim() : REGISTER_DEFAULT_MESSAGE;
-        return { message, needsVerification: o.needsVerification === true };
+        return { message, needsVerification: o.needsVerification === true, passwordResetSent: o.passwordResetSent === true };
     }
-    return { message: REGISTER_DEFAULT_MESSAGE, needsVerification: false };
+    return { message: REGISTER_DEFAULT_MESSAGE, needsVerification: false, passwordResetSent: false };
 };
 
 export type LoginErrorKind = "email-not-verified" | "locked" | null;

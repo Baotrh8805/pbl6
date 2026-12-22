@@ -60,13 +60,15 @@ class AccountHardeningIT extends IntegrationTest {
     }
 
     @Test
-    void unverified_email_can_register_again_which_resends_the_link_but_keeps_the_first_password() throws Exception {
+    void unverified_email_can_register_again_which_sends_a_password_reset_link_and_keeps_the_first_password() throws Exception {
         String email = newEmail();
         register(email, "First-Pass1!").andExpect(status().isOk()).andExpect(jsonPath("$.needsVerification").value(true));
         Long firstId = userId(email);
-        // chưa xác thực: đăng ký lại cùng email không bị "Email đã được sử dụng", chỉ gửi lại link
+        // chưa xác thực: đăng ký lại cùng email không bị "Email đã được sử dụng", chủ hộp thư nhận link đặt mật khẩu
         register(email, "Second-Pass2!").andExpect(status().isOk()).andExpect(jsonPath("$.needsVerification").value(true))
+                .andExpect(jsonPath("$.passwordResetSent").value(true))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("chưa xác thực")));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM password_reset_tokens WHERE user_id = ?", Integer.class, firstId));
         assertEquals(firstId, userId(email), "giữ nguyên dòng người dùng (không nhân đôi email)");
         markEmailVerified(email);
         // Người đăng ký sau (có thể là người lạ) không thay được mật khẩu của chủ hộp thư
