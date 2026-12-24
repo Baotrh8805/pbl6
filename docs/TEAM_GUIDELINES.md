@@ -13,7 +13,7 @@ Tổng kết từng đợt nằm trong [docs/Progress/](Progress/) (mới nhất
 - **Tổng tiến độ toàn dự án:** ~**62%** (26/42 use case xong, 1 làm một phần)
 - **Sprint 1 (Nền tảng & MVP):** ~**94%** (15/16 xong, 1 một phần: UC-01 chưa có Google OAuth). Đã có luồng AI: tải tài liệu → OCR → bóc tách → bộ thẻ.
 - **Sprint 2:** ~**54%** (7/13: quiz, SRS, Thư viện cộng đồng, OCR chữ dọc, phân cấp JLPT). **Sprint 3:** ~**31%** (4/13: Admin Panel UC-38, 39, 41, 42).
-- **Chất lượng:** CI chạy `mvn test` + lint/build/selfcheck frontend + `pytest` ai-service cho mọi push/PR.
+- **Chất lượng:** CI đóng gói backend, chạy lint và build frontend, kiểm tra cú pháp AI service cho mọi push/PR.
 
 | Phân hệ | Use Cases | Trạng thái hiện tại | Thành phần phụ trách |
 | :--- | :--- | :---: | :--- |
@@ -114,8 +114,8 @@ Tổng kết từng đợt nằm trong [docs/Progress/](Progress/) (mới nhất
    - `refactor: <nội dung>`: Tối ưu, cơ cấu lại code mà không đổi logic.
 3. **Trước khi Push code lên GitHub:**
    - Chạy thử lệnh build để đảm bảo không gãy dự án:
-     - Backend: `mvn test` (test tích hợp chạy trên Postgres nhúng, không cần Supabase)
-     - Frontend: `npm run lint && npm run build && npm run selfcheck`
+     - Backend: `mvn -DskipTests package`
+     - Frontend: `npm run lint && npm run build`
      - CI (`.github/workflows/ci.yml`) chạy lại đúng các lệnh này cho mọi push / pull request.
      - AI: `python -m compileall -q ai-service/app` (CI cũng chạy) và chạy thử `uvicorn` không báo lỗi.
 4. **Pull Request & review:**

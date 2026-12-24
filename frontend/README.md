@@ -10,7 +10,6 @@ npm install
 npm run dev        # http://localhost:5173
 npm run lint       # oxlint
 npm run build      # tsc -b + vite build
-npm run selfcheck  # kiểm hàm thuần trong scripts/selfCheck.ts (Node >= 22.18)
 ```
 
 Chạy cả backend + frontend bằng một lệnh từ thư mục gốc: `npm run dev`.

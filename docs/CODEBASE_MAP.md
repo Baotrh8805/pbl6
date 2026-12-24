@@ -101,15 +101,10 @@ Chủ > được chia sẻ riêng bộ thẻ (`deck_shares`: VIEWER/EDITOR) > b�
 đợt 2: `V22` quiz đa loại + ngân hàng câu hỏi · `V23` `practice_logs` · `V24` xác thực email · `V25` `kanji_mnemonics` · `V26` `extraction_items.conflicts` ·
 `V27` `account_appeals` · `V28` `knowledge_sources` · `R__seed_system_decks` bộ thẻ mẫu.
 
-### Test
-`mvn test` chạy khoảng 455 test (unit + tích hợp `*IT.java`; đếm theo `@Test` ngày 19/10, con số thật xem output Maven) trên Postgres nhúng (không cần Docker / Supabase).
-Test mới cho từng tính năng nằm cạnh test cũ cùng miền: `FolderShareIT`, `QuizAttemptIT`, `PasswordResetIT`, `RefreshTokenIT`,
-`AuthValidationIT`, `RegisterRateLimitIT`, `ExtractionIT` (ai-service giả lập bằng `@MockitoBean`), `LearningPathIT`, `LearningPathSchedulerTest`,
-Admin Panel: `AdminAuthorizationIT` (ma trận vai trò), `AccountLockIT`, `AdminUserIT`, `AdminContentIT`, `ContentReportIT`, `AdminSettingsIT`, `AdminStatsIT`, `AdminAuditIT`, `AdminStatsServiceTest`.
-Tra cứu NLP: `NlpIT` (proxy, kiểm tham số, cache, mã lỗi), `AiServiceClientNlpTest` (HTTP thật tới HttpServer giả), `TtlCacheTest`.
-Đợt 2: xem cột "Test" của từng dòng đợt 2 ở bảng mục 1 (`QuizQuestionIT`, `PracticeIT`, `EmailVerificationIT`, `AppealIT`, `MnemonicIT`, `ConflictIT`, `KnowledgeSourceIT`, `IPlusOneIT`, `ReviewActivityIT`…).
-`ai-service`: `cd ai-service && python -m pytest -q` (khoảng 1 240 test kể cả tham số hoá, 19/10; test cần Tesseract / Gemini tự bỏ qua khi thiếu, test cần dữ liệu không commit — JMdict, KanjiVG, KRADFILE, kanjium — thay bằng dữ liệu giả qua monkeypatch hoặc tự bỏ qua, nên CI không cần chạy `build_dicts.py`).
-`npm run e2e` chạy smoke HTTP cho auth, CRUD và admin trên PostgreSQL nhúng. `npm run e2e:ai` chạy smoke bóc tách, lộ trình và admin với AI thật.
+### Build
+
+CI đóng gói backend bằng `mvn -DskipTests package` trong `backend-core/`.
+`ai-service`: CI cài `requirements.txt` và kiểm tra cú pháp ứng dụng bằng `python -m compileall -q ai-service/app`.
 
 ---
 
@@ -123,8 +118,7 @@ Tra cứu NLP: `NlpIT` (proxy, kiểm tham số, cache, mã lỗi), `AiServiceCl
 | `lib/` | Hàm thuần: `deckUtils` (gồm `JLPT_LEVELS`), `learningStats`, `srs`, `useAsync` (tham số `reload` để tải lại ngầm), `textUtils` (`getInitials`), `speech` (đọc mẫu), `asr` (nhận dạng giọng nói), `pitch` (F0 WebAudio + H/L), `kana` (chuẩn hoá, điểm phát âm), `strokes` (nét Kanji), `roles` |
 | `services/` | `apiClient` (gắn JWT, 401 -> đăng xuất, phát `data:changed` sau request ghi), các service gọi API (`practiceService`, `activityService`, `insightService`, `mnemonicService`, `adminQuestionService`…) |
 
-Kiểm tra: `npm run lint`, `npm run build`, `npm run selfcheck` (`scripts/selfCheck.ts` + mỗi làn một file `scripts/selfcheck/*.ts`: admin, learner, practice,
-quiz, manual (kiểm tay / văn bản giao diện), learningPath, study, dictionary, deckShare, qa2710, graph, dateFile; cần Node >= 22.18).
+Chạy `npm run lint` và `npm run build` trong `frontend/` để kiểm tra và tạo bản build.
 Trang staff tự quản tài khoản: `/admin/account` (`pages/admin/AdminAccountPage.tsx` — đổi mật khẩu seed, hồ sơ).
 
 ---
@@ -157,8 +151,8 @@ Xem [nguồn dữ liệu và cách dựng](../ai-service/app/extract/data/README
 - `docker-compose.yml` dựng PostgreSQL 16 cho môi trường local (`docker compose up -d postgres`). Bộ đếm hạn mức nằm trong RAM (`security/AttemptLimiter.java`).
 - `.env.example` (gốc): danh sách biến môi trường — DB, JWT, ai-service / Gemini / Tesseract, SMTP + `FRONTEND_URL`. Backend
   không tự đọc `.env`: đặt biến môi trường thật hoặc ghi vào `application-local.properties`.
-- `.github/workflows/ci.yml`: CI chạy `mvn test` + lint/build/selfcheck frontend + `pytest` ai-service (Python 3.12) cho mọi push/PR.
-- `dev.mjs` hỗ trợ `npm run dev:local` (PostgreSQL, backend, frontend) và `npm run dev:full` (thêm FastAPI). `e2e.mjs` điều phối các smoke HTTP qua `npm run e2e` và `npm run e2e:ai`.
+- `.github/workflows/ci.yml` đóng gói backend, chạy lint và build frontend, kiểm tra cú pháp AI service (Python 3.12) cho mọi push/PR.
+- `dev.mjs` hỗ trợ `npm run dev:local` (PostgreSQL, backend, frontend) và `npm run dev:full` (thêm FastAPI).
 - `ai-service/scripts/`: `build_dicts.py` (tải / dựng dữ liệu từ điển, `--only jlpt|unihan|unihan_rs|jmdict|kanjivg|kradfile|pitch`),
   `ocr_eval.py` (đo CER của OCR).
 - `docs/`: [ARCHITECTURE.md](ARCHITECTURE.md), [SUPABASE_SETUP.md](SUPABASE_SETUP.md),

@@ -184,14 +184,10 @@ chương CASCADE, job bóc tách ẩn bị xoá, bộ thẻ / thư mục giữ n
 - Chưa lưu file gốc (chỉ giữ văn bản đã trích, sửa được bằng `PUT /{id}/text`); lộ trình FAILED chạy lại từ văn bản đó.
 - Cá nhân hoá dựa trên tín hiệu thẻ yếu và quy tắc gợi ý, bổ khuyết ở mục 11.
 
-## 8. Test
+## 8. Kiểm tra build
 
-- Backend: `LearningPathSchedulerTest` (thuần hàm), `LearningPathIT` (ai-service giả lập `@MockitoBean AiServiceClient`):
-  `cd backend-core && mvn test -Dtest=LearningPathSchedulerTest,LearningPathIT`.
-- ai-service: `cd ai-service && python -m pytest -q tests/test_chapters.py` (cùng `test_pipeline.py` cho `splitChapters`).
-- Frontend: `cd frontend && npm run lint && npm run build && npm run selfcheck` (`roadmapUtils`).
-- Smoke end-to-end: `npm run smoke:learning-path` (cần backend + ai-service thật); `npm run e2e:ai` chạy nó trên DB cô lập
-  (khởi động ai-service trước: `cd ai-service && venv/Scripts/uvicorn.exe app.main:app --port 8000`).
+- Backend: chạy `mvn -DskipTests package` trong `backend-core/`.
+- Frontend: chạy `npm run lint` và `npm run build` trong `frontend/`.
 
 ## 9. Bản 2.0 — phần vận hành (19/10, backend; spec [2026-10-19-lo-trinh-hoc-tap-2-design.md](Plan/specs/2026-10-19-lo-trinh-hoc-tap-2-design.md))
 

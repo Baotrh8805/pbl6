@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { promisify } from "node:util";
+import { parseEnv, promisify } from "node:util";
 import { cancelled, portFrom, processFailure, requireFreePorts, waitForHttp, withProcesses } from "./scripts/local-process.mjs";
 
 const runFile = promisify(execFile);
@@ -61,40 +61,48 @@ await withProcesses(async (start, signal) => {
     if (extra.length || !["--auto", "--local", "--full"].includes(mode)) {
         throw new Error("Dùng npm run dev, npm run dev:local hoặc npm run dev:full.");
     }
-    const backendPort = portFrom("BE_PORT", 8080);
-    const frontendPort = portFrom("FE_PORT", 5173);
-    const aiPort = portFrom("AI_PORT", 8000);
+    const local = mode === "--local";
+    const full = mode === "--full";
+    const rootEnv = existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")) : {};
+    const config = full ? { ...rootEnv, ...process.env } : {
+        ...(rootEnv.GOOGLE_CLIENT_ID ? { GOOGLE_CLIENT_ID: rootEnv.GOOGLE_CLIENT_ID } : {}),
+        ...(rootEnv.VITE_GOOGLE_CLIENT_ID ? { VITE_GOOGLE_CLIENT_ID: rootEnv.VITE_GOOGLE_CLIENT_ID } : {}),
+        ...process.env,
+    };
+    if (full) {
+        // DB_* values must override literal datasource settings in application-local.properties.
+        for (const [alias, key] of Object.entries({
+            DB_URL: "SPRING_DATASOURCE_URL",
+            DB_USERNAME: "SPRING_DATASOURCE_USERNAME",
+            DB_PASSWORD: "SPRING_DATASOURCE_PASSWORD",
+            MIGRATION_DB_URL: "APP_MIGRATION_URL",
+        })) {
+            const value = process.env[key] ?? process.env[alias] ?? rootEnv[key] ?? rootEnv[alias];
+            if (value !== undefined) config[key] = value;
+        }
+        config.SPRING_FLYWAY_ENABLED ??= "false";
+    }
+    const backendPort = portFrom("BE_PORT", 8080, config);
+    const frontendPort = portFrom("FE_PORT", 5173, config);
+    const aiPort = portFrom("AI_PORT", 8000, config);
     const python = resolve("ai-service", "venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-    const local = mode !== "--auto";
-    const useAi = mode === "--full" || (!local && existsSync(python));
+    const useAi = full || (!local && existsSync(python));
     if (useAi && !existsSync(python)) throw new Error("Thiếu ai-service/venv. Cài theo README trước khi chạy dev:full.");
     if (!existsSync("frontend/node_modules/vite")) throw new Error("Thiếu dependency frontend. Chạy npm ci --prefix frontend.");
     if (!local && !existsSync("backend-core/src/main/resources/application-local.properties")
-            && !process.env.SPRING_CONFIG_IMPORT && !process.env.SPRING_APPLICATION_JSON) {
-        if (!process.env.JWT_SECRET) throw new Error("Thiếu JWT_SECRET. Cấu hình backend hoặc dùng npm run dev:local.");
-        if (!process.env.DB_URL && !process.env.SPRING_DATASOURCE_URL) {
+            && !config.SPRING_CONFIG_IMPORT && !config.SPRING_APPLICATION_JSON) {
+        if (!config.JWT_SECRET) throw new Error("Thiếu JWT_SECRET. Cấu hình backend hoặc dùng npm run dev:local.");
+        if (!config.DB_URL && !config.SPRING_DATASOURCE_URL) {
             throw new Error("Thiếu DB_URL. Cấu hình backend hoặc dùng npm run dev:local.");
         }
     }
     await requireFreePorts(useAi ? [backendPort, frontendPort, aiPort] : [backendPort, frontendPort]);
 
-    const rootDotEnv = {};
-    if (existsSync(".env")) {
-        for (const raw of readFileSync(".env", "utf8").split(/\r?\n/)) {
-            const line = raw.trim();
-            if (!line || line.startsWith("#")) continue;
-            const eq = line.indexOf("=");
-            if (eq > 0) rootDotEnv[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
-        }
-    }
-
     const env = {
-        ...(rootDotEnv.GOOGLE_CLIENT_ID ? { GOOGLE_CLIENT_ID: rootDotEnv.GOOGLE_CLIENT_ID } : {}),
-        ...(rootDotEnv.VITE_GOOGLE_CLIENT_ID ? { VITE_GOOGLE_CLIENT_ID: rootDotEnv.VITE_GOOGLE_CLIENT_ID } : {}),
-        ...process.env,
+        ...config,
         BE_PORT: String(backendPort),
         FE_PORT: String(frontendPort),
-        CORS_ALLOWED_ORIGINS: process.env.CORS_ALLOWED_ORIGINS
+        CORS_ALLOWED_ORIGINS: config.CORS_ALLOWED_ORIGINS
             ?? ["localhost", "127.0.0.1", "[::1]"].map((host) => `http://${host}:${frontendPort}`).join(","),
     };
     if (local) {
@@ -116,7 +124,7 @@ await withProcesses(async (start, signal) => {
 
     const workers = [];
     if (useAi) {
-        if (local || (process.env.AI_PORT && !env.AI_SERVICE_URL && !env.APP_AI_SERVICE_URL)) {
+        if ((full || config.AI_PORT) && !env.AI_SERVICE_URL && !env.APP_AI_SERVICE_URL) {
             env.APP_AI_SERVICE_URL = `http://127.0.0.1:${aiPort}`;
         }
         const ai = start("AI service", python, ["-X", "utf8", "-m", "uvicorn", "app.main:app", "--port", String(aiPort)], {

@@ -27,8 +27,8 @@ import java.util.Base64;
  * xin gửi lại thì link cũ hết hiệu lực. Cũng là nơi DUY NHẤT quyết định "người này có bị chặn vì chưa xác thực không"
  * ({@link #mustVerify}) để đăng nhập, làm mới phiên và JwtAuthenticationFilter luôn cùng một luật.
  * <p>
- * {@code app.auth.email-verification-forced-off=true} (profile e2e, xem application-e2e.properties): coi như khoá
- * email_verification_required đang tắt — smoke test đăng ký rồi đăng nhập ngay, không có hộp thư để bấm link. Không đặt ở môi
+ * {@code app.auth.email-verification-forced-off=true} (runner dev:local và dev:full): coi như khoá
+ * email_verification_required đang tắt để thử đăng ký trên máy local chưa cấu hình SMTP. Không đặt ở môi
  * trường thật: admin tắt / bật tính năng bằng khoá app_settings ở Admin Panel > Cấu hình.
  */
 @Service

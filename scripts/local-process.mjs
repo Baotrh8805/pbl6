@@ -4,8 +4,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const windows = process.platform === "win32";
 
-export function portFrom(name, fallback) {
-    const value = process.env[name] ?? String(fallback);
+export function portFrom(name, fallback, env = process.env) {
+    const value = env[name] ?? String(fallback);
     if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 65535) {
         throw new Error(`${name} phải là số cổng trong khoảng 1–65535`);
     }

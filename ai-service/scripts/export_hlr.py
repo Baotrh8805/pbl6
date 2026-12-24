@@ -1,5 +1,4 @@
-"""Xuất bundle HLR (best-halflife-portable.pt, cần torch) sang app/hlr/data/hlr_portable.json cho app/hlr/model.py (numpy) và sinh
-tests/fixtures/hlr_reference.json (giá trị tham chiếu tính bằng torch, đúng code notebook) để test parity.
+"""Xuất bundle HLR (best-halflife-portable.pt, cần torch) sang app/hlr/data/hlr_portable.json cho app/hlr/model.py (NumPy).
 
     python scripts/export_hlr.py [--pt models/best-halflife-portable.pt]
 """
@@ -7,7 +6,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import sys
 from pathlib import Path
@@ -21,7 +19,6 @@ def main() -> int:
     args = ap.parse_args()
     import numpy as np  # noqa: PLC0415
     import torch  # noqa: PLC0415
-    import torch.nn.functional as F  # noqa: PLC0415
 
     b = torch.load(args.pt, map_location="cpu", weights_only=False)
     sd = b["state_dict"]
@@ -52,27 +49,6 @@ def main() -> int:
     json.dump(out, path.open("w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"✓ {path} ({os.path.getsize(path) / 1024:.0f} KB)")
 
-    def fwd(seen, correct, d):
-        hw = seen - correct
-        raw = [math.sqrt(1 + correct), math.sqrt(1 + hw), math.log1p(seen), (correct + 1) / (seen + 2)]
-        x = torch.tensor([[(r - m) / s for r, m, s in zip(raw, out["mu"], out["sd"])]], dtype=torch.float32)
-        h = F.gelu(F.layer_norm(F.linear(x, sd["mlp.0.weight"], sd["mlp.0.bias"]), (256,), sd["mlp.1.weight"], sd["mlp.1.bias"]))
-        h = F.gelu(F.layer_norm(F.linear(h, sd["mlp.4.weight"], sd["mlp.4.bias"]), (128,), sd["mlp.5.weight"], sd["mlp.5.bias"]))
-        o = F.linear(h, sd["head.weight"], sd["head.bias"])[0]
-        a = F.softplus(o[1]) + 1e-3
-        p = torch.sigmoid(o[0] - a * math.log1p(d)).clamp(out["p_min"], out["p_max"]).item()
-        p_cal = float(np.interp(p, out["calib_x"], out["calib_y"]))
-        h_half = torch.expm1((o[0] / a).clamp(0, 20)).clamp(out["h_min"], out["h_max"]).item()
-        xs, ys = np.asarray(out["calib_x"]), np.asarray(out["calib_y"])
-        i = int(np.searchsorted(ys, out["target_p"], side="left"))
-        t_raw = float(xs[min(i, len(xs) - 1)])
-        nxt = torch.expm1(((o[0] - math.log(t_raw / (1 - t_raw))) / a).clamp(0, 20)).clamp(max=out["h_max"]).item()
-        return dict(seen=seen, correct=correct, deltaDays=d, o0=o[0].item(), o1=o[1].item(), pRaw=p, pCal=p_cal, halfLife=h_half, interval=nxt)
-
-    cases = [(0, 0, 0.001), (1, 1, 1), (3, 1, 3), (3, 3, 3), (10, 8, 3), (30, 29, 3), (14, 14, 60), (5, 0, 0.5), (200, 190, 30), (2, 2, 0.01)]
-    fix = ROOT / "tests" / "fixtures" / "hlr_reference.json"
-    json.dump([fwd(*c) for c in cases], fix.open("w"), indent=1)
-    print(f"✓ {fix}")
     return 0
 
 

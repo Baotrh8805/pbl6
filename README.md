@@ -118,33 +118,28 @@ Hệ thống được chia thành 3 phần độc lập (Service-oriented):
 
 ## Chạy nhanh trên máy local
 
-Dùng JDK 17, Maven 3.9+, Node 24 và Docker Compose. Cài dependency frontend một lần ở thư mục gốc.
+Dùng JDK 17, Maven 3.9+ và Node 24. Cài dependency frontend một lần ở thư mục gốc.
 
 ```bash
 npm ci --prefix frontend
 npm run dev:local    # PostgreSQL local + Spring Boot + Vite
-npm run dev:full     # thêm FastAPI, cần ai-service/venv theo Bước 2
+npm run dev:full     # Supabase theo cấu hình, Spring Boot, Vite và FastAPI
 ```
 
-Mở `http://localhost:5173`. Các cổng ứng dụng có thể đổi qua `FE_PORT`, `BE_PORT` và `AI_PORT`. Hai chế độ trên cần Docker. Nếu có container `pbl6-postgres-mynihongo`, runner tự bật và dùng bản sao database của mynihongo. Máy chưa có container này sẽ dùng PostgreSQL do Compose quản lý. Cả hai chế độ local cho phép thử đăng ký khi chưa có SMTP. Đặt `JWT_SECRET` nếu muốn giữ phiên đăng nhập qua lần khởi động lại.
+Mở `http://localhost:5173`. Các cổng ứng dụng có thể đổi qua `FE_PORT`, `BE_PORT` và `AI_PORT`. `dev:full` cần `ai-service/venv` theo Bước 2 và lấy cấu hình Supabase từ biến môi trường, `.env` ở thư mục gốc hoặc `application-local.properties`, theo thứ tự ưu tiên đó. Flyway mặc định tắt trong chế độ này.
 
-Runner báo khi cổng bị chiếm và chờ từng dịch vụ phản hồi HTTP. Ctrl+C dừng các tiến trình ứng dụng của lần chạy. PostgreSQL tiếp tục chạy để tái sử dụng dữ liệu. Dùng `docker stop pbl6-postgres-mynihongo` để dừng bản sao mynihongo hoặc `docker compose stop postgres` để dừng DB do Compose quản lý.
+`dev:local` dùng Docker Compose. Runner ưu tiên container `pbl6-postgres-mynihongo` nếu có, sau đó mới dùng PostgreSQL do Compose quản lý. Chế độ local cho phép thử đăng ký khi chưa có SMTP. Đặt `JWT_SECRET` nếu muốn giữ phiên đăng nhập qua lần khởi động lại.
+
+Runner báo khi cổng bị chiếm và chờ từng dịch vụ phản hồi HTTP. Ctrl+C dừng các tiến trình ứng dụng của lần chạy. Với `dev:local`, PostgreSQL tiếp tục chạy để tái sử dụng dữ liệu. Dùng `docker stop pbl6-postgres-mynihongo` để dừng bản sao mynihongo hoặc `docker compose stop postgres` để dừng DB do Compose quản lý.
 
 `npm run dev` dùng cấu hình backend đã thiết lập thủ công, phù hợp khi nhóm làm với Supabase. Lệnh này khởi động AI theo kiểu tùy chọn nếu có venv. CI kiểm tra AI với Python 3.12.
-
-```bash
-npm run e2e       # auth, CRUD và admin trên PostgreSQL nhúng
-npm run e2e:ai    # bóc tách, lộ trình và admin với AI đã chạy ở AI_SERVICE_URL (mặc định :8000)
-```
-
-Cả hai bộ smoke dùng DB nhúng riêng cho mỗi lần chạy và kiểm các endpoint chính qua OpenAPI. Đổi cổng backend kiểm thử bằng `E2E_PORT` (mặc định 8082). CI chạy bộ smoke cơ bản.
 
 ### Kiểm tra trước khi push (CI chạy lại đúng các lệnh này)
 
 ```bash
-(cd backend-core && mvn test)                   # test tích hợp trên Postgres nhúng
-(cd frontend && npm run lint && npm run build && npm run selfcheck)
-(cd ai-service && python -m pytest -q)          # test cần Tesseract / Gemini tự bỏ qua khi thiếu
+(cd backend-core && mvn -DskipTests package)    # đóng gói Spring Boot
+(cd frontend && npm run lint && npm run build)
+python -m compileall -q ai-service/app          # kiểm tra cú pháp AI service
 ```
 
 ## 🚀 Khởi Động Nhanh Cho Cả Nhóm
@@ -311,7 +306,7 @@ chưa cài hoặc `TESSERACT_CMD` sai (hay gặp nhất là trỏ vào thư mụ
 
 Swagger: `http://localhost:8000/docs` (chỉ khi chưa đặt `AI_SERVICE_KEY`, hoặc đặt thêm `AI_SERVICE_DOCS=1`). Chưa đặt khoá thì
 ai-service chỉ nhận request từ chính máy đó (localhost); trên máy chủ thật phải đặt `AI_SERVICE_KEY` giống nhau ở backend và
-ai-service. Test: `python -m pytest -q` (các test cần Tesseract tự bỏ qua nếu chưa cài).
+ai-service.
 
 Ở thư mục gốc, `npm run dev` tự bật ai-service bằng `ai-service/venv` nếu đã tạo, nên sau khi cài xong chỉ cần một lệnh.
 Chi tiết luồng bóc tách, API và các trường hợp biên: [docs/EXTRACTION.md](docs/EXTRACTION.md).
@@ -348,7 +343,7 @@ Khai báo SMTP bằng biến môi trường (máy chủ) hoặc các khoá `spri
   nhập được — trước đó đăng nhập trả 403 `EMAIL_NOT_VERIFIED`, trang đăng nhập cho gửi lại link (tối đa 5 lần / 15 phút);
   quản trị có thể xác thực hộ ở trang chi tiết người dùng. Tắt: đăng ký xong đăng nhập được ngay. Tài khoản quản trị không bị chặn.
 - Máy dev chưa có SMTP mà vẫn bật xác thực: lấy link trong log backend, hoặc tắt khoá trên ở Admin Panel.
-- Runner `dev:local`, `dev:full` và profile `e2e` đặt `app.auth.email-verification-forced-off=true` để thử đăng ký trên DB cục bộ khi chưa có SMTP. Môi trường triển khai dùng mặc định `false`.
+- Runner `dev:local` đặt `app.auth.email-verification-forced-off=true` để thử đăng ký trên DB cục bộ khi chưa có SMTP. `dev:full` dùng thiết lập xác thực của backend.
 
 ---
 

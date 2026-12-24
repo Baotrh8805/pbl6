@@ -8,15 +8,15 @@
       "port": 8000
     },
     {
-      "name": "backend-e2e",
+      "name": "backend",
       "runtimeExecutable": "C:/Users/DELL/tools/apache-maven-3.9.16/bin/mvn.cmd",
-      "runtimeArgs": ["-q", "-f", "backend-core/pom.xml", "spring-boot:test-run", "-Dspring-boot.run.profiles=e2e", "-Dspring-boot.run.arguments=--server.port=8082"],
-      "port": 8082
+      "runtimeArgs": ["-q", "-f", "backend-core/pom.xml", "spring-boot:run"],
+      "port": 8080
     },
     {
       "name": "frontend",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "set BE_PORT=8082&& npm --prefix frontend run dev"],
+      "runtimeArgs": ["/c", "npm --prefix frontend run dev"],
       "port": 5173
     }
   ]

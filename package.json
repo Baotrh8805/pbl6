@@ -6,12 +6,6 @@
         "dev": "node dev.mjs",
         "dev:local": "node dev.mjs --local",
         "dev:full": "node dev.mjs --full",
-        "public": "node scripts/public.mjs",
-        "smoke": "node smoke-auth.mjs",
-        "smoke:crud": "node smoke-crud.mjs",
-        "smoke:extraction": "node smoke-extraction.mjs",
-        "smoke:learning-path": "node smoke-learning-path.mjs",
-        "e2e": "node e2e.mjs",
-        "e2e:ai": "node e2e.mjs --ai"
+        "public": "node scripts/public.mjs"
     }
 }

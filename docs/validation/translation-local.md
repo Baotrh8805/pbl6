@@ -70,15 +70,8 @@ dịch chính xác hoàn toàn. Code phát hiện lỗi kỹ thuật/cắt đầ
 bằng Gemini hay thay thế kết quả của model. Cải thiện các lỗi nghĩa cần đánh giá và
 điều chỉnh model/dữ liệu riêng.
 
-Chạy lại từ thư mục gốc dự án:
-
-```powershell
-ai-service/venv/Scripts/python.exe ai-service/scripts/check_translation.py --output translation-check.json
-ai-service/venv/Scripts/python.exe ai-service/scripts/check_translation.py --api --output translation-api-check.json
-```
-
-Chế độ `--api` gọi FastAPI với model thật và phần phân tích câu. Script kiểm tra mã
-lỗi dự kiến, có đầu ra và giữ xuống dòng; không chấm đúng/sai ngữ nghĩa tự động.
+Lần kiểm thử qua FastAPI dùng model thật và phần phân tích câu. Các ca kiểm tra mã lỗi dự kiến,
+sự hiện diện của đầu ra và việc giữ xuống dòng. Phần đánh giá ngữ nghĩa được thực hiện thủ công.
 
 ## Xác minh qua API thật
 

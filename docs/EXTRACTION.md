@@ -188,23 +188,15 @@ tài liệu khai báo):
 - Giao diện: thanh tiến trình xuyên trang, trang danh sách nâng cấp và trang kết quả kiểu "Sửa bộ thẻ" mới là spec trong
   [Plan/specs/](Plan/specs/), chưa có code.
 
-## 6. Test
+## 6. Kiểm tra trên ứng dụng
 
-- Backend: `ExtractionIT` (ai-service giả lập bằng `@MockitoBean AiServiceClient`): chạy nền → DONE → lọc / PATCH items →
-  tạo 2 bộ thẻ đúng thứ tự + metadata → sửa văn bản chạy lại → AI lỗi → FAILED → rerun; kiểm tra đuôi / magic bytes; 404 job
-  người khác; 429 vượt giới hạn (`app.extraction.daily-limit.free=3` trong `application-test.properties`).
-- ai-service: `cd ai-service && python -m pytest -q` (furigana, classifier, tokenizer, docx ruby, grammar, pipeline, entries,
-  gemini, image/pdf reader, router). Test cần Tesseract tự skip khi thiếu; `test_vision_fixture.py` gọi Gemini thật chỉ khi
-  `RUN_GEMINI_TESTS=1` (tốn quota). CI (Python 3.12) không có Tesseract / Gemini / `jmdict.sqlite`.
-- Smoke end-to-end: `npm run smoke:extraction` (cần backend + ai-service thật; `npm run e2e:ai` cũng chạy nó trên DB cô lập).
-- Tay: chạy ai-service + `npm run dev`, Dashboard → "Tải tài liệu & bóc tách AI" → dán đoạn văn → trang `/extractions/:id`.
+Chạy ai-service và `npm run dev`, mở Dashboard, chọn **Tải tài liệu & bóc tách AI**, rồi dán đoạn văn.
+Kết quả mở ở trang `/extractions/:id`.
 
-### Đo chất lượng OCR (`ai-service/scripts/ocr_eval.py`)
+### Kết quả đo chất lượng OCR
 
-Sinh ảnh tổng hợp có seed cố định từ từ vựng JLPT (11 nhóm × `--n` ảnh), chạy `image_reader.read_image`, in CER / tỉ lệ
-Gemini / thời gian / vocab F1 (so tập từ `pipeline.analyze` của text OCR với text gốc). `--gemini` mới gọi Gemini (tốn
-quota), `--real DIR` thêm ảnh thật (`a.png` + `a.txt`), `--set image_reader.MIN_SHORT_SIDE=1500` để A/B hằng số,
-`--json` để so trước/sau. Chạy từ `ai-service/`: `venv/Scripts/python.exe scripts/ocr_eval.py`.
+Lần đo dùng ảnh tổng hợp có seed cố định từ từ vựng JLPT và chạy `image_reader.read_image`. Chỉ số vocab F1 so tập từ
+do `pipeline.analyze` tìm thấy trong văn bản OCR với tập từ trong văn bản gốc.
 
 **Baseline 2026-10-10** (chỉ Tesseract `jpn`/`jpn_vert` bản fast, không Gemini, `--n 6`, 66 ảnh, ảnh **tổng hợp** — chưa
 có ảnh thật nên số trên ảnh chụp thật có thể xấu hơn):

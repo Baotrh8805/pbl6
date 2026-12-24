@@ -9,6 +9,7 @@
 *.pem
 secrets/
 credentials.json
+/backend-core/src/main/resources/application-local.properties
 # Bản sao lưu DB (scripts/backup.ps1 / backup.sh)
 backups/
 ai-service/.env
