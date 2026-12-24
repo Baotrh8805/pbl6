@@ -7,8 +7,8 @@ export const authErrorMessage = (err: unknown): string => extractErrorMessage(er
 
 export const authService = {
   /** Tự xoá tài khoản (ẩn danh hoá; bộ thẻ public giữ lại dưới tên ẩn danh). Sau đó mọi token vô hiệu. */
-  async deleteAccount(password: string): Promise<void> {
-    await apiClient.delete("/auth/me", { data: { password } });
+  async deleteAccount(password?: string): Promise<void> {
+    await apiClient.delete("/auth/me", { data: { password: password ?? "" } });
   },
   /**
    * Đăng nhập người dùng qua email và password

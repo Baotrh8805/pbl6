@@ -5,48 +5,7 @@ import type { ReadingSegment } from "./api.types.ts";
 
 // ===== §4 Mẹo nhớ chữ Hán (C4) =====
 
-/** Nguồn mẹo ở bảng kanji_mnemonics: AI = Gemini viết, TEMPLATE = câu mẫu tự động, USER = người học tự viết. */
-export type KanjiMnemonicSource = "AI" | "TEMPLATE" | "USER";
 export type MnemonicStatus = "PENDING" | "APPROVED" | "REJECTED";
-
-/** Mẹo đã được quản trị viên duyệt (mỗi chữ tối đa một). */
-export interface ApprovedMnemonic {
-    id: string;
-    mnemonicVi: string;
-    source: KanjiMnemonicSource | null;
-}
-
-/** Mẹo chính người học đã gửi (kể cả do AI gợi ý cho mình), mọi trạng thái. */
-export interface MyMnemonic {
-    id: string;
-    mnemonicVi: string;
-    source: KanjiMnemonicSource | null;
-    status: MnemonicStatus;
-    reviewNote: string | null;
-    createdAt: string | null;
-}
-
-/** GET /api/kanji/{ch}/mnemonics */
-export interface KanjiMnemonics {
-    kanji: string;
-    approved: ApprovedMnemonic | null;
-    mine: MyMnemonic[];
-}
-
-/** Một mẹo vừa sinh ở POST /api/kanji/mnemonics/generate (luôn PENDING). */
-export interface GeneratedMnemonic {
-    id: string;
-    kanji: string;
-    mnemonicVi: string;
-    source: KanjiMnemonicSource | null;
-    status: MnemonicStatus;
-}
-
-/** reason = lý do AI không viết được (no_key | quota | error) -> mẹo là câu mẫu; null khi AI viết bình thường. */
-export interface GenerateMnemonicsResult {
-    items: GeneratedMnemonic[];
-    reason: string | null;
-}
 
 /** mnemonicSource của /api/nlp/radicals/cards: approved = mẹo đã duyệt, template = câu mẫu, gemini = bản cũ chưa duyệt. */
 export type RadicalMnemonicSource = "approved" | "template" | "gemini";

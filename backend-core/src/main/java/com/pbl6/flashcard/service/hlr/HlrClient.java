@@ -24,6 +24,8 @@ public class HlrClient {
     private static final Logger log = LoggerFactory.getLogger(HlrClient.class);
     public static final int MAX_BATCH = 500;
     static final long WARN_EVERY_MS = 60_000;
+    /** Lỗi một lần thì bỏ qua HLR trong khoảng này: lượt chấm gọi HLR khi đang giữ khoá dòng reviews + kết nối DB. */
+    static final long COOLDOWN_MS = 30_000;
 
     public record Item(String ref, int seen, int correct, double deltaDays) {}
 
@@ -33,6 +35,7 @@ public class HlrClient {
     private final AiServiceClient ai;
     private final boolean enabled;
     private volatile long lastWarn;
+    private volatile long downUntil;
 
     public HlrClient(AiServiceClient ai, @Value("${app.hlr.enabled:true}") boolean enabled) {
         this.ai = ai;
@@ -68,11 +71,12 @@ public class HlrClient {
 
     /** Như {@link #predict} nhưng tắt / lỗi → Optional.empty (caller dùng SM-2 thuần hoặc ẩn số liệu). */
     public Optional<Map<String, Prediction>> tryPredict(List<Item> items) {
-        if (!enabled || items.isEmpty()) return Optional.empty();
+        if (!enabled || items.isEmpty() || System.currentTimeMillis() < downUntil) return Optional.empty();
         try {
             return Optional.of(predict(items));
         } catch (AiServiceClient.AiServiceException e) {
             long now = System.currentTimeMillis();
+            downUntil = now + COOLDOWN_MS;
             if (now - lastWarn > WARN_EVERY_MS) {
                 lastWarn = now;
                 log.warn("HLR không dùng được, lịch ôn chạy SM-2 thuần: {}", e.getMessage());

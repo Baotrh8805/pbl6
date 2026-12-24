@@ -456,6 +456,31 @@ def read_pdf(data: bytes, ocr_mode: str = "auto", start_page: Optional[int] = No
                       truncated=truncated_pages > 0, truncated_pages=truncated_pages)
 
 
+# Ảnh nhỏ hơn ~500x500 (logo, icon, ảnh minh hoạ nhỏ) không được coi là chữ ẩn cần OCR
+MIN_TEXT_IMAGE_PIXELS = 250_000
+
+
+def _has_large_image(resources) -> bool:
+    """Ảnh đủ lớn để là trang scan / ảnh chụp chữ. Cộng diện tích mọi ảnh của trang: vài máy scan cắt trang thành nhiều dải
+    ảnh nhỏ, hoặc bọc ảnh trong Form XObject."""
+    return _image_pixels(resources) >= MIN_TEXT_IMAGE_PIXELS
+
+
+def _image_pixels(resources, depth: int = 0) -> int:
+    objects = resources.get("/XObject") if resources else None
+    total = 0
+    for ref in (objects.get_object().values() if objects else []):
+        xobj = ref.get_object()
+        subtype = xobj.get("/Subtype")
+        if subtype == "/Image":
+            total += int(xobj.get("/Width", 0)) * int(xobj.get("/Height", 0))
+        elif subtype == "/Form" and depth < 3:
+            inner = xobj.get("/Resources")
+            if inner:
+                total += _image_pixels(inner.get_object(), depth + 1)
+    return total
+
+
 def may_hide_japanese(data: bytes, start_page: Optional[int] = None, end_page: Optional[int] = None) -> bool:
     """Image content or fonts without a Unicode map can hide Japanese from text extraction.
 
@@ -481,8 +506,7 @@ def may_hide_japanese(data: bytes, start_page: Optional[int] = None, end_page: O
         for page in list(reader.pages)[start_idx:end_idx]:
             resources = page.get("/Resources")
             resources = resources.get_object() if resources else {}
-            objects = resources.get("/XObject")
-            if objects and objects.get_object():
+            if _has_large_image(resources):
                 return True
             fonts = resources.get("/Font")
             for ref in (fonts.get_object().values() if fonts else []):

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { fetchDeck, fetchDecks, deleteDeck, addCard, updateCard, deleteCard, resetDeckProgress, unenrollDeck } from "@/services/deckService";
+import { fetchDeck, deleteDeck, addCard, updateCard, deleteCard, resetDeckProgress, unenrollDeck } from "@/services/deckService";
 import { CARD_SORTS, sortCards, type CardSort } from "@/features/decks/deckListUtils";
 import { withinDays } from "@/lib/timeLabel";
-import { fetchReviews } from "@/services/studyService";
-import type { Card, CardDto, Deck, FolderNode } from "@/types/api.types";
+import { useShell } from "@/components/layout/shellContext";
+import type { Card, CardDto, FolderNode } from "@/types/api.types";
 import { useAsync } from "@/lib/useAsync";
 import { isDue } from "@/lib/srs";
 import { Ruby } from "@/lib/ja";
@@ -43,6 +43,45 @@ const cardPeriodOptions = [
 ] as const satisfies readonly FilterOption[];
 type CardPeriod = (typeof cardPeriodOptions)[number]["value"];
 
+/** Hiển thị text tối đa 2 dòng; nếu bị tràn thì hiện nút "Xem hết" / "Rút gọn". */
+const ExpandableText: React.FC<{
+    text: string;
+    as?: "h1" | "p";
+    className?: string;
+}> = ({ text, as: Tag = "p", className = "" }) => {
+    const [expanded, setExpanded] = useState(false);
+    const [isOverflowing, setIsOverflowing] = useState(false);
+    const textRef = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
+
+    useEffect(() => {
+        const el = textRef.current;
+        if (!el || expanded) return;
+        const checkOverflow = () => {
+            setIsOverflowing(el.scrollHeight > el.clientHeight + 2);
+        };
+        checkOverflow();
+        window.addEventListener("resize", checkOverflow);
+        return () => window.removeEventListener("resize", checkOverflow);
+    }, [text, expanded]);
+
+    return (
+        <div>
+            <Tag ref={textRef} className={`${className} ${expanded ? "" : "line-clamp-2"}`}>
+                {text}
+            </Tag>
+            {(isOverflowing || expanded) && (
+                <button
+                    type="button"
+                    onClick={() => setExpanded((prev) => !prev)}
+                    className="mt-1 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                >
+                    {expanded ? "Rút gọn" : "... xem hết"}
+                </button>
+            )}
+        </div>
+    );
+};
+
 const LEVEL_BADGES: Record<string, string> = {
   N5: "bg-blue-100 text-blue-900 border-blue-300",
   N4: "bg-emerald-100 text-emerald-900 border-emerald-300",
@@ -56,15 +95,16 @@ export const DeckDetailPage: React.FC = () => {
     const navigate = useNavigate();
     const dialog = useDialog();
 
+    // Lịch ôn & danh sách bộ thẻ (để ghép) lấy từ shell, không gọi lại /reviews, /decks
+    const { decks: myDecks, reviews } = useShell();
     const [refreshIndex, setRefreshIndex] = useState(0);
     const { data, error, loading } = useAsync(
         async () => {
-            const [deck, reviews, folders] = await Promise.all([
+            const [deck, folders] = await Promise.all([
                 fetchDeck(deckId),
-                fetchReviews(),
                 fetchFolders().catch(() => [] as FolderNode[]),
             ]);
-            return { deck, reviews, folders };
+            return { deck, folders };
         },
         [deckId],
         refreshIndex // sửa / xoá thẻ xong tải lại ngầm, không nháy "Đang tải"
@@ -82,7 +122,6 @@ export const DeckDetailPage: React.FC = () => {
     const [moveDeckId, setMoveDeckId] = useState<string | null>(null);
     const [moveResult, setMoveResult] = useState<{ deckId: string; folderId: string | null; path: string } | null>(null);
     const [isMergeOpen, setIsMergeOpen] = useState(false);
-    const [allDecksForMerge, setAllDecksForMerge] = useState<Deck[] | null>(null);
     const [isReportOpen, setIsReportOpen] = useState(false);
     const [reported, markReported] = useReportedByMe(
         deckId,
@@ -183,7 +222,7 @@ export const DeckDetailPage: React.FC = () => {
         );
     }
 
-    const { deck, reviews } = data;
+    const { deck } = data;
     const isOwner = deck.access === "owner";
     const isViewer = deck.access === "viewer";
     const isReference = deck.deckType === "reference";
@@ -382,14 +421,18 @@ export const DeckDetailPage: React.FC = () => {
                         )}
                     </div>
 
-                    <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight break-words">
-                        {deck.title}
-                    </h1>
+                    <ExpandableText
+                        as="h1"
+                        text={deck.title}
+                        className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight break-words"
+                    />
 
                     {deck.description && (
-                        <p className="text-sm text-slate-600 max-w-2xl leading-relaxed break-words">
-                            {deck.description}
-                        </p>
+                        <ExpandableText
+                            as="p"
+                            text={deck.description}
+                            className="text-sm text-slate-600 max-w-2xl leading-relaxed break-words"
+                        />
                     )}
 
                     <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-semibold text-slate-700">
@@ -413,7 +456,7 @@ export const DeckDetailPage: React.FC = () => {
                 </div>
 
                 {/* Hero Actions Toolbar: Giữ gọn các nút học chính, còn lại đưa vào menu ... */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
                     {deck.cards.length > 0 && (
                         <>
                             {dueCount > 0 ? (
@@ -570,9 +613,6 @@ export const DeckDetailPage: React.FC = () => {
                                     onClick={() => {
                                         setMoreOpen(false);
                                         setIsMergeOpen(true);
-                                        if (!allDecksForMerge) {
-                                            fetchDecks().then(setAllDecksForMerge).catch(() => setAllDecksForMerge([deck]));
-                                        }
                                     }}
                                     className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                                 >
@@ -971,7 +1011,6 @@ export const DeckDetailPage: React.FC = () => {
                     onMoved={(folderId, path) => {
                         setMoveDeckId(null);
                         setMoveResult({ deckId: deck.id, folderId, path });
-                        setAllDecksForMerge(null);
                         setRefreshIndex((n) => n + 1);
                     }}
                 />
@@ -981,9 +1020,7 @@ export const DeckDetailPage: React.FC = () => {
                 isOpen={isMergeOpen}
                 onClose={() => setIsMergeOpen(false)}
                 decks={
-                    allDecksForMerge && allDecksForMerge.some((d) => d.id === deck.id)
-                        ? allDecksForMerge
-                        : [deck, ...(allDecksForMerge ?? [])]
+                    myDecks.some((d) => d.id === deck.id) ? myDecks : [deck, ...myDecks]
                 }
                 folders={data.folders}
                 initialSourceDeckIds={[deck.id]}

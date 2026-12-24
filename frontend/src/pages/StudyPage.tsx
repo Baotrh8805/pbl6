@@ -920,7 +920,7 @@ export const StudyPage: React.FC = () => {
             <section
                 aria-busy="true"
                 aria-label="Đang tải phiên học flashcard"
-                className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center px-4 py-8"
+                className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col items-center px-4 py-8"
             >
                 <div className="max-w-xl w-full space-y-6">
                     {/* Header bar Skeleton */}
@@ -952,7 +952,7 @@ export const StudyPage: React.FC = () => {
         return (
             <section
                 aria-live="polite"
-                className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter text-center"
+                className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter text-center"
             >
                 <p className="text-rose-700 font-semibold">{error || "Không tìm thấy dữ liệu bộ thẻ."}</p>
                 {returnTo ? (
@@ -1038,7 +1038,7 @@ export const StudyPage: React.FC = () => {
 
     if (!current && !isNonDeepMode && live && live.size > 0 && pendingCount > 0) {
         return (
-            <section className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 px-gutter text-center">
+            <section className="min-h-dvh bg-slate-50 flex flex-col items-center justify-center gap-3 px-gutter text-center">
                 <span className="material-symbols-outlined animate-spin text-blue-600 motion-reduce:animate-none" aria-hidden="true">sync</span>
                 <p role="status" className="text-label-md font-semibold text-slate-800">Đang lưu kết quả học…</p>
             </section>
@@ -1052,7 +1052,7 @@ export const StudyPage: React.FC = () => {
             const swipeDoneAll = swipeSession.unknownIds.length === 0 && swipeSession.knownIds.length > 0;
             const swipeDuration = Math.max(0, swipeSession.lastAt - swipeSession.startedAt);
             return (
-                <section className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
+                <section className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
                     {swipeSession.size > 0 ? (
                         <HiyokoCelebration kind={selectStudyCelebration(
                             fullDeck && !retrySwipe && swipeSession.size === deck?.cards.length,
@@ -1123,7 +1123,7 @@ export const StudyPage: React.FC = () => {
                 ? `Bạn đã học xong phần hôm nay (${size} thẻ).`
                 : null;
         return (
-            <section className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
+            <section className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col items-center justify-center gap-space-md px-gutter py-space-lg text-center">
                 {live && summary && summary.total > 0 && !saveError ? (
                     <HiyokoCelebration kind={selectStudyCelebration(
                         fullDeck && size === deck?.cards.length,
@@ -1269,7 +1269,7 @@ export const StudyPage: React.FC = () => {
 
     return (
         // Toàn màn hình, không header/sidebar: tập trung khi học.
-        <section className="min-h-screen bg-slate-50 text-slate-900 px-gutter py-space-lg overflow-x-hidden">
+        <section className="min-h-dvh bg-slate-50 text-slate-900 px-gutter py-space-lg overflow-x-hidden">
             <div className={`${isTableMode ? "max-w-5xl" : "max-w-2xl"} mx-auto flex flex-col gap-space-lg transition-[max-width] duration-200`}>
                 <header className="flex flex-col gap-2 text-label-md text-on-surface-variant">
                     <div className="flex items-center justify-between gap-3">
@@ -1793,7 +1793,7 @@ export const StudyPage: React.FC = () => {
                         toggleReveal();
                     }}
                     style={dx ? { transform: `translateX(${dx}px) rotate(${Math.max(-8, Math.min(8, dx / 20))}deg)` } : undefined}
-                    className={`relative p-6 md:p-8 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow text-center touch-pan-y min-h-[400px] md:min-h-[440px] flex flex-col ${
+                    className={`relative p-6 md:p-8 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow text-center touch-pan-y min-h-[min(400px,50dvh)] md:min-h-[440px] flex flex-col ${
                         audioGate ? "" : "cursor-pointer"
                     } ${dx ? "" : "transition-transform duration-200 motion-reduce:transition-none"}`}
                 >

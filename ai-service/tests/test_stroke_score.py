@@ -114,16 +114,16 @@ def test_stroke_dtw_basic_properties():
 
 def test_dtw_cost_matches_fastdtw_exact_euclidean():
     """Spec yêu cầu DTW Euclid kiểu fastdtw; bản DP ở đây phải cho đúng tổng chi phí của fastdtw.dtw (chính xác), chỉ
-    nhanh hơn (xem docstring module). Nét số điểm khác nhau và nét đảo chiều cũng phải khớp."""
-    fastdtw = pytest.importorskip("fastdtw")
-    euclidean = pytest.importorskip("scipy.spatial.distance").euclidean
+    nhanh hơn (xem docstring module). Nét số điểm khác nhau và nét đảo chiều cũng phải khớp. Giá trị kỳ vọng tính sẵn bằng
+    fastdtw.dtw(a, b, dist=scipy euclidean) để CI không phải cài fastdtw."""
     pairs = [(REF[0], REF[1]), (REF[1], REF[2]), (REF[2], REF[2][::-1]), (REF[0], REF[0]),
              (ss.resample(REF[1], 7), REF[3]), (REF[3], ss.resample([(0.2, 0.9), (0.5, 0.95), (0.8, 0.9)], 12))]
-    for a, b in pairs:
-        expected, path = fastdtw.dtw(a, b, dist=euclidean)
+    fastdtw_costs = [20.083241869238552, 14.219887719098647, 12.387096774193544, 0.0, 13.696330794861648, 2.6836268662056972]
+    fastdtw_path_lengths = [32, 32, 33, 32, 32, 32]
+    for (a, b), expected, path_len in zip(pairs, fastdtw_costs, fastdtw_path_lengths, strict=True):
         cost, length = ss.dtw_cost(a, b)
         assert cost == pytest.approx(expected, abs=1e-9)
-        assert max(len(a), len(b)) <= length <= len(a) + len(b) - 1 and len(path) >= max(len(a), len(b))
+        assert max(len(a), len(b)) <= length <= len(a) + len(b) - 1 and path_len >= max(len(a), len(b))
         assert ss.stroke_dtw(a, b) == pytest.approx(cost / length)
 
 

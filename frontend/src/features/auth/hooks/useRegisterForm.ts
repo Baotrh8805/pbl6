@@ -29,7 +29,7 @@ export const useRegisterForm = () => {
   const [apiError, setApiError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   // Đợt 2 (A1): máy chủ bật xác thực email -> ở lại trang, hiện hướng dẫn kiểm tra hộp thư + nút gửi lại.
-  const [pendingVerification, setPendingVerification] = useState<{ email: string; message: string } | null>(null);
+  const [pendingVerification, setPendingVerification] = useState<{ email: string; message: string; passwordReset: boolean } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const validate = (): boolean => {
@@ -86,7 +86,7 @@ export const useRegisterForm = () => {
 
       if (result.needsVerification) {
         // Chưa đăng nhập được cho tới khi bấm link trong email: không tự chuyển sang /login.
-        setPendingVerification({ email: email.trim(), message: result.message });
+        setPendingVerification({ email: email.trim(), message: result.message, passwordReset: result.passwordResetSent });
         setPassword("");
         setConfirmPassword("");
         return;

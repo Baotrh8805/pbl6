@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { joinClassroomByCode } from "@/services/classroomService";
 import type { JoinClassroomResult } from "@/types/classroom.types";
+import { extractErrorMessage } from "@/services/apiClient";
 
 interface Props {
     isOpen: boolean;
@@ -29,7 +30,7 @@ export const JoinClassModal: React.FC<Props> = ({ isOpen, onClose, onJoined }) =
             onJoined(res);
             onClose();
         } catch (err: any) {
-            setError(err.response?.data?.message || err.message || "Mã lớp không hợp lệ hoặc không tồn tại.");
+            setError(extractErrorMessage(err));
         } finally {
             setSubmitting(false);
         }

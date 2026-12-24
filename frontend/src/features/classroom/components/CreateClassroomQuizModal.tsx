@@ -10,6 +10,11 @@ import type {
     QuizCustomQuestion,
 } from "@/types/classroom.types";
 import type { Deck } from "@/types/api.types";
+import { extractErrorMessage } from "@/services/apiClient";
+
+/** Số câu mặc định: tối đa 10 câu cho một buổi, 20 cho cả lớp; chưa có thẻ thì 5 / 10. */
+const defaultQuestionCount = (cards: number, forLesson: boolean) =>
+    cards > 0 ? Math.min(cards, forLesson ? 10 : 20) : forLesson ? 5 : 10;
 
 interface CreateClassroomQuizModalProps {
     isOpen: boolean;
@@ -47,7 +52,8 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
     const [includeExtraDecks, setIncludeExtraDecks] = useState(false);
     const [selectedExtraDecks, setSelectedExtraDecks] = useState<string[]>([]);
     const [extraDeckSearch, setExtraDeckSearch] = useState("");
-    const [questionCount, setQuestionCount] = useState(10);
+    // null = chưa chọn: dùng số mặc định tính theo thẻ hiện có (defaultQuestionCount)
+    const [pickedQuestionCount, setQuestionCount] = useState<number | null>(null);
 
     // Danh sách câu hỏi tùy chỉnh (cho cả 2 Tab)
     const [previewQuestions, setPreviewQuestions] = useState<QuizCustomQuestion[]>([]);
@@ -103,6 +109,10 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
         return lessons.reduce((sum, l) => sum + getCardsCountForLesson(l), 0);
     };
 
+    // Tính khi render, không lưu lúc mở modal: bộ thẻ của shell có thể tải xong sau khi giáo viên đã mở modal và đang nhập
+    const questionCount = pickedQuestionCount ?? defaultQuestionCount(
+        initialLesson ? getCardsCountForLesson(initialLesson) : getCardsCountForClassroomAll(), Boolean(initialLesson));
+
     // Khởi tạo form khi mở modal
     useEffect(() => {
         if (!isOpen) return;
@@ -115,10 +125,8 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
             setIncludeExtraDecks(false);
             setSelectedExtraDecks([]);
 
-            const count = getCardsCountForLesson(initialLesson);
             const label = formatLessonLabel(initialLesson);
             setTitle(`Kiểm tra 15 phút - ${label}`);
-            setQuestionCount(count > 0 ? Math.min(count, 10) : 5);
         } else {
             setActiveTab("DECK");
             setQuizLessonId(null);
@@ -127,11 +135,10 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
             setIncludeExtraDecks(false);
             setSelectedExtraDecks([]);
 
-            const allCount = getCardsCountForClassroomAll();
             setTitle("Bài kiểm tra trắc nghiệm tổng hợp (20 câu)");
-            setQuestionCount(allCount > 0 ? Math.min(allCount, 20) : 10);
         }
 
+        setQuestionCount(null);
         setDescription("");
         setDurationMinutes(15);
         setShuffleOptions(true);
@@ -192,7 +199,7 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
             setPreviewQuestions(questions);
             setIsPreviewLoaded(true);
         } catch (err: any) {
-            alert(err.response?.data?.message || err.message || "Không thể sinh câu hỏi từ cấu hình đã chọn.");
+            alert(extractErrorMessage(err));
         } finally {
             setGeneratingPreview(false);
         }
@@ -272,7 +279,7 @@ export const CreateClassroomQuizModal: React.FC<CreateClassroomQuizModalProps> =
             onQuizCreated(created);
             onClose();
         } catch (err: any) {
-            alert(err.response?.data?.message || err.message || "Không thể tạo bài kiểm tra.");
+            alert(extractErrorMessage(err));
         } finally {
             setSaving(false);
         }

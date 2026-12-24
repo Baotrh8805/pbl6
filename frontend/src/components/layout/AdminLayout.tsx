@@ -4,7 +4,7 @@ import { useAuth } from "@/context/useAuth";
 import { useAsync } from "@/lib/useAsync";
 import { STAFF_ACCOUNT_PATH, type Role } from "@/lib/roles";
 import { DATA_CHANGED_EVENT } from "@/services/apiClient";
-import { fetchAdminQueueCounts } from "@/services/adminService";
+import { clearAdminStatsCache, fetchAdminQueueCounts } from "@/services/adminService";
 import { fetchFlaggedQuestionCount } from "@/services/adminQuestionService";
 import { RoleStatusBadge } from "@/features/admin/components/AdminStatusBadge";
 import { AdminErrorBoundary } from "@/features/admin/components/AdminErrorBoundary";
@@ -101,7 +101,11 @@ export const AdminLayout: React.FC = () => {
 
   // reload (không phải deps): tải lại ngầm, badge giữ số cũ thay vì chớp tắt mỗi lần dữ liệu đổi
   const queues = useAsync(loadQueueCounts, [], version);
-  const reloadQueues = useCallback(() => setVersion((v) => v + 1), []);
+  // Số việc chờ đọc từ /admin/stats (cache 45 giây): dữ liệu vừa đổi thì bỏ cache, không thì badge cũ tới 45 giây
+  const reloadQueues = useCallback(() => {
+    clearAdminStatsCache();
+    setVersion((v) => v + 1);
+  }, []);
   // Trang kiểm duyệt đọc số này cho tab (useAdminQueues) thay vì tự gọi lại /admin/stats lần nữa.
   const outletContext = useMemo<AdminOutletContext>(
     () => ({ queues: queues.data ?? null, reloadQueues }),
@@ -112,14 +116,14 @@ export const AdminLayout: React.FC = () => {
     let timer: number | undefined;
     const onChanged = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setVersion((v) => v + 1), 300);
+      timer = window.setTimeout(reloadQueues, 300);
     };
     window.addEventListener(DATA_CHANGED_EVENT, onChanged);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
     };
-  }, []);
+  }, [reloadQueues]);
 
   // null (trường chưa có) và 0 đều không hiện badge
   const badgeCount = (key: QueueKey | undefined): number => (key ? queues.data?.[key] ?? 0 : 0);
@@ -139,7 +143,7 @@ export const AdminLayout: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="md:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
+              className="lg:hidden p-1.5 rounded-lg text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
               aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
               aria-expanded={mobileOpen}
               aria-controls="admin-sidebar"
@@ -199,15 +203,15 @@ export const AdminLayout: React.FC = () => {
       </header>
 
       {mobileOpen && (
-        <div aria-hidden="true" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-inverse-surface/40 md:hidden" />
+        <div aria-hidden="true" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-inverse-surface/40 lg:hidden" />
       )}
 
       {/* Sidebar: w-64 mặc định, w-16 khi thu gọn trên desktop */}
       <aside
         id="admin-sidebar"
         className={`fixed left-0 top-16 bottom-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-r border-surface-container-high/40 flex flex-col justify-between ${
-          isCollapsed ? "md:w-16 p-2" : "md:w-64 p-3.5"
-        } ${mobileOpen ? "w-64 p-3.5 translate-x-0" : "-translate-x-full md:translate-x-0"}`}
+          isCollapsed ? "lg:w-16 p-2" : "lg:w-64 p-3.5"
+        } ${mobileOpen ? "w-64 p-3.5 translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
         <nav className="space-y-4 overflow-y-auto" aria-label="Quản trị">
           {NAV_GROUPS.map((group, groupIdx) => (
@@ -221,7 +225,7 @@ export const AdminLayout: React.FC = () => {
                       onClick={toggleCollapsed}
                       title="Thu gọn thanh bên"
                       aria-label="Thu gọn thanh bên"
-                      className="hidden md:inline-flex items-center justify-center p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
+                      className="hidden lg:inline-flex items-center justify-center p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:bg-surface-container-high"
                     >
                       <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
                         menu_open
@@ -231,7 +235,7 @@ export const AdminLayout: React.FC = () => {
                 </div>
               ) : (
                 groupIdx === 0 && (
-                  <div className="hidden md:flex justify-center pb-1 mb-1 border-b border-surface-container-high/40">
+                  <div className="hidden lg:flex justify-center pb-1 mb-1 border-b border-surface-container-high/40">
                     <button
                       type="button"
                       onClick={toggleCollapsed}
@@ -308,8 +312,8 @@ export const AdminLayout: React.FC = () => {
       </aside>
 
       {/* Main content padding đồng bộ với trạng thái thu gọn */}
-      <div className={`pt-16 ${isCollapsed ? "md:pl-16" : "md:pl-64"}`}>
-        <main className="w-full px-gutter pt-4 pb-margin md:pt-6">
+      <div className={`pt-16 ${isCollapsed ? "lg:pl-16" : "lg:pl-64"}`}>
+        <main className="w-full px-gutter-mobile sm:px-gutter pt-4 pb-margin md:pt-6">
           {/* key: chuyển trang thì ranh giới lỗi dựng lại, trang lỗi trước không chặn trang sau. */}
           <AdminErrorBoundary key={pathname}>
             <Outlet context={outletContext} />

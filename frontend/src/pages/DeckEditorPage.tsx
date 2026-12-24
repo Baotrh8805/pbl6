@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchDeck, createDeck, updateDeck, addCardsBatch, suggestDeckLevel, type SuggestLevelResult } from "@/services/deckService";
 import { fetchFolders } from "@/services/folderService";
@@ -13,6 +13,8 @@ import { DeckInfoFields } from "@/features/decks/editor/DeckInfoFields";
 import {
   createEmptyCard,
   createEmptyCards,
+  levelSourceKey,
+  parseLevelSourceKey,
   toEditorCard,
   toValidCardDtos,
   type EditorCard,
@@ -144,8 +146,10 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
   const pathLink = useDeckLearningPath(deck);
 
   // Phân tích cấp độ dựa trên tiêu đề, từ vựng và cách đọc
+  // Số thứ tự lần gọi: chỉ kết quả của lần gọi mới nhất được ghi (response cũ về muộn không ghi đè / tự áp cấp độ sai)
+  const levelRequestSeq = useRef(0);
   const runLevelAnalysis = useCallback(
-    async (currentTitle: string, currentCards: EditorCard[], autoApply: boolean) => {
+    async (currentTitle: string, currentCards: Pick<EditorCard, "term" | "reading">[], autoApply: boolean) => {
       // Làm sạch thuật ngữ: loại bỏ các ghi chú loại từ như (V), [n], (adj)...
       const cleanTerm = (raw: string) =>
         raw.replace(/\s*[[（(【][a-zA-Z0-9ぁ-ゖァ-ヺ一-龯\s_\-./]+[\]）)】]/g, "").trim();
@@ -154,9 +158,11 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
       const readings = currentCards.map((c) => (c.reading || "").trim()).filter(Boolean);
       if (!currentTitle.trim() && terms.length < 2 && readings.length < 2) return;
 
+      const seq = ++levelRequestSeq.current;
       setIsAnalyzingLevel(true);
       try {
         const res = await suggestDeckLevel(currentTitle, terms, readings);
+        if (seq !== levelRequestSeq.current) return;
         setLevelSuggestion(res);
         if (autoApply && !userTouchedLevel && (res.matchedTerms > 0 || currentTitle.trim())) {
           setLevel(res.suggestedLevel);
@@ -164,7 +170,7 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
       } catch (err) {
         console.warn("Failed to suggest deck level", err);
       } finally {
-        setIsAnalyzingLevel(false);
+        if (seq === levelRequestSeq.current) setIsAnalyzingLevel(false);
       }
     },
     [userTouchedLevel]
@@ -198,17 +204,20 @@ const DeckEditorForm: React.FC<DeckEditorFormProps> = ({
     setLevel(sugLevel);
   };
 
+  const levelKey = levelSourceKey(cards);
+  const levelCards = useMemo(() => parseLevelSourceKey(levelKey), [levelKey]);
+
   // Debounce 1.5s khi gõ từ vựng nếu có từ 3 thẻ trở lên
   useEffect(() => {
-    const terms = cards.map((c) => c.term.trim()).filter(Boolean);
+    const terms = levelCards.map((c) => c.term.trim()).filter(Boolean);
     if (terms.length < 3) return;
 
     const timer = setTimeout(() => {
-      void runLevelAnalysis(title, cards, !userTouchedLevel);
+      void runLevelAnalysis(title, levelCards, !userTouchedLevel);
     }, 1500);
 
     return () => clearTimeout(timer);
-  }, [cards, title, userTouchedLevel, runLevelAnalysis]);
+  }, [levelCards, title, userTouchedLevel, runLevelAnalysis]);
 
   // Thao tác trên hàng thẻ
   const handleCardChange = (index: number, field: "term" | "reading" | "meaning", value: string) => {

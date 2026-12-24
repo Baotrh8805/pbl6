@@ -60,6 +60,35 @@ class PasswordResetIT extends IntegrationTest {
     }
 
     @Test
+    void resetting_from_the_mailbox_also_verifies_an_unverified_email() throws Exception {
+        String email = newEmail();
+        newUser(email);
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerifiedAt(null); // đăng ký chưa bấm link xác thực, rồi quên mật khẩu
+        userRepository.save(user);
+
+        call(post("/api/auth/forgot-password"), null, Map.of("email", email)).andExpect(status().isOk());
+        call(post("/api/auth/reset-password"), null, Map.of("token", tokenFromLastMail(), "newPassword", "moi-123456"))
+                .andExpect(status().isOk());
+        assertNotNull(userRepository.findByEmail(email).orElseThrow().getEmailVerifiedAt(),
+                "mở được link trong hộp thư = đã giữ email đó");
+    }
+
+    /** Người lạ đăng ký trước email của nạn nhân: chủ hộp thư đăng ký lại thì đặt mật khẩu qua link, mật khẩu người lạ hết dùng. */
+    @Test
+    void mailbox_owner_takes_back_an_email_someone_else_registered_first() throws Exception {
+        String email = newEmail();
+        call(post("/api/auth/register"), null, Map.of("email", email, "password", "Squatter-Pass1!", "fullName", "Người lạ"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.needsVerification").value(true));
+        call(post("/api/auth/register"), null, Map.of("email", email, "password", "Owner-Pass1!", "fullName", "Chủ hộp thư"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passwordResetSent").value(true));
+        call(post("/api/auth/reset-password"), null, Map.of("token", tokenFromLastMail(), "newPassword", "Owner-Pass2!"))
+                .andExpect(status().isOk());
+        call(post("/api/auth/login"), null, Map.of("email", email, "password", "Squatter-Pass1!")).andExpect(status().isUnauthorized());
+        call(post("/api/auth/login"), null, Map.of("email", email, "password", "Owner-Pass2!")).andExpect(status().isOk());
+    }
+
+    @Test
     void invalid_input_and_bad_tokens_are_rejected() throws Exception {
         call(post("/api/auth/forgot-password"), null, Map.of("email", "not-an-email")).andExpect(status().isBadRequest());
         call(post("/api/auth/reset-password"), null, Map.of("token", "khong-ton-tai", "newPassword", "Abcdef-1"))

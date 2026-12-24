@@ -12,7 +12,7 @@ import { ShareCustomQuizModal } from "@/features/quiz/components/ShareCustomQuiz
 import { CustomQuizHistoryModal } from "@/features/quiz/components/CustomQuizHistoryModal";
 import { modeLabel } from "@/features/quiz/quizUi";
 import { QUESTION_TYPE_LABELS } from "@/features/quiz/quizUtils";
-import { fetchDecks } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import { fetchFolders } from "@/services/folderService";
 import {
     deleteOrLeaveCustomQuiz,
@@ -24,13 +24,12 @@ import {
     fetchQuizResultHistory,
 } from "@/services/studyService";
 import { extractErrorMessage } from "@/services/apiClient";
-import { JLPT_LEVELS, secondsLeft } from "@/lib/deckUtils";
+import { JLPT_LEVELS } from "@/lib/deckUtils";
 import { useAsync } from "@/lib/useAsync";
 import { Ruby } from "@/lib/ja";
 import type { Deck, FolderNode, QuizResult } from "@/types/api.types";
 import type { CustomQuizItem, PagedQuizResults, TypedQuestion } from "@/types/quiz.types";
 
-const SECONDS_PER_Q = 30;
 const FOLDER_ALL = "__all__";
 const FOLDER_NONE = "__none__";
 const FOLDER_SHARED = "__shared__";
@@ -52,12 +51,6 @@ const formatDurationShort = (seconds: number | null | undefined): string => {
     const secs = Math.floor(seconds % 60);
     if (mins > 0) return `${mins}p ${String(secs).padStart(2, "0")}s`;
     return `${secs}s`;
-};
-
-const formatQuizTimeSetting = (timeLimitSeconds: number | null, questionCount: number): string => {
-    const sec = timeLimitSeconds ?? questionCount * SECONDS_PER_Q;
-    const mins = Math.ceil(sec / 60);
-    return timeLimitSeconds ? `${mins} phút` : `~${mins} phút`;
 };
 
 const QuizRoomSkeleton: React.FC = () => (
@@ -118,12 +111,11 @@ export const QuizRoomPage: React.FC = () => {
     const [reloadTick, setReloadTick] = useState(0);
     const { data, error, loading } = useAsync(
         async () => {
-            const [decks, folders, customQuizzes] = await Promise.all([
-                fetchDecks(),
+            const [folders, customQuizzes] = await Promise.all([
                 fetchFolders().catch(() => [] as FolderNode[]),
                 fetchCustomQuizzes(),
             ]);
-            return { decks, folders, customQuizzes };
+            return { folders, customQuizzes };
         },
         [],
         reloadTick
@@ -221,7 +213,8 @@ export const QuizRoomPage: React.FC = () => {
         }
     };
 
-    const decks = useMemo(() => data?.decks ?? [], [data?.decks]);
+    // Bộ thẻ của mình lấy từ shell (AppLayout đã tải), không gọi lại /decks
+    const { decks } = useShell();
     const folders = useMemo(() => data?.folders ?? [], [data?.folders]);
     const customQuizzes = useMemo(() => data?.customQuizzes ?? [], [data?.customQuizzes]);
 
@@ -721,10 +714,12 @@ export const QuizRoomPage: React.FC = () => {
                                                         <span className="material-symbols-outlined text-[15px] text-slate-400">help</span>
                                                         {quiz.questionCount} câu
                                                     </span>
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <span className="material-symbols-outlined text-[15px] text-slate-400">timer</span>
-                                                        {formatQuizTimeSetting(quiz.timeLimitSeconds, quiz.questionCount)}
-                                                    </span>
+                                                    {quiz.timeLimitSeconds && (
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <span className="material-symbols-outlined text-[15px] text-slate-400">timer</span>
+                                                            {Math.ceil(quiz.timeLimitSeconds / 60)} phút
+                                                        </span>
+                                                    )}
                                                 </div>
 
                                                 {quiz.myAttemptCount > 0 ? (
@@ -882,9 +877,6 @@ export const QuizRoomPage: React.FC = () => {
                     ) : (
                         <ul className="grid gap-5 sm:grid-cols-2">
                             {filteredDecks.map((deck: Deck) => {
-                                const qCount = Math.min(10, deck.cards.length);
-                                const durSec = secondsLeft(qCount * SECONDS_PER_Q * 1000, 0);
-                                const durMin = Math.ceil(durSec / 60);
                                 const previewKey = `deck:${deck.id}`;
                                 const folderName = deck.folderId ? folderMap.get(deck.folderId)?.title : null;
 
@@ -909,10 +901,6 @@ export const QuizRoomPage: React.FC = () => {
                                                     <span className="flex items-center gap-1">
                                                         <span aria-hidden="true" className="material-symbols-outlined text-[15px]">style</span>
                                                         {deck.cards.length} thẻ
-                                                    </span>
-                                                    <span className="flex items-center gap-1">
-                                                        <span aria-hidden="true" className="material-symbols-outlined text-[15px]">timer</span>
-                                                        ~{durMin} phút ({durSec}s)
                                                     </span>
                                                 </div>
                                             </div>

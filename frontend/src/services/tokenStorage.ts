@@ -5,7 +5,7 @@
 // ponytail: token vẫn đọc được bằng JS nên lộ nếu dính XSS.
 // Nâng cấp khi backend hỗ trợ: chuyển sang cookie HttpOnly + SameSite.
 const TOKEN_KEY = "accessToken";
-const REFRESH_KEY = "refreshToken";
+export const REFRESH_KEY = "refreshToken";
 const EMAIL_KEY = "userEmail";
 
 const stores = (): Storage[] => [localStorage, sessionStorage];

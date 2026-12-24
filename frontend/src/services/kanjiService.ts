@@ -10,7 +10,7 @@ import type { KanjiInfoCard, Radical, RadicalKanjiList } from "../types/api.type
  */
 export const fetchKanjiCards = async (kanji: string[], userLevel?: string | null): Promise<KanjiInfoCard[]> =>
     parseKanjiCards(
-        (await apiClient.post("/nlp/kanji-cards", userLevel ? { kanji, userLevel } : { kanji }, { timeout: 120_000 })).data
+        (await apiClient.post("/nlp/kanji-cards", userLevel ? { kanji, userLevel } : { kanji }, { timeout: 120_000, skipDataChanged: true })).data
     );
 
 // Bảng 214 bộ thủ không đổi trong phiên: tải một lần cho cả hai tab (tra chữ cần tên bộ, tab bộ thủ cần cả bảng).

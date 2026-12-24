@@ -61,3 +61,15 @@ export function toValidCardDtos(cards: EditorCard[]): CardDto[] {
     }))
     .filter((c) => c.term.length > 0 && c.meaning.length > 0);
 }
+
+/** Khoá gồm từ + cách đọc của mọi hàng: chỉ hai cột này ảnh hưởng gợi ý cấp độ, sửa nghĩa / ví dụ không đổi khoá. */
+export function levelSourceKey(cards: Pick<CardDto, "term" | "reading">[]): string {
+  return cards.map((c) => `${c.term}\u0000${c.reading ?? ""}`).join("\u0001");
+}
+
+export function parseLevelSourceKey(key: string): { term: string; reading: string }[] {
+  return key.split("\u0001").map((row) => {
+    const [term, reading = ""] = row.split("\u0000");
+    return { term, reading };
+  });
+}

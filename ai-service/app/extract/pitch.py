@@ -24,6 +24,9 @@ SMALL_KANA = frozenset("ゃゅょぁぃぅぇぉゎ")
 # Biến đổi nhỏ hơn ngưỡng này (nửa cung) không tính là lên / xuống giọng: đủ lớn để bỏ nhiễu ước lượng F0 và độ
 # trôi xuống tự nhiên trong một mora, đủ nhỏ để bắt bước lên đầu từ của heiban (thường 2–4 nửa cung).
 DEADBAND_ST = 1.0
+# Vô thanh hoá: mora có nguyên âm i/u sau phụ âm vô thanh, đứng trước mora mở đầu bằng phụ âm vô thanh (hoặc っ).
+_DEVOICEABLE = frozenset("きくしすちつひふぴぷ")
+_VOICELESS_ONSET = frozenset("かきくけこさしすせそたちつてとはひふへほぱぴぷぺぽっ")
 
 _HINTS = {
     "heiban": "Mẫu bằng phẳng (heiban): lên giọng ở mora 2 rồi giữ cao đến hết từ, không hạ.",
@@ -200,9 +203,22 @@ def quantize_hl(contour: Sequence[Any], mora_count: int, deadband_st: float = DE
 
 # ----------------------------------------------------------------------------- chấm điểm
 
-def pitch_score(user_hl: Sequence[MoraLevel], ref_hl: Sequence[str]) -> tuple[int, list[int]]:
-    """(% mora CÓ THANH trùng mức với mẫu, chỉ số 0-based các mora sai). Mora None (っ, nguyên âm vô thanh hoá…) bị
-    loại khỏi cả tử lẫn mẫu số vì người học không thể làm nó có thanh; mora thiếu (nói ngắn hơn mẫu) tính là sai.
+def may_be_silent(moras: Sequence[str], i: int) -> bool:
+    """Mora thứ i được phép không có thanh khi đọc chuẩn Tokyo (bản Python của mayBeSilent bên frontend): っ, hoặc
+    nguyên âm i/u sau phụ âm vô thanh (き く し す ち つ ひ ふ ぴ ぷ, kể cả きゅ しゅ…) đứng trước mora mở đầu bằng phụ
+    âm vô thanh hay ở cuối từ (ふ「く」し, です) — nguyên âm vô thanh hoá. moras là hiragana như mora_split trả."""
+    m = moras[i] if i < len(moras) else ""
+    if m == "っ":
+        return True
+    if not m or m[0] not in _DEVOICEABLE or m[1:] not in ("", "ゅ"):
+        return False
+    return i + 1 >= len(moras) or moras[i + 1][0] in _VOICELESS_ONSET
+
+
+def pitch_score(user_hl: Sequence[MoraLevel], ref_hl: Sequence[str], moras: Sequence[str]) -> tuple[int, list[int]]:
+    """(% mora trùng mức với mẫu, chỉ số 0-based các mora sai). Mora None (không bắt được giọng) chỉ được bỏ khỏi
+    tử lẫn mẫu số khi may_be_silent (người học không thể làm nó có thanh); None ở mora khác là nói thầm / ngắt hơi
+    nên tính sai, kể cả khi đó là đa số. Mora thiếu (nói ngắn hơn mẫu) tính là sai.
     Làm tròn kiểu Math.round của JS (.5 lên) chứ không phải round() của Python (.5 về chẵn) để 12.5 → 13 ở cả hai bên."""
     if not ref_hl:
         return 0, []
@@ -210,7 +226,7 @@ def pitch_score(user_hl: Sequence[MoraLevel], ref_hl: Sequence[str]) -> tuple[in
     scored = 0
     for i, r in enumerate(ref_hl):
         u = user_hl[i] if i < len(user_hl) else ""   # thiếu ≠ None: vẫn chấm và tính sai
-        if u is None:
+        if u is None and may_be_silent(moras, i):
             continue
         scored += 1
         if u != r:
@@ -250,7 +266,7 @@ def score(user_contour: Sequence[Any], reading: str, accent_type: int, deadband_
     moras = mora_split(reading)
     ref_hl = reference_hl(len(moras), accent_type)
     user_hl = quantize_hl(user_contour, len(moras), deadband_st)
-    pct, wrong = pitch_score(user_hl, ref_hl)
+    pct, wrong = pitch_score(user_hl, ref_hl, moras)
     total = len(user_contour)
     voiced_ratio = round(len(_voiced(user_contour)) / total, 3) if total else 0.0
     return {

@@ -28,8 +28,6 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.UUID;
-
 /** Lỗi nghiệp vụ ném dưới dạng ResponseStatusException; ApiExceptionHandler đổi thành JSON {status, error, message}. */
 @Service
 
@@ -38,8 +36,9 @@ public class AuthService {
                        RefreshTokenService refreshTokens, LoginAttemptLimiter loginLimiter, RegisterRateLimiter registerLimiter,
                        SettingsService settings, EmailVerificationService verification,
                        com.pbl6.flashcard.service.moderation.ModerationService moderation,
-                       GoogleTokenVerifier googleVerifier) {
+                       GoogleTokenVerifier googleVerifier, PasswordResetService passwordReset) {
         this.googleVerifier = googleVerifier;
+        this.passwordReset = passwordReset;
         this.moderation = moderation;
         this.settings = settings;
         this.verification = verification;
@@ -62,9 +61,12 @@ public class AuthService {
     private final EmailVerificationService verification;
     private final com.pbl6.flashcard.service.moderation.ModerationService moderation;
     private final GoogleTokenVerifier googleVerifier;
+    private final PasswordResetService passwordReset;
 
     public static final String EMAIL_TAKEN = "Email đã được sử dụng!";
     static final String REGISTERED = "Đăng ký tài khoản thành công!";
+    static final String UNVERIFIED_RESET_SENT = "Email này đã được đăng ký nhưng chưa xác thực. Chúng tôi vừa gửi tới hộp thư "
+            + "này liên kết đặt mật khẩu: mở liên kết để đặt mật khẩu mới, tài khoản sẽ được xác thực luôn.";
     static final String REGISTERED_CHECK_MAIL = "Đăng ký tài khoản thành công! Hãy mở liên kết trong email chúng tôi vừa gửi "
             + "(hiệu lực " + EmailVerificationService.TTL.toHours() + " giờ) để xác thực rồi đăng nhập.";
 
@@ -134,8 +136,10 @@ public class AuthService {
         String email = User.normalizeEmail(request.getEmail());
         User stale = userRepository.findByEmail(email).orElse(null);
         if (stale != null) {
-            // Rà soát 27/10: tài khoản đăng ký trước nhưng chưa bao giờ xác thực email (link hết hạn, nhập nhầm...) không được
-            // chặn người thật sự giữ hộp thư: nhận đăng ký mới (mật khẩu, họ tên mới) và gửi lại link; ai bấm link mới là chủ.
+            // Tài khoản chưa bao giờ xác thực email không được chặn người thật sự giữ hộp thư. Gửi link ĐẶT MẬT KHẨU (đặt xong là
+            // xác thực luôn), không phải link xác thực: ai đăng ký trước cũng không giữ được mật khẩu của mình. Ghi đè mật khẩu
+            // bằng mật khẩu mới nhập thì người lạ đăng ký đè lên tài khoản nạn nhân; gửi link xác thực thì nạn nhân bấm link là
+            // xác thực luôn mật khẩu do người lạ đăng ký trước đặt. Chỉ chủ hộp thư đặt được mật khẩu.
             // Chỉ khi tính năng xác thực đang bật (tắt thì tài khoản cũ có thể đang được dùng dù chưa xác thực).
             boolean reclaimable = stale.getRole() == Role.USER && stale.getEmailVerifiedAt() == null
                     && verification.required() && !AccountDeletionService.isDeleted(stale);
@@ -144,14 +148,9 @@ public class AuthService {
                 throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                         "Có quá nhiều tài khoản được tạo từ mạng của bạn. Vui lòng thử lại sau.");
             }
-            stale.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-            stale.setFullName(request.getFullName().trim());
-            stale.setPasswordChangedAt(java.time.Instant.now());
-            userRepository.save(stale);
-            refreshTokens.revokeAll(stale.getId());
             registerLimiter.record(ip);
-            verification.issue(stale);
-            return new RegisterResponse(REGISTERED_CHECK_MAIL, true);
+            passwordReset.requestReset(email, ip);
+            return new RegisterResponse(UNVERIFIED_RESET_SENT, true, true);
         }
 
         User user = new User();
@@ -182,8 +181,8 @@ public class AuthService {
     }
 
     /**
-     * Đăng nhập / đăng ký bằng Google. Email chưa có -> tạo tài khoản USER (đã xác thực sẵn vì Google đã xác thực email).
-     * Gắn với tài khoản cũ theo email.
+     * Đăng nhập / đăng ký bằng Google. Email chưa có -> tạo tài khoản USER không có mật khẩu mặc định
+     * (đã xác thực sẵn vì Google đã xác thực email). Email đã có -> gắn vào tài khoản đó.
      */
     public AuthResponse loginWithGoogle(String credential, String ip) {
         Jwt jwt;
@@ -197,6 +196,10 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Email Google của bạn chưa được xác thực.");
         }
         String email = User.normalizeEmail(jwt.getClaimAsString("email"));
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không lấy được email từ tài khoản Google.");
+        }
+        String picture = sanitizePictureUrl(jwt.getClaimAsString("picture"));
         User user = userRepository.findByEmail(email).orElse(null);
 
         if (user == null) {
@@ -211,9 +214,12 @@ public class AuthService {
             String name = jwt.getClaimAsString("name");
             user = new User();
             user.setEmail(email);
-            // password_hash NOT NULL: đặt mật khẩu ngẫu nhiên không ai biết. Muốn có mật khẩu thì dùng "Quên mật khẩu".
-            user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
-            user.setFullName(name == null || name.isBlank() ? email.substring(0, email.indexOf('@')) : name.trim());
+            // Tài khoản tạo bằng Google mặc định không có mật khẩu (passwordHash = null).
+            user.setPasswordHash(null);
+            int atIdx = email.indexOf('@');
+            String fallbackName = atIdx > 0 ? email.substring(0, atIdx) : email;
+            user.setFullName(name == null || name.isBlank() ? fallbackName : name.trim());
+            user.setAvatarUrl(picture);
             user.setRole(Role.USER);
             user.setJlptLevel("N5");
             user.setIsPremium(false);
@@ -241,16 +247,31 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, reason == null || reason.isBlank()
                     ? "Tài khoản đã bị khoá, vui lòng liên hệ hỗ trợ." : "Tài khoản đã bị khoá: " + reason);
         }
+        boolean dirty = false;
         if (user.getEmailVerifiedAt() == null) {
             // Tài khoản đăng ký bằng mật khẩu nhưng chưa xác thực: người giữ hộp thư thật vừa chứng minh qua Google.
             // Huỷ mật khẩu cũ + mọi phiên: người đăng ký trước có thể là kẻ chiếm email của người khác.
             user.setEmailVerifiedAt(java.time.Instant.now());
-            user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+            user.setPasswordHash(null);
             user.setPasswordChangedAt(java.time.Instant.now());
-            userRepository.save(user);
             refreshTokens.revokeAll(user.getId());
+            dirty = true;
+        }
+        if (picture != null && !picture.equals(user.getAvatarUrl())) {
+            user.setAvatarUrl(picture);
+            dirty = true;
+        }
+        if (dirty) {
+            userRepository.save(user);
         }
         return refreshTokens.issueTokens(user);
+    }
+
+    private static String sanitizePictureUrl(String raw) {
+        if (raw == null) return null;
+        String url = raw.trim();
+        if (!url.startsWith("https://") || url.length() > 512) return null;
+        return url;
     }
 
     /** Hai ràng buộc unique trên email: cột (V1__baseline) và lower(email) (V2). */
@@ -287,10 +308,13 @@ public class AuthService {
      * Mọi token phát hành trước đó (cả refresh token ở thiết bị khác) bị thu hồi; trả cặp token mới để phiên hiện tại dùng tiếp.
      */
     public AuthResponse changePassword(String email, String currentPassword, String newPassword) {
-        // Rỗng / độ dài đã được PasswordChangeRequest kiểm tra ở controller
+        // Độ dài / độ mạnh mật khẩu mới đã được @StrongPassword kiểm tra ở controller
         User user = findUser(email);
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng!");
+        if (user.getPasswordHash() != null) {
+            if (currentPassword == null || currentPassword.isBlank()
+                    || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng!");
+            }
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setPasswordChangedAt(java.time.Instant.now());

@@ -64,3 +64,14 @@ def test_docx_heading_levels():
     assert result.blocks[2].heading == 2
     assert "heading" in result.blocks[0].to_dict()
     assert result.to_dict()["blocks"][1]["heading"] is None
+
+
+def test_docx_that_unpacks_too_large_is_rejected_before_parsing(monkeypatch):
+    import pytest
+    from app.extract.readers import ReaderError
+    from app.extract.readers import docx_reader
+
+    data = _build_docx()
+    monkeypatch.setattr(docx_reader, "MAX_UNPACKED_BYTES", 1024)
+    with pytest.raises(ReaderError, match="quá lớn"):
+        read_docx(data)

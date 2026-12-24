@@ -2,7 +2,8 @@ import React, { useState, useMemo } from "react";
 import { useSearchParams, useLocation } from "react-router-dom";
 import { parseCreatedDeckIds, prioritizeCreatedDecks } from "@/features/decks/deckCreationFeedback";
 import { CreatedDeckNotice } from "@/features/decks/components/CreatedDeckNotice";
-import { fetchDecks, deleteDeck, moveDeckToFolder } from "@/services/deckService";
+import { deleteDeck, moveDeckToFolder } from "@/services/deckService";
+import { useFolderDecks } from "@/features/folders/useFolderDecks";
 import {
   fetchFolders,
   fetchFolder,
@@ -69,12 +70,9 @@ export const FoldersPage: React.FC = () => {
     [foreignId, refreshIndex]
   );
 
-  // Thư mục của mình: tải mọi bộ thẻ cá nhân 1 lần (đủ để đếm cho cả thư mục con).
+  // Thư mục của mình: dùng danh sách bộ thẻ cá nhân shell đã tải (đủ để đếm cho cả thư mục con).
   // Thư mục được chia sẻ: server trả bộ thẻ của cả cây con (để đếm số liệu thư mục con).
-  const { data: allDecksData, loading: decksLoading, error: decksError } = useAsync(
-    () => fetchDecks(foreignId || null),
-    [foreignId, refreshIndex]
-  );
+  const { decks: allDecksData, loading: decksLoading, error: decksError } = useFolderDecks(foreignId || null, tree, false, refreshIndex);
 
   // Trạng thái modal
   const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);

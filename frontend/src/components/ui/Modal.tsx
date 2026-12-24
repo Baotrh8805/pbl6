@@ -90,7 +90,7 @@ export const Modal: React.FC<ModalProps> = ({
       {/* Đóng thì gỡ nội dung (không gỡ <dialog>) để state của form con reset như trước. */}
       {isOpen && (
         <div className="flex flex-col max-h-[90vh]">
-          <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-surface-container-high/60 bg-surface-container-low/50 shrink-0">
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-surface-container-high/60 bg-surface-container-low/50 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               {icon && (
                 <span aria-hidden="true" className="material-symbols-outlined text-primary text-[22px] shrink-0">
@@ -116,10 +116,10 @@ export const Modal: React.FC<ModalProps> = ({
             </button>
           </div>
 
-          <div className={`overflow-y-auto ${bare ? "" : "p-6"}`}>{children}</div>
+          <div className={`overflow-y-auto ${bare ? "" : "p-4 sm:p-6"}`}>{children}</div>
 
           {footer && (
-            <div className="px-6 py-3 border-t border-surface-container-high/60 bg-surface-container-low/50 flex items-center justify-end gap-2 shrink-0">
+            <div className="px-4 sm:px-6 py-3 border-t border-surface-container-high/60 bg-surface-container-low/50 flex items-center justify-end gap-2 shrink-0">
               {footer}
             </div>
           )}

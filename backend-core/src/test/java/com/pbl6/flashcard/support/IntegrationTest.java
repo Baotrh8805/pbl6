@@ -84,6 +84,13 @@ public abstract class IntegrationTest {
         return json.readTree(res).get("accessToken").asText();
     }
 
+    /** Bật Premium (không hạn) thẳng trong DB cho tính năng chỉ dành cho Premium (gom bổ khuyết theo cấp / loại / chữ Hán, tạo lớp). */
+    protected void makePremium(String email) {
+        com.pbl6.flashcard.model.User u = userRepository.findByEmail(email).orElseThrow();
+        u.setIsPremium(true);
+        userRepository.save(u);
+    }
+
     protected Long userId(String email) {
         return userRepository.findByEmail(email).orElseThrow().getId();
     }

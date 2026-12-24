@@ -34,7 +34,7 @@ export const deleteOrLeaveCustomQuiz = async (quizId: string): Promise<void> => 
 };
 
 export const fetchMultiDeckCapabilities = async (sourceDeckIds: string[]): Promise<MultiDeckCapabilities> => {
-    const raw = (await apiClient.post(`${BASE}/capabilities`, { sourceDeckIds })).data as Partial<MultiDeckCapabilities> | null;
+    const raw = (await apiClient.post(`${BASE}/capabilities`, { sourceDeckIds }, { skipDataChanged: true })).data as Partial<MultiDeckCapabilities> | null;
     const caps = parseCapabilities(raw?.capabilities) ?? {
         meaning: 0,
         kanjiLookalike: 0,

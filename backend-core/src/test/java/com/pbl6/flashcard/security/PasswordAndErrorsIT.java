@@ -54,7 +54,8 @@ class PasswordAndErrorsIT extends IntegrationTest {
     void missing_current_password_is_a_clear_400() throws Exception {
         call(put("/api/auth/password"), newUser(), Map.of("newPassword", "Secret456!"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("currentPassword: Mật khẩu hiện tại không được để trống"));
+                // currentPassword được để trống ở DTO cho tài khoản Google chưa có mật khẩu; AuthService từ chối khi đã có mật khẩu
+                .andExpect(jsonPath("$.message").value("Mật khẩu hiện tại không đúng!"));
     }
 
     @Test

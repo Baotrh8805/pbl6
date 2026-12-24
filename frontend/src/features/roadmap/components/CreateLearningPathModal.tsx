@@ -1,5 +1,5 @@
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DocumentExtractionProgress } from "@/features/extraction/components/DocumentExtractionProgress";
 import { Modal } from "@/components/ui/Modal";
@@ -367,6 +367,14 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
 }) => {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
+  // Body chỉ mount khi modal mở: đóng modal thì vòng chờ OCR dừng, không gọi tiếp /extractions/{id}
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Step 1 vs Step 2
   const [step, setStep] = useState<1 | 2>(1);
@@ -523,6 +531,7 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
       let currentJob = job;
       while (currentJob.status === "QUEUED" || currentJob.status === "RUNNING") {
         await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (!mounted.current) return;
         currentJob = await fetchExtraction(currentJob.id);
         if (currentJob.stage) {
           setOcrStage(currentJob.stage);
@@ -553,7 +562,7 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
       initializeDesign(rawItems, currentJob.stats);
     } catch (err: any) {
       console.error("Lỗi phân tích tài liệu:", err);
-      setError(extractErrorMessage(err) || err.message || "Không thể phân tích tài liệu.");
+      setError(extractErrorMessage(err));
     } finally {
       setIsAnalyzing(false);
     }
@@ -678,7 +687,7 @@ const CreateLearningPathModalBody: React.FC<CreateLearningPathModalProps> = ({
       navigate(`/roadmap/${encodeURIComponent(path.id)}`);
     } catch (err: any) {
       console.error("Lỗi khi tạo lộ trình:", err);
-      setError(extractErrorMessage(err) || err.message || "Không thể tạo lộ trình. Vui lòng thử lại.");
+      setError(extractErrorMessage(err));
       setSaving(false);
     }
   };
@@ -1518,8 +1527,8 @@ const PreviewCurriculumDeckModal: React.FC<PreviewCurriculumDeckModalProps> = ({
         </div>
 
         {/* Bảng danh sách từ vựng */}
-        <div className="max-h-[440px] overflow-y-auto pr-1 space-y-2 border border-slate-200 rounded-xl p-2.5 bg-slate-50/50">
-          <div className="grid grid-cols-12 gap-2 px-2 py-1 font-bold text-slate-500 text-[11px]">
+        <div className="max-h-[440px] overflow-y-auto overflow-x-auto pr-1 space-y-2 border border-slate-200 rounded-xl p-2.5 bg-slate-50/50">
+          <div className="grid grid-cols-12 gap-2 px-2 py-1 font-bold text-slate-500 text-[11px] min-w-[720px]">
             <span className="col-span-1 text-center">STT</span>
             <span className="col-span-2">Từ vựng (Kanji)</span>
             <span className="col-span-2">Cách đọc</span>
@@ -1532,7 +1541,7 @@ const PreviewCurriculumDeckModal: React.FC<PreviewCurriculumDeckModalProps> = ({
           {currentChapter.cards.map((c, idx) => (
             <div
               key={idx}
-              className="grid grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-lg border border-slate-200/80 shadow-2xs hover:border-slate-300 transition-colors"
+              className="grid grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-lg border border-slate-200/80 shadow-2xs hover:border-slate-300 transition-colors min-w-[720px]"
             >
               <span className="col-span-1 text-center font-bold text-slate-400 text-xs">{idx + 1}</span>
 

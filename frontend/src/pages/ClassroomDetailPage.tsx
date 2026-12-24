@@ -1,5 +1,5 @@
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
@@ -21,7 +21,7 @@ import {
     fetchQuizSubmissions,
     fetchClassroomLeaderboard,
 } from "@/services/classroomService";
-import { fetchDecks } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import type {
     Classroom,
     ClassroomLesson,
@@ -31,7 +31,7 @@ import type {
     QuizStudentSubmission,
     LeaderboardMember,
 } from "@/types/classroom.types";
-import type { Deck } from "@/types/api.types";
+import { extractErrorMessage } from "@/services/apiClient";
 
 export const ClassroomDetailPage: React.FC = () => {
     const { id = "" } = useParams();
@@ -65,7 +65,8 @@ export const ClassroomDetailPage: React.FC = () => {
     const [newLessonHasQuiz, setNewLessonHasQuiz] = useState(false);
     const [newLessonQuizDuration, setNewLessonQuizDuration] = useState(15);
     const [newLessonDeckIds, setNewLessonDeckIds] = useState<string[]>([]);
-    const [myDecks, setMyDecks] = useState<Deck[]>([]);
+    // Bộ thẻ của giáo viên (để gắn vào buổi học / quiz) lấy từ shell, không gọi lại /decks
+    const { decks: myDecks } = useShell();
     const [savingLesson, setSavingLesson] = useState(false);
 
     // Modal Xem học viên nộp bài / hoàn thành của từng buổi
@@ -103,18 +104,14 @@ export const ClassroomDetailPage: React.FC = () => {
 
         try {
             if (data.isOwner) {
-                const [pending, approved, quizList, decks] = await Promise.all([
+                const [pending, approved, quizList] = await Promise.all([
                     fetchPendingMembers(classroomId).catch(() => []),
                     fetchApprovedMembers(classroomId).catch(() => []),
                     fetchClassroomQuizzes(classroomId).catch(() => []),
-                    fetchDecks().catch(() => []),
                 ]);
                 setPendingMembers(pending);
                 setApprovedMembers(approved);
                 setQuizzes(quizList);
-                if (decks && decks.length > 0) {
-                    setMyDecks(decks);
-                }
             } else {
                 const [approved, quizList] = await Promise.all([
                     fetchApprovedMembers(classroomId).catch(() => []),
@@ -137,7 +134,7 @@ export const ClassroomDetailPage: React.FC = () => {
             await applyClassroomData(data);
         } catch (err: any) {
             console.error("[ClassroomDetail] Lỗi tải chi tiết lớp học:", err);
-            setError(err.response?.data?.message || err.message || "Không thể tải thông tin lớp học.");
+            setError(extractErrorMessage(err));
         } finally {
             setLoading(false);
         }
@@ -154,7 +151,7 @@ export const ClassroomDetailPage: React.FC = () => {
             .catch((err: any) => {
                 if (!active) return;
                 console.error("[ClassroomDetail] Lỗi tải chi tiết lớp học:", err);
-                setError(err.response?.data?.message || err.message || "Không thể tải thông tin lớp học.");
+                setError(extractErrorMessage(err));
             })
             .finally(() => {
                 if (active) setLoading(false);
@@ -163,16 +160,6 @@ export const ClassroomDetailPage: React.FC = () => {
             active = false;
         };
     }, [classroomId, applyClassroomData]);
-
-    const myDecksCount = myDecks.length;
-    // Khi giáo viên mở modal thêm buổi học hoặc tạo quiz, nạp danh sách bộ thẻ của giáo viên
-    useEffect(() => {
-        if ((addLessonModalOpen || createQuizModalOpen) && myDecksCount === 0) {
-            void fetchDecks()
-                .then((d) => setMyDecks(d || []))
-                .catch(() => {});
-        }
-    }, [addLessonModalOpen, createQuizModalOpen, myDecksCount]);
 
     const [loadedLeaderboardFor, setLoadedLeaderboardFor] = useState<string | null>(null);
     const lbKey = activeTab === "leaderboard" && classroomId ? String(classroomId) : null;
@@ -232,7 +219,7 @@ export const ClassroomDetailPage: React.FC = () => {
             setActionMsg("Đã cập nhật cài đặt lớp học thành công!");
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Không thể lưu cài đặt");
+            alert(extractErrorMessage(err));
         } finally {
             setSavingSettings(false);
         }
@@ -259,23 +246,26 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Không thể thêm buổi học");
+            alert(extractErrorMessage(err));
         } finally {
             setSavingLesson(false);
         }
     };
 
+    // Mở buổi khác trong lúc buổi trước còn đang tải: bỏ response cũ, không để nó ghi đè danh sách / tắt spinner sớm
+    const submissionsRequest = useRef(0);
     const handleOpenSubmissions = async (lesson: ClassroomLesson) => {
+        const request = ++submissionsRequest.current;
         setSubmissionLesson(lesson);
+        setSubmissions([]);
         setLoadingSubmissions(true);
         try {
             const data = await fetchLessonSubmissions(classroomId, lesson.id);
-            setSubmissions(data || []);
+            if (request === submissionsRequest.current) setSubmissions(data || []);
         } catch (err: any) {
             console.warn("Lỗi nạp submissions:", err);
-            setSubmissions([]);
         } finally {
-            setLoadingSubmissions(false);
+            if (request === submissionsRequest.current) setLoadingSubmissions(false);
         }
     };
 
@@ -310,23 +300,25 @@ export const ClassroomDetailPage: React.FC = () => {
             setActionMsg("Đã xóa bài kiểm tra!");
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.response?.data?.message || err.message || "Không thể xóa bài kiểm tra");
+            alert(extractErrorMessage(err));
         }
     };
 
     // Mở modal xem danh sách học sinh nộp bài thi (Giáo viên)
+    const quizSubmissionsRequest = useRef(0);
     const handleOpenQuizSubmissions = async (quiz: ClassroomQuiz) => {
+        const request = ++quizSubmissionsRequest.current;
         setViewingQuiz(quiz);
         setQuizSubmissionsModalOpen(true);
+        setQuizSubmissions([]);
         setLoadingQuizSubmissions(true);
         try {
             const data = await fetchQuizSubmissions(classroomId, quiz.id);
-            setQuizSubmissions(data || []);
+            if (request === quizSubmissionsRequest.current) setQuizSubmissions(data || []);
         } catch (err: any) {
             console.warn("Lỗi nạp danh sách nộp bài quiz:", err);
-            setQuizSubmissions([]);
         } finally {
-            setLoadingQuizSubmissions(false);
+            if (request === quizSubmissionsRequest.current) setLoadingQuizSubmissions(false);
         }
     };
 
@@ -337,7 +329,7 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Lỗi duyệt học viên");
+            alert(extractErrorMessage(err));
         }
     };
 
@@ -348,7 +340,7 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Lỗi từ chối");
+            alert(extractErrorMessage(err));
         }
     };
 
@@ -360,7 +352,7 @@ export const ClassroomDetailPage: React.FC = () => {
             void loadClassroom();
             setTimeout(() => setActionMsg(null), 3000);
         } catch (err: any) {
-            alert(err.message || "Lỗi xóa học viên");
+            alert(extractErrorMessage(err));
         }
     };
 
@@ -547,11 +539,11 @@ export const ClassroomDetailPage: React.FC = () => {
             )}
 
             {/* Tabs */}
-            <div className="flex items-center gap-2 border-b border-slate-200">
+            <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto scrollbar-none">
                 <button
                     type="button"
                     onClick={() => setActiveTab("lessons")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "lessons"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"
@@ -564,7 +556,7 @@ export const ClassroomDetailPage: React.FC = () => {
                 <button
                     type="button"
                     onClick={() => setActiveTab("members")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "members"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"
@@ -582,7 +574,7 @@ export const ClassroomDetailPage: React.FC = () => {
                 <button
                     type="button"
                     onClick={() => setActiveTab("leaderboard")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "leaderboard"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"
@@ -595,7 +587,7 @@ export const ClassroomDetailPage: React.FC = () => {
                 <button
                     type="button"
                     onClick={() => setActiveTab("announcements")}
-                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+                    className={`py-3 px-4 font-semibold text-xs border-b-2 transition-all flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                         activeTab === "announcements"
                             ? "border-blue-600 text-blue-600"
                             : "border-transparent text-slate-500 hover:text-slate-800"

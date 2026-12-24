@@ -1,15 +1,15 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useAsync } from "@/lib/useAsync";
-import { fetchDecks } from "@/services/deckService";
 import { fetchFolders } from "@/services/folderService";
 import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
-import { fetchFolderDecks } from "@/features/folders/folderDecks";
+import { useFolderDecks } from "@/features/folders/useFolderDecks";
 import { fieldClass } from "@/components/ui/formStyles";
-import type { Deck } from "@/types/api.types";
+import type { Deck, FolderNode } from "@/types/api.types";
 import { filterExistingDecks, retainVisibleDeckSelection, toggleVisibleDeckSelection } from "../existingDeckSearch";
 
 const PAGE_SIZE = 6;
 const EMPTY_DECKS: Deck[] = [];
+const EMPTY_FOLDERS: FolderNode[] = [];
 
 export const ExistingDeckSourcePicker = ({ mode, onChange }: { mode: "folder" | "decks"; onChange: (decks: Deck[]) => void }) => {
   const [folderId, setFolderId] = useState("");
@@ -20,15 +20,8 @@ export const ExistingDeckSourcePicker = ({ mode, onChange }: { mode: "folder" | 
 
   const folders = useAsync(fetchFolders, []);
   const waitingForFolders = mode === "folder" && folders.loading;
-  const source = useAsync(
-    () => mode === "decks"
-      ? fetchDecks()
-      : folderId && !waitingForFolders
-        ? fetchFolderDecks(folderId, folders.data ?? [])
-        : Promise.resolve(EMPTY_DECKS),
-    [mode, folderId, waitingForFolders]
-  );
-  const decks = source.data ?? EMPTY_DECKS;
+  const source = useFolderDecks(mode === "decks" ? null : folderId, folders.data ?? EMPTY_FOLDERS, waitingForFolders);
+  const decks = source.decks ?? EMPTY_DECKS;
   const visible = useMemo(() => filterExistingDecks(decks, query), [decks, query]);
   const selected = useMemo(
     () => visible.filter((deck) => (selectedIds ? selectedIds.has(deck.id) : mode === "folder")),

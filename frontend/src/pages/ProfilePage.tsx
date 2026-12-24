@@ -26,6 +26,7 @@ export const ProfilePage: React.FC = () => {
             <ProfileHero
                 displayName={displayName}
                 email={userProfile?.email ?? userEmail ?? ""}
+                avatarUrl={userProfile?.avatarUrl}
                 currentLevel={currentLevel}
                 metrics={metrics}
                 statsLoading={statsLoading}

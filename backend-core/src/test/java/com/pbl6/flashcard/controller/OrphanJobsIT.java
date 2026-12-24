@@ -86,6 +86,8 @@ class OrphanJobsIT extends IntegrationTest {
             assertEquals("DONE", jobStatus(done), "job đã xong không bị đụng");
             assertEquals("Máy chủ đã khởi động lại trong lúc xử lý. Hãy chạy lại.",
                     jdbc.queryForObject("SELECT error_message FROM extraction_jobs WHERE id = ?", String.class, mine));
+            // Lỗi do máy chủ: không tính vào hạn mức 24 giờ (và vì thế xoá được ngay)
+            assertEquals("SYSTEM", jdbc.queryForObject("SELECT failure_kind FROM extraction_jobs WHERE id = ?", String.class, mine));
 
             learningPaths.failOrphans();
             assertEquals("FAILED", pathStatus(pMine));

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { useShell } from "@/components/layout/shellContext";
@@ -77,11 +78,7 @@ export const KanjiDiagramPage: React.FC = () => {
   const [addWord, setAddWord] = useState<HanVietWordNode | null>(null);
 
   // gợi ý âm Hán-Việt khi gõ chữ Latinh (debounce 200 ms); gõ chữ Hán thì không gợi ý
-  const [debounced, setDebounced] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(input.trim()), 200);
-    return () => clearTimeout(t);
-  }, [input]);
+  const debounced = useDebouncedValue(input.trim(), 200);
   const wantSuggest = debounced.length >= 1 && debounced.length <= 12 && !hasCjkIdeograph(debounced) && /^[\p{L}\s]+$/u.test(debounced);
   const suggestRes = useAsync(() => (wantSuggest ? suggestHanViet(debounced, 8) : Promise.resolve([])), [wantSuggest ? debounced : ""]);
   const suggestions = suggestRes.data ?? [];

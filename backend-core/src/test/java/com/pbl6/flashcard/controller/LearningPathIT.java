@@ -136,14 +136,23 @@ class LearningPathIT extends IntegrationTest {
                 List.of(), 1, null, null, false, chapter);
     }
 
-    /** Chương 1: 12 từ chọn + 1 từ suspect; chương 2: 7 từ + 1 ngữ pháp. */
+    /** Từ OCR nghi ngờ, không rõ cấp (trọng số 1.2): bóc tách vẫn chọn sẵn. */
+    private static AiDtos.Item suspectUnknownLevel(int pos, String term, Integer chapter) {
+        return new AiDtos.Item("vocab", pos, term, term, null, null, null, "名詞", "en", "vi", null, 1.0,
+                List.of(), 1, null, null, true, chapter);
+    }
+
+    /**
+     * Chương 1: 12 từ + 1 mẫu ngữ pháp (bóc tách bỏ ngữ pháp -> 12 thẻ); chương 2: 7 từ + 1 từ suspect không rõ cấp (vẫn chọn sẵn
+     * -> 8 thẻ). Tổng 20 thẻ, trọng số 20.2 (thẻ cuối 1.2), 21 item ai-service trả về.
+     */
     private static List<AiDtos.Item> chapterItems() {
         List<AiDtos.Item> out = new ArrayList<>();
         int pos = 0;
         for (int i = 0; i < 12; i++) out.add(vocab(++pos, "語" + pos, 1, false));
-        out.add(vocab(++pos, "疑" + pos, 1, true));
+        out.add(grammar(++pos, "〜ます", 1));
         for (int i = 0; i < 7; i++) out.add(vocab(++pos, "語" + pos, 2, false));
-        out.add(grammar(++pos, "〜ます", 2));
+        out.add(suspectUnknownLevel(++pos, "疑" + pos, 2));
         return out;
     }
 
@@ -152,7 +161,10 @@ class LearningPathIT extends IntegrationTest {
     }
 
     @BeforeEach
-    void stubAi() {
+    void stubAi() throws InterruptedException {
+        // Job nền của test trước còn gọi mock lúc reset -> ai.analyze trả null, job FAILED (chập chờn khi chạy cả bộ)
+        java.util.concurrent.ThreadPoolExecutor pool = extractionExecutor.getThreadPoolExecutor();
+        for (int i = 0; i < 200 && (pool.getActiveCount() > 0 || !pool.getQueue().isEmpty()); i++) Thread.sleep(50);
         Mockito.reset(ai);
         Mockito.when(ai.extractText(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
             byte[] data = inv.getArgument(0);
@@ -162,8 +174,8 @@ class LearningPathIT extends IntegrationTest {
         });
         stubAnalyze(chapterItems(), Map.of("vocab", 20, "grammar", 1, "chaptersDetected", true,
                 "chapters", List.of(
-                        Map.of("index", 1, "title", "第1課 あいさつ", "vocab", 13, "grammar", 0),
-                        Map.of("index", 2, "title", "第2課 かいもの", "vocab", 7, "grammar", 1))));
+                        Map.of("index", 1, "title", "第1課 あいさつ", "vocab", 12, "grammar", 1),
+                        Map.of("index", 2, "title", "第2課 かいもの", "vocab", 8, "grammar", 0))));
         Mockito.when(ai.enrich(any())).thenReturn(new AiDtos.EnrichResult(true, List.of(), null));
     }
 
@@ -219,12 +231,12 @@ class LearningPathIT extends IntegrationTest {
         JsonNode c2 = chapters.get(1);
         assertEquals("第1課 あいさつ", c1.get("title").asText());
         assertEquals("第2課 かいもの", c2.get("title").asText());
-        assertEquals(12, c1.get("cardCount").asInt()); // từ suspect bị bỏ chọn -> không đếm
+        assertEquals(12, c1.get("cardCount").asInt()); // mẫu ngữ pháp không được lưu -> không đếm
         assertEquals(12, c1.get("vocabCount").asInt());
         assertEquals(0, c1.get("grammarCount").asInt());
-        assertEquals(8, c2.get("cardCount").asInt());
-        assertEquals(7, c2.get("vocabCount").asInt());
-        assertEquals(1, c2.get("grammarCount").asInt());
+        assertEquals(8, c2.get("cardCount").asInt()); // từ suspect vẫn được chọn sẵn -> có đếm
+        assertEquals(8, c2.get("vocabCount").asInt());
+        assertEquals(0, c2.get("grammarCount").asInt());
         // LP-01: bản xem trước = lịch sau kích hoạt (plan 2.0, IT-01): 20 thẻ / 10 ngày -> {3, 2, 2, 2, 3, 2, 2, 2, 2},
         // chương 1 ngày 1–5, chương 2 ngày 6–9 (ngày 10 thành ngày ôn)
         assertEquals(1, c1.get("dayFrom").asInt());
@@ -319,14 +331,16 @@ class LearningPathIT extends IntegrationTest {
     @Test
     void fallback_splits_only_selected_items_so_titles_match_ranges() throws Exception {
         List<AiDtos.Item> six = new ArrayList<>();
-        for (int i = 1; i <= 6; i++) six.add(vocab(i, "語" + i, null, i <= 2)); // 2 item đầu suspect -> bỏ chọn
+        for (int i = 1; i <= 6; i++) six.add(vocab(i, "語" + i, null, false));
         stubAnalyze(six, Map.of("vocab", 6, "grammar", 0, "chaptersDetected", false));
         String token = newUser();
 
         String id = read(postPath(token, TEXT, "20", null).andExpect(status().isAccepted())).get("id").asText();
         JsonNode draft = awaitDraft(token, id);
         assertEquals("DRAFT", draft.get("status").asText(), draft.toString());
-        JsonNode chapters = draft.get("chapters");
+        // Bóc tách chọn sẵn mọi item: người dùng bỏ chọn 2 item đầu -> bản nháp chia lại chỉ theo item còn chọn
+        call(patch(BASE + id + "/items"), token, unselect(pathItems(token, id).subList(0, 2))).andExpect(status().isOk());
+        JsonNode chapters = read(call(get(BASE + id), token, null).andExpect(status().isOk())).get("chapters");
         assertEquals(3, chapters.size()); // 4 item chọn, k = min(3, 4)
         int[] cards = {2, 1, 1};
         for (int i = 0; i < 3; i++) {
@@ -343,7 +357,7 @@ class LearningPathIT extends IntegrationTest {
     }
 
     @Test
-    void fallback_with_no_selected_items_keeps_one_chapter_draft() throws Exception {
+    void fallback_with_no_selected_items_keeps_day_chapters_draft() throws Exception {
         List<AiDtos.Item> two = List.of(vocab(1, "疑1", null, true), vocab(2, "疑2", null, true));
         stubAnalyze(two, Map.of("vocab", 2, "grammar", 0, "chaptersDetected", false));
         String token = newUser();
@@ -351,9 +365,31 @@ class LearningPathIT extends IntegrationTest {
         String id = read(postPath(token, TEXT, "5", null).andExpect(status().isAccepted())).get("id").asText();
         JsonNode draft = awaitDraft(token, id);
         assertEquals("DRAFT", draft.get("status").asText(), draft.toString());
-        assertEquals(1, draft.get("chapters").size());
-        assertEquals("Ngày 1", draft.get("chapters").get(0).get("title").asText());
-        assertEquals(0, draft.get("chapters").get(0).get("cardCount").asInt());
+        assertEquals(List.of("Ngày 1", "Ngày 2"), chapterTitles(draft), "item suspect vẫn được chọn sẵn");
+        List<String> ids = new ArrayList<>();
+        draft.get("chapters").forEach(c -> ids.add(c.get("id").asText()));
+        // Bỏ chọn hết: không có lịch để chia nên bản nháp giữ nguyên các chương (cùng id), mỗi chương 0 thẻ
+        call(patch(BASE + id + "/items"), token, unselect(pathItems(token, id))).andExpect(status().isOk());
+        JsonNode after = read(call(get(BASE + id), token, null).andExpect(status().isOk()));
+        assertEquals("DRAFT", after.get("status").asText());
+        List<String> afterIds = new ArrayList<>();
+        after.get("chapters").forEach(c -> afterIds.add(c.get("id").asText()));
+        assertEquals(ids, afterIds);
+        for (JsonNode c : after.get("chapters")) assertEquals(0, c.get("cardCount").asInt());
+    }
+
+    /** Mọi item của bản nháp, theo chương rồi vị trí tài liệu. */
+    private List<JsonNode> pathItems(String token, String id) throws Exception {
+        List<JsonNode> out = new ArrayList<>();
+        for (JsonNode c : read(call(get(BASE + id), token, null).andExpect(status().isOk())).get("chapters")) {
+            read(call(get(BASE + id + "/chapters/" + c.get("id").asText() + "/items"), token, null).andExpect(status().isOk()))
+                    .forEach(out::add);
+        }
+        return out;
+    }
+
+    private static List<Map<String, Object>> unselect(List<JsonNode> items) {
+        return items.stream().map(i -> Map.<String, Object>of("id", i.get("id").asText(), "selected", false)).toList();
     }
 
     /** Dải ngày của chương dạng "3" / "3–4" (cùng cách viết với tên chương tự sinh). */
@@ -411,8 +447,8 @@ class LearningPathIT extends IntegrationTest {
         for (int ch = 1; ch <= 3; ch++) {
             for (int i = 0; i < sizes[ch - 1]; i++) list.add(vocab(++pos, "語" + pos, ch, false));
         }
-        list.add(grammar(++pos, "〜ます", 3)); // trọng số 1.2: bản nháp và kích hoạt phải cùng trọng số
-        stubAnalyze(list, Map.of("vocab", 20, "grammar", 1, "chaptersDetected", true, "chapters", List.of(
+        list.add(suspectUnknownLevel(++pos, "疑" + pos, 3)); // trọng số 1.2: bản nháp và kích hoạt phải cùng trọng số
+        stubAnalyze(list, Map.of("vocab", 21, "grammar", 0, "chaptersDetected", true, "chapters", List.of(
                 Map.of("index", 1, "title", "Bài 1"), Map.of("index", 2, "title", "Bài 2"), Map.of("index", 3, "title", "Bài 3"))));
         String token = newUser();
         for (String days : new String[]{"120", "12"}) {
@@ -1176,12 +1212,12 @@ class LearningPathIT extends IntegrationTest {
 
     @Test
     void draft_edit_then_activate() throws Exception {
-        // Chương 2: mẫu ngữ pháp đứng TRƯỚC từ vựng trong tài liệu -> bộ thẻ vẫn vocab trước, grammar sau
+        // Chương 1: mẫu ngữ pháp bị bỏ khi bóc tách; chương 2: từ suspect không rõ cấp đứng TRƯỚC 7 từ trong tài liệu
         List<AiDtos.Item> list = new ArrayList<>();
         int pos = 0;
         for (int i = 0; i < 12; i++) list.add(vocab(++pos, "語" + pos, 1, false));
-        list.add(vocab(++pos, "疑" + pos, 1, true));
-        list.add(grammar(++pos, "〜ます", 2));
+        list.add(grammar(++pos, "〜ます", 1));
+        list.add(suspectUnknownLevel(++pos, "疑" + pos, 2));
         for (int i = 0; i < 7; i++) list.add(vocab(++pos, "語" + pos, 2, false));
         stubAnalyze(list, Map.of("vocab", 20, "grammar", 1, "chaptersDetected", true, "chapters", List.of(
                 Map.of("index", 1, "title", "第1課 あいさつ"), Map.of("index", 2, "title", "第2課 かいもの"))));
@@ -1192,16 +1228,16 @@ class LearningPathIT extends IntegrationTest {
         String c1 = draft.get("chapters").get(0).get("id").asText();
         String c2 = draft.get("chapters").get(1).get("id").asText();
 
-        // Thẻ của chương 1 (cả item bỏ chọn), theo vị trí tài liệu
+        // Thẻ của chương 1, theo vị trí tài liệu: không có mẫu ngữ pháp, mọi item chọn sẵn
         JsonNode items1 = read(call(get(BASE + id + "/chapters/" + c1 + "/items"), token, null).andExpect(status().isOk()));
-        assertEquals(13, items1.size());
+        assertEquals(12, items1.size());
         assertEquals("語1", items1.get(0).get("term").asText());
-        assertFalse(items1.get(12).get("selected").asBoolean());
+        for (JsonNode i : items1) assertTrue(i.get("selected").asBoolean());
 
         // Bỏ chọn 語1 -> chương 1 còn 11 thẻ
         JsonNode all = read(call(patch(BASE + id + "/items"), token,
                 List.of(Map.of("id", items1.get(0).get("id").asText(), "selected", false))).andExpect(status().isOk()));
-        assertEquals(21, all.size());
+        assertEquals(20, all.size());
         JsonNode after = read(call(get(BASE + id), token, null).andExpect(status().isOk()));
         assertEquals(11, after.get("chapters").get(0).get("cardCount").asInt());
 
@@ -1252,12 +1288,12 @@ class LearningPathIT extends IntegrationTest {
         assertEquals("語2", deck1.get("cards").get(0).get("term").asText());
         JsonNode cards2 = deck2.get("cards");
         assertEquals(8, cards2.size());
-        for (int i = 0; i < 7; i++) {
-            assertEquals("語" + (15 + i), cards2.get(i).get("term").asText());
+        assertEquals("疑14", cards2.get(0).get("term").asText()); // từ suspect vẫn thành thẻ, theo vị trí tài liệu
+        assertEquals("vocab", cards2.get(0).get("kind").asText());
+        for (int i = 1; i < 8; i++) {
+            assertEquals("語" + (14 + i), cards2.get(i).get("term").asText());
             assertEquals("vocab", cards2.get(i).get("kind").asText());
         }
-        assertEquals("〜ます", cards2.get(7).get("term").asText());
-        assertEquals("grammar", cards2.get(7).get("kind").asText());
 
         // Job ghi nhận bộ thẻ đã tạo
         JsonNode job = read(call(get("/api/extractions/" + jobId), token, null).andExpect(status().isOk()));
@@ -1414,8 +1450,8 @@ class LearningPathIT extends IntegrationTest {
         assertEquals(1, ch.get(0).get("position").asInt());
         assertEquals(1, ch.get(0).get("dayFrom").asInt());
         assertEquals(3, ch.get(0).get("dayTo").asInt());
-        // item của chương bị bỏ vẫn gắn vào chương còn lại
-        assertEquals(21, read(call(get(BASE + id + "/chapters/" + c2 + "/items"), token, null)
+        // item của chương bị bỏ vẫn gắn vào chương còn lại (20 từ vựng; mẫu ngữ pháp không được lưu)
+        assertEquals(20, read(call(get(BASE + id + "/chapters/" + c2 + "/items"), token, null)
                 .andExpect(status().isOk())).size());
 
         // Không còn thẻ chọn nào -> 400
@@ -1582,8 +1618,8 @@ class LearningPathIT extends IntegrationTest {
         JsonNode job = read(call(get("/api/extractions/" + jobId), token, null).andExpect(status().isOk()));
         assertEquals("DONE", job.get("status").asText());
 
-        // LP-6: job DONE còn item nhưng dựng nháp lỗi -> "Chạy lại" vẫn đi qua ANALYZE trên job DONE: item cũ bị thay (21, không
-        // nhân đôi), không tạo job mới; stats hợp lệ thì bản nháp dựng được
+        // LP-6: job DONE còn item nhưng dựng nháp lỗi -> "Chạy lại" vẫn đi qua ANALYZE trên job DONE: item cũ bị thay (20 từ vựng,
+        // không nhân đôi), không tạo job mới; stats hợp lệ thì bản nháp dựng được
         int jobsBefore = jobCount(uid);
         stubAi();
         assertEquals("PROCESSING", read(call(post(BASE + id + "/retry"), token, null).andExpect(status().isAccepted()))
@@ -1593,7 +1629,7 @@ class LearningPathIT extends IntegrationTest {
         assertEquals(2, draft.get("chapters").size());
         assertEquals(12, draft.get("chapters").get(0).get("cardCount").asInt());
         assertEquals(8, draft.get("chapters").get(1).get("cardCount").asInt());
-        assertEquals(Integer.valueOf(21), jdbc.queryForObject("SELECT count(*) FROM extraction_items WHERE job_id = ?",
+        assertEquals(Integer.valueOf(20), jdbc.queryForObject("SELECT count(*) FROM extraction_items WHERE job_id = ?",
                 Integer.class, UUID.fromString(jobId)));
         assertEquals(jobsBefore, jobCount(uid), "chạy lại không tạo job mới");
     }
@@ -1694,8 +1730,8 @@ class LearningPathIT extends IntegrationTest {
         assertEquals("locked", ch.get(1).get("state").asText());
         assertEquals(0, ch.get(0).get("learned").asInt());
         assertEquals(0, ch.get(0).get("mastered").asInt());
-        assertEquals(7, ch.get(1).get("vocabCount").asInt());
-        assertEquals(1, ch.get(1).get("grammarCount").asInt());
+        assertEquals(8, ch.get(1).get("vocabCount").asInt());
+        assertEquals(0, ch.get(1).get("grammarCount").asInt());
 
         JsonNode completion = active.get("completion");
         assertEquals(20, completion.get("total").asInt());
@@ -1749,9 +1785,9 @@ class LearningPathIT extends IntegrationTest {
         // ngày không giảm theo seq
         assertEquals(Integer.valueOf(0), jdbc.queryForObject("SELECT count(*) FROM (SELECT scheduled_day - lag(scheduled_day) "
                 + "OVER (ORDER BY seq) AS d FROM learning_path_cards WHERE path_id = ?) t WHERE d < 0", Integer.class, pid));
-        // trọng số: người học N5, thẻ N5 -> 1.0; ngữ pháp +0.2
+        // trọng số: người học N5, thẻ N5 -> 1.0; thẻ không rõ cấp 1.2
         assertEquals(1.2, jdbc.queryForObject("SELECT c.weight FROM learning_path_cards c JOIN flashcards f ON f.id = c.card_id "
-                + "WHERE c.path_id = ? AND f.kind = 'grammar'", Double.class, pid), 1e-9);
+                + "WHERE c.path_id = ? AND f.level IS NULL", Double.class, pid), 1e-9);
         assertEquals(Integer.valueOf(19), jdbc.queryForObject(
                 "SELECT count(*) FROM learning_path_cards WHERE path_id = ? AND weight = 1.0", Integer.class, pid));
         // seq: chương 1 (12 thẻ) đứng trước chương 2
@@ -3547,7 +3583,9 @@ class LearningPathIT extends IntegrationTest {
 
     @Test
     void remedial_from_twelve_weak_cards_groups_by_kanji_and_studies_like_a_normal_path() throws Exception { // IT-06
-        String token = newUser();
+        String email = newEmail();
+        String token = newUser(email);
+        makePremium(email); // gom theo chữ Hán / cấp chỉ dành cho Premium
         // 水 ×2, 8 chữ Hán một thẻ, 2 thẻ kana (không có chữ Hán -> "Khác"); 山 / 川 cấp N4
         List<String> terms = List.of("水曜日", "水道", "火山", "金魚", "木曜日", "土", "日本", "月", "山", "川", "ひらがな", "カタカナ");
         List<Map<String, Object>> cards = new ArrayList<>();
@@ -3633,9 +3671,11 @@ class LearningPathIT extends IntegrationTest {
         call(post("/api/reviews"), token, Map.of("cardId", learned, "grade", "good", "pathId", id)).andExpect(status().isOk());
         assertEquals(todayNew - 1, session(token, id, "today", day).get("counts").get("new").asInt());
 
-        // Lộ trình thứ hai cùng ngày: gom theo cấp, tên tuỳ chọn; thư mục trùng tên được đánh số
+        // Lộ trình thứ hai cùng ngày: gom theo cấp, tên tuỳ chọn; thư mục trùng tên được đánh số. Thẻ đã xếp vào lộ trình
+        // bổ khuyết đang chạy không còn là thẻ yếu tự do -> phải gộp lộ trình cũ (mergePathIds) mới lấy lại được
         JsonNode byLevel = read(call(post(BASE + "remedial").param("date", day), token,
-                Map.of("days", 3, "groupBy", "level", "title", "  Ôn N4  ")).andExpect(status().isCreated()));
+                Map.of("days", 3, "groupBy", "level", "title", "  Ôn N4  ", "mergePathIds", List.of(id)))
+                .andExpect(status().isCreated()));
         assertEquals("Ôn N4", byLevel.get("title").asText());
         assertEquals(List.of("N5", "N4"), chapterTitles(byLevel));
         assertEquals(10, byLevel.get("chapters").get(0).get("cardCount").asInt());
@@ -3715,11 +3755,20 @@ class LearningPathIT extends IntegrationTest {
         assertEquals(1, read(call(get("/api/decks/" + vocabDeck + "/quiz-capabilities"), token, null)
                 .andExpect(status().isOk())).get("kanjiLookalike").asInt());
 
-        // Theo loại: "Từ vựng" / "Ngữ pháp"
-        JsonNode byKind = read(call(post(BASE + "remedial"), token, Map.of("days", 3, "groupBy", "kind"))
-                .andExpect(status().isCreated()));
-        assertEquals(List.of("Từ vựng", "Ngữ pháp"), chapterTitles(byKind), byKind.toString());
-        assertEquals(List.of("goi", "bunpou"), chapterCategories(token, byKind));
+        // Gom theo loại chỉ dành cho Premium (InsightService.selectedRemedial); tài khoản miễn phí chỉ được theo bộ gốc
+        call(post(BASE + "remedial"), token, Map.of("days", 3, "groupBy", "kind")).andExpect(status().isForbidden());
+        makePremium(email);
+        // Theo loại = từ loại chính (WeaknessMetadata.primaryType): 水曜 có 名詞 -> "Danh từ"; thẻ chưa có từ loại và mẫu ngữ pháp
+        // -> "Khác" (cuối, trộn từ vựng nên goi). Thẻ đang nằm trong lộ trình theo bộ chỉ lấy lại được khi gộp lộ trình đó
+        Map<String, Object> kindReq = Map.of("days", 3, "groupBy", "kind",
+                "mergePathIds", List.of(byDeck.get("id").asText()));
+        call(post(BASE + "remedial"), token, Map.of("days", 3, "groupBy", "kind"))
+                .andExpect(status().isConflict());
+        JsonNode byKind = read(call(post(BASE + "remedial"), token, kindReq).andExpect(status().isCreated()));
+        assertEquals(List.of("Danh từ", "Khác"), chapterTitles(byKind), byKind.toString());
+        assertEquals(1, byKind.get("chapters").get(0).get("cardCount").asInt());
+        assertEquals(9, byKind.get("chapters").get(1).get("cardCount").asInt());
+        assertEquals(List.of("goi", "goi"), chapterCategories(token, byKind));
 
         // Thẻ gốc: lịch SRS y nguyên, không thêm dòng reviews nào (bản clone chưa học)
         assertEquals(before, srsSnapshot(uid));

@@ -1,12 +1,15 @@
-import { fetchDecks } from "@/services/deckService";
-import type { FolderNode } from "@/types/api.types";
-import { collectSubtreeFolderIds, findFolder } from "./components/folderTree";
+import type { Deck, FolderNode } from "@/types/api.types";
+// Đuôi .ts: scripts/selfCheck.ts chạy bằng node
+import { collectSubtreeFolderIds, findFolder } from "./components/folderTree.ts";
 
-/** API thư mục chia sẻ đã trả cả nhánh. Với thư mục cá nhân, lọc nhánh trong danh sách bộ thẻ của mình. */
-export async function fetchFolderDecks(folderId: string, tree: FolderNode[]) {
+/**
+ * Bộ thẻ trong cả nhánh của một thư mục cá nhân, lọc từ danh sách bộ thẻ của mình (useShell().decks) thay vì gọi lại /decks.
+ * null = thư mục người khác chia sẻ (hoặc không có trong cây): bộ thẻ không nằm trong danh sách của mình -> gọi
+ * fetchDecks(folderId), API trả sẵn cả nhánh.
+ */
+export function ownFolderDecks(folderId: string, tree: FolderNode[], allDecks: Deck[]): Deck[] | null {
   const folder = findFolder(tree, folderId);
-  if (!folder?.children?.length || folder.access === "viewer") return fetchDecks(folderId);
-
+  if (!folder || folder.access === "viewer") return null;
   const ids = collectSubtreeFolderIds(tree, folderId);
-  return (await fetchDecks()).filter((deck) => deck.folderId && ids.has(deck.folderId));
+  return allDecks.filter((deck) => deck.folderId && ids.has(deck.folderId));
 }

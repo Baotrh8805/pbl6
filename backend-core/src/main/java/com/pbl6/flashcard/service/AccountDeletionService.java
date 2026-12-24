@@ -84,8 +84,10 @@ public class AccountDeletionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Tài khoản quản trị không tự xoá được; nhờ Super admin chuyển về người học trước.");
         }
-        if (!passwordEncoder.matches(password, u.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng!");
+        if (u.getPasswordHash() != null) {
+            if (password == null || password.isBlank() || !passwordEncoder.matches(password, u.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng!");
+            }
         }
         Long uid = u.getId();
         String oldEmail = u.getEmail();
@@ -105,6 +107,7 @@ public class AccountDeletionService {
         // 3) Ẩn danh hoá: email duy nhất, mật khẩu ngẫu nhiên, khoá vĩnh viễn, token cũ vô hiệu (pcv)
         u.setEmail(anonymizedEmail(uid));
         u.setFullName(DELETED_NAME);
+        u.setAvatarUrl(null);
         u.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
         u.setPasswordChangedAt(Instant.now());
         u.setLockedAt(Instant.now().truncatedTo(ChronoUnit.MICROS)); // micro giây = timestamptz, như khoá của admin

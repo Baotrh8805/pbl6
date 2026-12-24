@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -78,7 +78,19 @@ await withProcesses(async (start, signal) => {
     }
     await requireFreePorts(useAi ? [backendPort, frontendPort, aiPort] : [backendPort, frontendPort]);
 
+    const rootDotEnv = {};
+    if (existsSync(".env")) {
+        for (const raw of readFileSync(".env", "utf8").split(/\r?\n/)) {
+            const line = raw.trim();
+            if (!line || line.startsWith("#")) continue;
+            const eq = line.indexOf("=");
+            if (eq > 0) rootDotEnv[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+        }
+    }
+
     const env = {
+        ...(rootDotEnv.GOOGLE_CLIENT_ID ? { GOOGLE_CLIENT_ID: rootDotEnv.GOOGLE_CLIENT_ID } : {}),
+        ...(rootDotEnv.VITE_GOOGLE_CLIENT_ID ? { VITE_GOOGLE_CLIENT_ID: rootDotEnv.VITE_GOOGLE_CLIENT_ID } : {}),
         ...process.env,
         BE_PORT: String(backendPort),
         FE_PORT: String(frontendPort),

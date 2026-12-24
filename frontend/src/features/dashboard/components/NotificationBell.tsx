@@ -32,8 +32,12 @@ export const NotificationBell: React.FC = () => {
   const seenIdsRef = useRef<Set<number>>(new Set());
   const pendingReadIdsRef = useRef<Set<number>>(new Set());
   const pendingReadAllRef = useRef(false);
+  // Interval, focus và mở chuông có thể trùng lúc: đang có request thì bỏ qua, không chồng request khi mạng chậm
+  const inFlightRef = useRef(false);
 
   const load = useCallback(() => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     fetchNotifications()
       .then((f) => {
         const mergedItems = f.items.map((it) => {
@@ -85,17 +89,20 @@ export const NotificationBell: React.FC = () => {
           }
         }
       })
-      .catch(() => setError("Không tải được thông báo."));
+      .catch(() => setError("Không tải được thông báo."))
+      .finally(() => {
+        inFlightRef.current = false;
+      });
   }, [dialog, refreshProfile]);
 
-  // Tự động kiểm tra thông báo định kỳ (8 giây) và khi chuyển lại cửa sổ
+  // Tự động kiểm tra thông báo định kỳ (30 giây) và khi chuyển lại cửa sổ / mở chuông
   useEffect(() => {
     load();
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         load();
       }
-    }, 8000);
+    }, 30_000);
     const onFocus = () => load();
     window.addEventListener("focus", onFocus);
     return () => {

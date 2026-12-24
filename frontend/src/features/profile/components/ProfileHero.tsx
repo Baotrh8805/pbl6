@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { getLevelDescription } from "@/features/dashboard/lib/dashboardUtils";
 import type { UserMetrics } from "@/features/dashboard/types/dashboard.types";
 import { getInitials, panelId, PROFILE_TABS, tabId, type ProfileTab } from "../lib/profileUtils";
@@ -23,6 +23,7 @@ const LEVEL_BADGES: Record<string, string> = {
 interface ProfileHeroProps {
     displayName: string;
     email: string;
+    avatarUrl?: string | null;
     currentLevel: string;
     metrics: UserMetrics;
     statsLoading: boolean;
@@ -46,6 +47,7 @@ const Badge: React.FC<{ icon: string; className: string; children: React.ReactNo
 export const ProfileHero: React.FC<ProfileHeroProps> = ({
     displayName,
     email,
+    avatarUrl,
     currentLevel,
     metrics,
     statsLoading,
@@ -53,6 +55,8 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
     onTabChange,
 }) => {
     const tabRefs = useRef<Partial<Record<ProfileTab, HTMLButtonElement | null>>>({});
+    const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+    const showAvatarImg = Boolean(avatarUrl && failedAvatarUrl !== avatarUrl);
 
     // Mẫu tablist WAI-ARIA: ←/→ chuyển tab và dời focus theo.
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -73,12 +77,22 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
     return (
         <header className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center gap-5 p-6">
-                <div
-                    aria-hidden="true"
-                    className="w-16 h-16 md:w-20 md:h-20 shrink-0 rounded-full bg-blue-600 text-white ring-4 ring-blue-100 shadow-md flex items-center justify-center font-extrabold text-2xl select-none"
-                >
-                    {getInitials(displayName)}
-                </div>
+                {showAvatarImg ? (
+                    <img
+                        src={avatarUrl!}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedAvatarUrl(avatarUrl ?? null)}
+                        className="w-16 h-16 md:w-20 md:h-20 shrink-0 rounded-full object-cover ring-4 ring-blue-100 shadow-md select-none"
+                    />
+                ) : (
+                    <div
+                        aria-hidden="true"
+                        className="w-16 h-16 md:w-20 md:h-20 shrink-0 rounded-full bg-blue-600 text-white ring-4 ring-blue-100 shadow-md flex items-center justify-center font-extrabold text-2xl select-none"
+                    >
+                        {getInitials(displayName)}
+                    </div>
+                )}
 
                 <div className="min-w-0 flex flex-col gap-1.5">
                     <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 break-words tracking-tight">{displayName}</h1>

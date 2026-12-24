@@ -267,8 +267,8 @@ export const parseMnemonicStatus = (raw: string | null | undefined): MnemonicSta
   (MNEMONIC_STATUSES as readonly string[]).includes(raw ?? "") ? (raw as MnemonicStatusKey) : "PENDING";
 
 /**
- * Cột mnemonic_vi varchar(500): giới hạn khi admin sửa mẹo. Khác MNEMONIC_USER_MAX (300) của người học tự viết
- * (kanji/mnemonicUtils) — hai giới hạn đều đúng hợp đồng nên đặt tên riêng cho khỏi nhầm.
+ * Cột mnemonic_vi varchar(500): giới hạn khi admin sửa mẹo. Khác giới hạn 300 ký tự backend áp cho mẹo người học tự
+ * viết (POST /api/kanji/mnemonics) — hai giới hạn đều đúng hợp đồng nên đặt tên riêng cho khỏi nhầm.
  */
 export const MNEMONIC_DB_MAX = 500;
 /** Ghi chú duyệt / từ chối / khiếu nại: varchar(500). */

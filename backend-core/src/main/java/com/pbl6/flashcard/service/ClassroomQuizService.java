@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -186,6 +187,8 @@ public class ClassroomQuizService {
     @Transactional
     public ClassroomQuizResponse createQuiz(User user, Long classroomId, CreateClassroomQuizRequest req) {
         Classroom classroom = getOwnedClassroom(user, classroomId);
+        deckService.requireReadable(user.getId(), req.deckIds());
+        deckService.requireReadable(user.getId(), req.extraDeckIds());
 
         String sourceType = req.sourceType() != null && !req.sourceType().isBlank()
                 ? req.sourceType().trim().toUpperCase()
@@ -385,13 +388,15 @@ public class ClassroomQuizService {
             reqLessonTitle = lessonRepo.findById(quiz.getRequiredLessonId()).map(ClassroomLesson::getTitle).orElse(null);
         }
 
-        return toQuizResponse(quiz, null, 0L, false, reqLessonTitle);
+        return toQuizResponse(quiz, null, 0L, false, reqLessonTitle, true);
     }
 
     /** Sinh danh sách câu hỏi xem trước để giáo viên duyệt và tùy chỉnh trước khi lưu bài thi */
     @Transactional(readOnly = true)
     public List<CustomQuestionDto> generateQuizPreview(User user, Long classroomId, QuizPreviewRequest req) {
         getOwnedClassroom(user, classroomId);
+        deckService.requireReadable(user.getId(), req.deckIds());
+        deckService.requireReadable(user.getId(), req.extraDeckIds());
 
         String scopeType = req.scopeType() != null && !req.scopeType().isBlank()
                 ? req.scopeType().trim().toUpperCase()
@@ -564,11 +569,13 @@ public class ClassroomQuizService {
 
         Map<Long, Boolean> completedLessonsMap = new HashMap<>();
         Map<Long, String> lessonTitlesMap = new HashMap<>();
+        // Nạp một lần mọi buổi học mà quiz trỏ tới: findById trong toQuizResponse lấy lại từ persistence context, không query từng quiz.
+        Set<Long> allLessonIds = new HashSet<>(reqLessonIds);
+        quizzes.stream().map(ClassroomQuiz::getLessonId).filter(Objects::nonNull).forEach(allLessonIds::add);
+        for (ClassroomLesson l : lessonRepo.findAllById(allLessonIds)) {
+            lessonTitlesMap.put(l.getId(), l.getTitle());
+        }
         if (!reqLessonIds.isEmpty()) {
-            List<ClassroomLesson> reqLessons = lessonRepo.findAllById(reqLessonIds);
-            for (ClassroomLesson l : reqLessons) {
-                lessonTitlesMap.put(l.getId(), l.getTitle());
-            }
             List<ClassroomLessonProgress> progressList = progressRepo.findByLessonIdInAndUserId(new ArrayList<>(reqLessonIds), user.getId());
             for (ClassroomLessonProgress p : progressList) {
                 if (Boolean.TRUE.equals(p.getIsCompleted())) {
@@ -589,7 +596,7 @@ public class ClassroomQuizService {
                     }
                 }
             }
-            return toQuizResponse(q, myScores.get(q.getId()), submissionCounts.getOrDefault(q.getId(), 0L), isLocked, reqTitle);
+            return toQuizResponse(q, myScores.get(q.getId()), submissionCounts.getOrDefault(q.getId(), 0L), isLocked, reqTitle, isOwner);
         }).toList();
     }
 
@@ -779,11 +786,19 @@ public class ClassroomQuizService {
         ClassroomQuiz quiz = quizRepo.findById(quizId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài kiểm tra."));
 
+        if (!quiz.getClassroomId().equals(classroomId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài kiểm tra không thuộc lớp này.");
+        }
+
         ClassroomQuizAttempt attempt = attemptRepo.findById(req.attemptId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Phiên làm bài không tồn tại hoặc đã nộp."));
 
         if (!attempt.getQuizId().equals(quiz.getId()) || !attempt.getUserId().equals(user.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Phiên làm bài không hợp lệ.");
+        }
+        Instant submittedAt = Instant.now();
+        if (submittedAt.isAfter(attempt.getExpiresAt())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã hết thời gian làm bài.");
         }
 
         List<QuizInternalItem> items;
@@ -817,7 +832,9 @@ public class ClassroomQuizService {
         }
 
         int score = total > 0 ? (int) Math.round((correct * 100.0) / total) : 0;
-        int timeSpent = req.timeSpentSeconds() != null && req.timeSpentSeconds() >= 0 ? req.timeSpentSeconds() : 0;
+        // Thời gian làm bài tính ở server từ lúc bắt đầu, không tin số client gửi lên.
+        int timeSpent = (int) Math.min(Duration.between(attempt.getCreatedAt(), submittedAt).getSeconds(),
+                quiz.getDurationMinutes() * 60L);
 
         ClassroomQuizSubmission submission = new ClassroomQuizSubmission();
         submission.setQuizId(quiz.getId());
@@ -875,6 +892,11 @@ public class ClassroomQuizService {
     @Transactional(readOnly = true)
     public List<QuizStudentSubmissionDto> getQuizSubmissions(User user, Long classroomId, Long quizId) {
         getOwnedClassroom(user, classroomId);
+        ClassroomQuiz quiz = quizRepo.findById(quizId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài kiểm tra."));
+        if (!quiz.getClassroomId().equals(classroomId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài kiểm tra không thuộc lớp này.");
+        }
 
         List<ClassroomQuizSubmission> submissions = submissionRepo.findByQuizIdOrderByCompletedAtDesc(quizId);
         if (submissions.isEmpty()) return Collections.emptyList();
@@ -1013,7 +1035,7 @@ public class ClassroomQuizService {
     }
 
     private ClassroomQuizResponse toQuizResponse(ClassroomQuiz q, Integer myLatestScore, Long submissionCount,
-                                                 Boolean isLockedForUser, String requiredLessonTitle) {
+                                                 Boolean isLockedForUser, String requiredLessonTitle, boolean includeQuestions) {
         String lessonTitle = null;
         if (q.getLessonId() != null) {
             lessonTitle = lessonRepo.findById(q.getLessonId()).map(ClassroomLesson::getTitle).orElse(null);
@@ -1022,8 +1044,9 @@ public class ClassroomQuizService {
             requiredLessonTitle = lessonRepo.findById(q.getRequiredLessonId()).map(ClassroomLesson::getTitle).orElse(null);
         }
 
+        // Đề tự soạn có correctIndex: chỉ chủ lớp được xem, học viên nhận câu hỏi qua /start (không kèm đáp án)
         List<CustomQuestionDto> questions = null;
-        if (q.getQuestionsJson() != null && !q.getQuestionsJson().isBlank() && !q.getQuestionsJson().trim().equals("[]")) {
+        if (includeQuestions && q.getQuestionsJson() != null && !q.getQuestionsJson().isBlank() && !q.getQuestionsJson().trim().equals("[]")) {
             try {
                 questions = objectMapper.readValue(q.getQuestionsJson(), new TypeReference<List<CustomQuestionDto>>() {});
             } catch (Exception ignored) {}

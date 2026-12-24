@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +16,13 @@ public interface ClassroomMemberRepository extends JpaRepository<ClassroomMember
     List<ClassroomMember> findByUserIdAndStatus(Long userId, String status);
     Optional<ClassroomMember> findByClassroomIdAndUserId(Long classroomId, Long userId);
     long countByClassroomIdAndStatus(Long classroomId, String status);
+
+    @Query("""
+            SELECT m.classroomId, m.status, COUNT(m) FROM ClassroomMember m
+            WHERE m.classroomId IN :classroomIds
+            GROUP BY m.classroomId, m.status
+            """)
+    List<Object[]> countByClassroomIdsGroupByStatus(@Param("classroomIds") Collection<Long> classroomIds);
     void deleteByClassroomIdAndUserId(Long classroomId, Long userId);
 
     @Query(value = """

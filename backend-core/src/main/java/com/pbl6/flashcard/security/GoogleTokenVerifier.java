@@ -26,7 +26,8 @@ public class GoogleTokenVerifier {
                 : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Sai issuer", null));
         // Bắt buộc kiểm aud: thiếu bước này thì token Google cấp cho app KHÁC cũng đăng nhập được vào app mình.
         // client-id rỗng -> mọi token bị từ chối (tính năng coi như tắt).
-        OAuth2TokenValidator<Jwt> audience = jwt -> !clientId.isBlank() && jwt.getAudience().contains(clientId)
+        OAuth2TokenValidator<Jwt> audience = jwt -> !clientId.isBlank() && jwt.getAudience() != null
+                && jwt.getAudience().contains(clientId)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Sai audience", null));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(), issuer, audience));

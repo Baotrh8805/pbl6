@@ -59,6 +59,7 @@ export function runPracticeChecks(assert: (cond: boolean, msg: string) => void):
     assert(newJson.message === "Đã gửi email kích hoạt" && newJson.needsVerification, "Backend mới trả JSON + needsVerification");
     assert(parseRegisterResponse('{"message":"ok","needsVerification":true}').needsVerification, "JSON dạng chuỗi vẫn đọc được cờ");
     assert(!parseRegisterResponse({ message: "ok", needsVerification: "true" }).needsVerification, "Cờ phải là boolean true");
+    assert(parseRegisterResponse({ message: "ok", passwordResetSent: true }).passwordResetSent && !parseRegisterResponse({ message: "ok" }).passwordResetSent, "Cờ link đặt mật khẩu");
     assert(parseRegisterResponse("").message === REGISTER_DEFAULT_MESSAGE && parseRegisterResponse(null).message === REGISTER_DEFAULT_MESSAGE, "Rỗng -> câu mặc định");
     assert(parseRegisterResponse({ needsVerification: false }).message === REGISTER_DEFAULT_MESSAGE, "Thiếu message -> câu mặc định");
 

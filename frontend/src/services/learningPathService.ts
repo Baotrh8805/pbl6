@@ -200,7 +200,7 @@ export const createRemedialPath = async (dto: CreateRemedialDto, date?: string):
     (await apiClient.post<LearningPath>("/learning-paths/remedial", dto, { ...dated(date), timeout: 60_000 })).data;
 
 export const previewRemedialPath = async (dto: CreateRemedialDto): Promise<RemedialPreview> =>
-    (await apiClient.post<RemedialPreview>("/learning-paths/remedial/preview", dto, { ...dated(), timeout: 60_000 })).data;
+    (await apiClient.post<RemedialPreview>("/learning-paths/remedial/preview", dto, { ...dated(), timeout: 60_000, skipDataChanged: true })).data;
 
 /**
  * F2 (hợp đồng đợt 2 §5): đối chiếu lại các mục của lộ trình với nguồn tri thức chuẩn ACTIVE (ai-service

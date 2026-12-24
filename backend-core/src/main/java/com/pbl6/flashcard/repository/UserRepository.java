@@ -5,6 +5,7 @@ import com.pbl6.flashcard.model.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -33,6 +34,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u FROM User u WHERE u.role = com.pbl6.flashcard.model.Role.USER AND u.emailVerifiedAt IS NULL "
             + "AND u.createdAt < :before")
     List<User> findStaleUnverified(@Param("before") java.time.LocalDateTime before);
+
+    /** Xoá chỉ khi vẫn chưa xác thực: người bấm link / đặt lại mật khẩu ngay sau lúc HousekeepingJob liệt kê không bị xoá nhầm. */
+    @Modifying
+    @Query("DELETE FROM User u WHERE u.id = :id AND u.emailVerifiedAt IS NULL")
+    int deleteIfUnverified(@Param("id") Long id);
 
     @Query(value = "SELECT max(reviewed_at) FROM review_logs WHERE user_id = :uid", nativeQuery = true)
     Instant lastReviewAt(@Param("uid") Long uid);

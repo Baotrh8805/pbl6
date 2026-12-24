@@ -37,10 +37,13 @@ export const RegisterForm: React.FC = () => {
         <div role="status" className="flex items-start gap-3 p-4 rounded-lg bg-secondary/10 border border-secondary/30 animate-fadeIn">
           <MailCheck aria-hidden="true" className="w-6 h-6 shrink-0 text-secondary mt-0.5" />
           <div className="flex-1 min-w-0 flex flex-col gap-1">
-            <p className="font-headline font-semibold text-sm text-on-surface">Kiểm tra email để kích hoạt tài khoản</p>
+            <p className="font-headline font-semibold text-sm text-on-surface">
+              {pendingVerification.passwordReset ? "Kiểm tra email để đặt mật khẩu" : "Kiểm tra email để kích hoạt tài khoản"}
+            </p>
             <p className="text-xs text-on-surface-variant leading-relaxed break-words">
-              {pendingVerification.message} Chúng tôi đã gửi liên kết kích hoạt tới{" "}
-              <strong className="text-on-surface break-all">{pendingVerification.email}</strong>. Liên kết có hiệu lực trong 24 giờ.
+              {pendingVerification.message}
+              {!pendingVerification.passwordReset && <> Chúng tôi đã gửi liên kết kích hoạt tới{" "}
+                <strong className="text-on-surface break-all">{pendingVerification.email}</strong>. Liên kết có hiệu lực trong 24 giờ.</>}
             </p>
           </div>
         </div>
@@ -49,7 +52,10 @@ export const RegisterForm: React.FC = () => {
           <p className="text-xs text-on-surface-variant leading-relaxed">
             Không thấy email? Hãy kiểm tra thư mục Spam / Quảng cáo, hoặc gửi lại liên kết mới.
           </p>
-          <ResendVerificationAction email={pendingVerification.email} />
+          {/* Không mời gửi link kích hoạt ở đây: nó sẽ xác thực luôn mật khẩu của người đăng ký trước */}
+          {pendingVerification.passwordReset
+            ? <Link to="/forgot-password" className="self-start text-xs font-semibold text-primary hover:text-tertiary">Gửi lại liên kết đặt mật khẩu →</Link>
+            : <ResendVerificationAction email={pendingVerification.email} />}
         </div>
 
         <div className="pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs border-t border-outline-variant/30">
@@ -65,7 +71,7 @@ export const RegisterForm: React.FC = () => {
             state={{ registeredEmail: pendingVerification.email }}
             className="font-semibold text-primary hover:text-tertiary transition-colors"
           >
-            Đã kích hoạt? Đăng nhập →
+            {pendingVerification.passwordReset ? "Đã đặt mật khẩu? Đăng nhập →" : "Đã kích hoạt? Đăng nhập →"}
           </Link>
         </div>
       </div>

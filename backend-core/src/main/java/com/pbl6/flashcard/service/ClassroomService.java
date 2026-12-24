@@ -26,6 +26,7 @@ public class ClassroomService {
     private final UserRepository userRepo;
     private final ClassroomAnnouncementRepository announcementRepo;
     private final ClassroomAnnouncementCommentRepository commentRepo;
+    private final DeckService deckService;
 
     public ClassroomService(ClassroomRepository classroomRepo,
                             ClassroomMemberRepository memberRepo,
@@ -33,7 +34,8 @@ public class ClassroomService {
                             ClassroomLessonProgressRepository progressRepo,
                             UserRepository userRepo,
                             ClassroomAnnouncementRepository announcementRepo,
-                            ClassroomAnnouncementCommentRepository commentRepo) {
+                            ClassroomAnnouncementCommentRepository commentRepo,
+                            DeckService deckService) {
         this.classroomRepo = classroomRepo;
         this.memberRepo = memberRepo;
         this.lessonRepo = lessonRepo;
@@ -41,6 +43,7 @@ public class ClassroomService {
         this.userRepo = userRepo;
         this.announcementRepo = announcementRepo;
         this.commentRepo = commentRepo;
+        this.deckService = deckService;
     }
 
     private String generateUniqueCode(String jlptLevel) {
@@ -94,6 +97,7 @@ public class ClassroomService {
                 lesson.setHasQuiz(Boolean.TRUE.equals(lReq.hasQuiz()));
                 lesson.setQuizDurationMinutes(lReq.quizDurationMinutes() != null ? lReq.quizDurationMinutes() : 15);
                 if (lReq.deckIds() != null) {
+                    deckService.requireReadable(user.getId(), lReq.deckIds());
                     lesson.setDeckIds(new ArrayList<>(lReq.deckIds()));
                 }
                 lesson = lessonRepo.save(lesson);
@@ -116,12 +120,24 @@ public class ClassroomService {
         return toClassroomResponse(c, user, user.getFullName(), 1L, 0L, true, ClassroomMember.STATUS_APPROVED, lessonResponses);
     }
 
+    /** classroomId -> (status -> số thành viên), một query GROUP BY thay vì đếm từng lớp. */
+    private Map<Long, Map<String, Long>> memberCountsByStatus(List<Long> classroomIds) {
+        Map<Long, Map<String, Long>> counts = new HashMap<>();
+        if (classroomIds.isEmpty()) return counts;
+        for (Object[] r : memberRepo.countByClassroomIdsGroupByStatus(classroomIds)) {
+            counts.computeIfAbsent((Long) r[0], k -> new HashMap<>()).put((String) r[1], ((Number) r[2]).longValue());
+        }
+        return counts;
+    }
+
     @Transactional(readOnly = true)
     public List<ClassroomResponse> getMyTeachingClassrooms(User user) {
         List<Classroom> classrooms = classroomRepo.findByOwnerIdOrderByCreatedAtDesc(user.getId());
+        Map<Long, Map<String, Long>> counts = memberCountsByStatus(classrooms.stream().map(Classroom::getId).toList());
         return classrooms.stream().map(c -> {
-            long members = memberRepo.countByClassroomIdAndStatus(c.getId(), ClassroomMember.STATUS_APPROVED);
-            long pending = memberRepo.countByClassroomIdAndStatus(c.getId(), ClassroomMember.STATUS_PENDING);
+            Map<String, Long> byStatus = counts.getOrDefault(c.getId(), Map.of());
+            long members = byStatus.getOrDefault(ClassroomMember.STATUS_APPROVED, 0L);
+            long pending = byStatus.getOrDefault(ClassroomMember.STATUS_PENDING, 0L);
             return toClassroomResponse(c, user, user.getFullName(), members, pending, true, ClassroomMember.STATUS_APPROVED, Collections.emptyList());
         }).collect(Collectors.toList());
     }
@@ -130,16 +146,21 @@ public class ClassroomService {
     public List<ClassroomResponse> getMyEnrolledClassrooms(User user) {
         List<ClassroomMember> memberships = memberRepo.findByUserIdAndStatus(user.getId(), ClassroomMember.STATUS_APPROVED);
         List<ClassroomResponse> result = new ArrayList<>();
+        List<Long> classroomIds = memberships.stream().map(ClassroomMember::getClassroomId).toList();
+        Map<Long, Classroom> classrooms = classroomRepo.findAllById(classroomIds).stream()
+                .collect(Collectors.toMap(Classroom::getId, c -> c));
+        Map<Long, String> ownerNames = userRepo.findAllById(classrooms.values().stream().map(Classroom::getOwnerId).toList())
+                .stream().collect(Collectors.toMap(User::getId, User::getFullName, (a, b) -> a));
+        Map<Long, Map<String, Long>> counts = memberCountsByStatus(classroomIds);
 
         for (ClassroomMember m : memberships) {
-            Optional<Classroom> cOpt = classroomRepo.findById(m.getClassroomId());
-            if (cOpt.isEmpty()) continue;
-            Classroom c = cOpt.get();
+            Classroom c = classrooms.get(m.getClassroomId());
+            if (c == null) continue;
             // Bỏ qua lớp do chính mình làm chủ (đã có ở mục Teaching)
             if (c.getOwnerId().equals(user.getId())) continue;
 
-            String ownerName = userRepo.findById(c.getOwnerId()).map(User::getFullName).orElse("Giáo viên");
-            long members = memberRepo.countByClassroomIdAndStatus(c.getId(), ClassroomMember.STATUS_APPROVED);
+            String ownerName = Optional.ofNullable(ownerNames.get(c.getOwnerId())).orElse("Giáo viên");
+            long members = counts.getOrDefault(c.getId(), Map.of()).getOrDefault(ClassroomMember.STATUS_APPROVED, 0L);
             result.add(toClassroomResponse(c, user, ownerName, members, 0L, false, m.getStatus(), Collections.emptyList()));
         }
         return result;
@@ -248,6 +269,11 @@ public class ClassroomService {
     public List<ClassroomMemberDto> getApprovedMembers(User user, Long classroomId) {
         Classroom c = classroomRepo.findById(classroomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lớp học."));
+        boolean isOwner = c.getOwnerId().equals(user.getId());
+        Optional<ClassroomMember> member = memberRepo.findByClassroomIdAndUserId(c.getId(), user.getId());
+        if (!isOwner && (member.isEmpty() || !ClassroomMember.STATUS_APPROVED.equals(member.get().getStatus()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn chưa tham gia lớp học này.");
+        }
         List<ClassroomMember> approved = memberRepo.findByClassroomIdAndStatus(c.getId(), ClassroomMember.STATUS_APPROVED);
         return toMemberDtos(c.getId(), approved);
     }
@@ -392,6 +418,9 @@ public class ClassroomService {
                 ClassroomLesson lesson = null;
                 if (item.id() != null) {
                     lesson = lessonRepo.findById(item.id()).orElse(null);
+                    if (lesson != null && !lesson.getClassroomId().equals(c.getId())) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi học không thuộc lớp này.");
+                    }
                 }
                 if (lesson == null) {
                     lesson = new ClassroomLesson();
@@ -401,6 +430,7 @@ public class ClassroomService {
                 lesson.setTitle(item.title() != null ? item.title().trim() : "Buổi " + (i + 1));
                 lesson.setScheduledDate(item.scheduledDate());
                 if (item.deckIds() != null) {
+                    deckService.requireReadable(user.getId(), item.deckIds());
                     lesson.setDeckIds(new ArrayList<>(item.deckIds()));
                 }
                 lessonRepo.save(lesson);
@@ -424,6 +454,7 @@ public class ClassroomService {
         lesson.setHasQuiz(Boolean.TRUE.equals(req.hasQuiz()));
         lesson.setQuizDurationMinutes(req.quizDurationMinutes() != null ? req.quizDurationMinutes() : 15);
         if (req.deckIds() != null) {
+            deckService.requireReadable(user.getId(), req.deckIds());
             lesson.setDeckIds(new ArrayList<>(req.deckIds()));
         }
         lesson = lessonRepo.save(lesson);
@@ -466,12 +497,14 @@ public class ClassroomService {
         List<Long> userIds = members.stream().map(ClassroomMember::getUserId).toList();
         Map<Long, User> userMap = userIds.isEmpty() ? Collections.emptyMap() :
                 userRepo.findAllById(userIds).stream().collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+        Map<Long, ClassroomLessonProgress> progressByUser = progressRepo.findByLessonId(lesson.getId()).stream()
+                .collect(Collectors.toMap(ClassroomLessonProgress::getUserId, p -> p, (a, b) -> a));
 
         return members.stream()
                 .filter(m -> !m.getUserId().equals(c.getOwnerId()))
                 .map(m -> {
                     User u = userMap.get(m.getUserId());
-                    Optional<ClassroomLessonProgress> pOpt = progressRepo.findByLessonIdAndUserId(lesson.getId(), m.getUserId());
+                    Optional<ClassroomLessonProgress> pOpt = Optional.ofNullable(progressByUser.get(m.getUserId()));
                     boolean completed = pOpt.map(p -> Boolean.TRUE.equals(p.getIsCompleted())).orElse(false);
                     Instant completedAt = pOpt.map(ClassroomLessonProgress::getCompletedAt).orElse(null);
                     Integer quizScore = pOpt.map(ClassroomLessonProgress::getQuizScore).orElse(null);
@@ -623,6 +656,11 @@ public class ClassroomService {
 
         if (!cm.getAnnouncementId().equals(announcementId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bình luận không khớp thông báo.");
+        }
+        ClassroomAnnouncement a = announcementRepo.findById(announcementId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo."));
+        if (!a.getClassroomId().equals(c.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thông báo không thuộc lớp này.");
         }
 
         if (!c.getOwnerId().equals(user.getId()) && !cm.getUserId().equals(user.getId())) {

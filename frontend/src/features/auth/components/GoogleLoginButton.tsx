@@ -3,7 +3,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { authService } from "../services/authService";
 import { useAuth } from "@/context/useAuth";
 import { extractErrorMessage } from "@/services/apiClient";
-import { postLoginPath } from "../authUtils";
+import { isStaff, setupPending } from "@/lib/roles";
+import { loginErrorKind, postLoginPath } from "../authUtils";
+import { AppealModal } from "./AppealModal";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 const GSI_SRC = "https://accounts.google.com/gsi/client";
@@ -16,49 +18,78 @@ declare global {
   interface Window { google?: { accounts: { id: GoogleId } } }
 }
 
-/** Đọc email trong ID token (chỉ để chọn trang quay lại; backend mới là nơi kiểm token). */
+/** Đọc email trong ID token (UTF-8 an toàn, chỉ để chọn trang quay lại và điền sẵn khiếu nại; backend kiểm chữ ký). */
 const emailOf = (credential: string): string => {
   try {
-    const payload = credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return String(JSON.parse(atob(payload)).email ?? "");
+    const base64 = credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    return String(JSON.parse(json).email ?? "");
   } catch {
     return "";
   }
 };
 
-/** Nút Google + dải "hoặc dùng email" bên dưới; chưa cấu hình Client ID thì ẩn cả hai. */
+/** Nút Google Identity Services và dải phân cách với biểu mẫu email. */
 export const GoogleLoginButton = ({ text = "signin_with" }: { text?: "signin_with" | "signup_with" }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const busyRef = useRef(false);
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState<string | null>(null);
+  const [isLocked, setIsLocked] = useState(false);
+  const [lockedEmail, setLockedEmail] = useState("");
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (!CLIENT_ID) return;
+    if (!CLIENT_ID) {
+      if (import.meta.env.DEV) {
+        console.info("[GoogleLogin] Chưa cấu hình VITE_GOOGLE_CLIENT_ID, tạm ẩn nút đăng nhập Google.");
+      }
+      return;
+    }
+
     const render = () => {
       const id = window.google?.accounts.id;
       if (!id || !ref.current) return;
       id.initialize({
         client_id: CLIENT_ID,
         callback: async ({ credential }) => {
+          if (busyRef.current) return;
+          busyRef.current = true;
           setError(null);
+          setIsLocked(false);
+          setIsLoading(true);
+          const email = emailOf(credential);
           try {
             const res = await authService.loginWithGoogle(credential);
-            const email = emailOf(credential);
             login(res.accessToken, res.refreshToken, email || undefined, true);
-            navigate(postLoginPath(location.state, email) ?? "/", { replace: true });
+            const from = postLoginPath(location.state, email);
+            navigate(setupPending(res) ? "/setup" : isStaff(res.role) ? "/admin" : from ?? "/", {
+              replace: true,
+            });
           } catch (err) {
             setError(extractErrorMessage(err));
+            setIsLocked(loginErrorKind(err) === "locked");
+            setLockedEmail(email);
+          } finally {
+            busyRef.current = false;
+            setIsLoading(false);
           }
         },
       });
       // Google giới hạn nút tối đa 400px: rộng theo khung chứa trong giới hạn đó.
-      const width = Math.min(400, ref.current.offsetWidth || 320);
+      const width = Math.min(400, ref.current.offsetWidth || 360);
+      ref.current.innerHTML = "";
       id.renderButton(ref.current, { theme: "outline", size: "large", text, locale: "vi", width });
     };
 
-    if (window.google?.accounts) return render();
+    if (window.google?.accounts) {
+      render();
+      return;
+    }
     let script = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`);
     if (!script) {
       script = document.createElement("script");
@@ -70,19 +101,40 @@ export const GoogleLoginButton = ({ text = "signin_with" }: { text?: "signin_wit
     return () => script?.removeEventListener("load", render);
   }, [login, navigate, location.state, text]);
 
-  if (!CLIENT_ID) return null; // chưa cấu hình -> ẩn nút, không làm vỡ trang
+  if (!CLIENT_ID) return null;
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
-        {/* Nút Google tối đa 400px, hẹp hơn ô nhập: căn giữa cho cân với form */}
-        <div ref={ref} className="w-full min-h-[44px] flex justify-center" />
-        {error && <p className="text-xs text-error" role="alert">{error}</p>}
+        <div className={`relative flex justify-center min-h-[44px] ${isLoading ? "opacity-60 pointer-events-none" : ""}`}>
+          <div ref={ref} className="w-full flex justify-center" />
+        </div>
+        {isLoading && (
+          <p className="text-xs text-center text-on-surface-variant">Đang xác thực với Google...</p>
+        )}
+        {error && (
+          <div className="text-xs text-error text-center space-y-1" role="alert">
+            <p>{error}</p>
+            {isLocked && (
+              <button
+                type="button"
+                onClick={() => setAppealOpen(true)}
+                className="font-semibold underline hover:opacity-80 cursor-pointer"
+              >
+                Gửi khiếu nại mở khoá
+              </button>
+            )}
+          </div>
+        )}
       </div>
+
       <div className="flex items-center gap-3 text-xs text-on-surface-variant">
         <span className="h-px flex-1 bg-outline-variant/50" />
         hoặc dùng email
         <span className="h-px flex-1 bg-outline-variant/50" />
       </div>
+
+      <AppealModal isOpen={appealOpen} onClose={() => setAppealOpen(false)} defaultEmail={lockedEmail} />
     </div>
   );
 };

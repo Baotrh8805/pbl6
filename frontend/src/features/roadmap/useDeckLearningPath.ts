@@ -31,8 +31,10 @@ export async function findDeckPath(deckId: string, folderId: string = ""): Promi
   }
   // B5.8 (LP-15): bộ đã rời thư mục lộ trình (kéo sang thư mục khác, thư mục bị xoá) vẫn là bộ của một chương -> so
   // chapters[].deckId của mọi lộ trình đang học; không phụ thuộc thư mục nữa.
-  for (const id of activePathIds(await fetchLearningPaths())) {
-    const link = deckPathLink(await fetchLearningPath(id), deckId);
+  // Tải song song; giữ thứ tự activePathIds để lộ trình đứng trước vẫn thắng như khi duyệt tuần tự.
+  const paths = await Promise.all(activePathIds(await fetchLearningPaths()).map((id) => fetchLearningPath(id)));
+  for (const path of paths) {
+    const link = deckPathLink(path, deckId);
     if (link) return link;
   }
   return null;

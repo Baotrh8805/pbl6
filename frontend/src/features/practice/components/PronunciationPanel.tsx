@@ -407,7 +407,7 @@ export const PronunciationPanel: React.FC<PronunciationPanelProps> = ({ term, re
                 return;
             }
             const userHL = quantizeHL(contour, moraCount);
-            const score = refHL ? pitchScore(userHL, refHL) : null;
+            const score = refHL ? pitchScore(userHL, refHL, moras) : null;
             setPitchResult({ contour, userHL, refHL, score });
             const voicedRatio = contour.length > 0 ? voiced / contour.length : 0;
             // Không có mẫu chuẩn thì trình duyệt không có điểm; máy chủ có thể vẫn chấm được (xem syncPitch).

@@ -188,6 +188,11 @@ public class DeckService {
                 .orElseThrow(DeckService::deckNotFound);
     }
 
+    /** deckId gửi kèm khi gắn bộ thẻ vào lớp học / quiz lớp: phải là bộ người gửi xem được, không thì 404 như readable. */
+    public void requireReadable(Long uid, Collection<String> deckIds) {
+        if (deckIds != null) deckIds.forEach(id -> readable(uid, id));
+    }
+
     /**
      * Khoá dòng deck tới hết transaction: các thao tác ghi trên cùng deck chạy lần lượt.
      * Xem được nhưng thiếu quyền = 403; không xem được = 404.

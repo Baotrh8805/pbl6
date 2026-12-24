@@ -12,7 +12,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -40,12 +43,18 @@ public class HousekeepingJob {
     private final EmailVerificationTokenRepository verificationTokens;
     private final com.pbl6.flashcard.service.moderation.ModerationStore moderation;
     private final com.pbl6.flashcard.service.dictionary.DictionaryStore dictionary;
+    private final EmailVerificationService verification;
+    private final TransactionTemplate ownTx;
 
     public HousekeepingJob(RefreshTokenRepository refreshTokens, PasswordResetTokenRepository resetTokens,
                            ExtractionJobRepository jobs, UserRepository users, NotificationService notifications,
                            EmailVerificationTokenRepository verificationTokens,
                            com.pbl6.flashcard.service.moderation.ModerationStore moderation,
-                           com.pbl6.flashcard.service.dictionary.DictionaryStore dictionary) {
+                           com.pbl6.flashcard.service.dictionary.DictionaryStore dictionary,
+                           EmailVerificationService verification, PlatformTransactionManager txManager) {
+        this.verification = verification;
+        this.ownTx = new TransactionTemplate(txManager);
+        this.ownTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.moderation = moderation;
         this.dictionary = dictionary;
         this.verificationTokens = verificationTokens;
@@ -70,6 +79,9 @@ public class HousekeepingJob {
 
     @Transactional
     public int[] run(Instant now) {
+        // Chạy trước mọi lệnh ghi của transaction ngoài: mỗi lần xoá có transaction riêng (REQUIRES_NEW). Nếu ngoài đã khoá
+        // dòng đó trước (vd. deleteExpired xoá token hết hạn của chính tài khoản này) thì hai transaction chờ nhau mãi.
+        int h = deleteStaleUnverified(now);
         int a = refreshTokens.deleteExpired(now);
         int b = resetTokens.deleteExpired(now);
         Instant cutoff = now.minus(KEEP_FINISHED_JOBS);
@@ -86,7 +98,6 @@ public class HousekeepingJob {
         }
         // Thêm ở cuối mảng: chỉ số cũ (HousekeepingIT, log) giữ nguyên nghĩa
         int g = verificationTokens.deleteExpired(now);
-        int h = deleteStaleUnverified(now);
         // V38: bình luận AI chặn mà admin không xử lý quá 30 ngày (spec 2026-10-27 đêm §5): xoá bình luận từ điển, xoá trắng
         // bình luận đánh giá (giữ sao)
         int[] purged = moderation.purgeBlocked(now.minus(com.pbl6.flashcard.service.moderation.ModerationPolicy.BLOCKED_TTL));
@@ -106,13 +117,18 @@ public class HousekeepingJob {
      * users.createdAt là LocalDateTime theo múi giờ JVM (V1) -> so bằng cùng múi giờ. Một dòng lỗi (vd. FK lạ) không chặn dòng khác.
      */
     int deleteStaleUnverified(Instant now) {
+        // Tắt xác thực thì tài khoản chưa xác thực vẫn đăng nhập và học được: không phải tài khoản "ma"
+        if (!verification.required()) return 0;
         java.time.LocalDateTime before = java.time.LocalDateTime.ofInstant(now.minus(KEEP_UNVERIFIED), java.time.ZoneId.systemDefault());
         int n = 0;
         for (User u : users.findStaleUnverified(before)) {
             try {
-                verificationTokens.deleteByUserId(u.getId());
-                users.delete(u);
-                n++;
+                // Transaction riêng: FK lỗi ở một tài khoản chỉ huỷ việc xoá tài khoản đó, không kéo cả đêm dọn dẹp rollback
+                Integer deleted = ownTx.execute(s -> {
+                    verificationTokens.deleteByUserId(u.getId());
+                    return users.deleteIfUnverified(u.getId());
+                });
+                if (deleted != null) n += deleted;
             } catch (RuntimeException ex) {
                 log.warn("Housekeeping: không xoá được tài khoản chưa xác thực {}: {}", u.getId(), ex.getMessage());
             }

@@ -11,7 +11,7 @@ import {
   type SessionMark,
 } from "@/features/auth/authUtils";
 import { AUTH_EXPIRED_EVENT } from "@/services/apiClient";
-import { tokenStorage } from "@/services/tokenStorage";
+import { REFRESH_KEY, tokenStorage } from "@/services/tokenStorage";
 import { AuthContext } from "./authContextValue";
 
 const isAuthError = (e: unknown) =>
@@ -45,6 +45,32 @@ const writeSessionMark = (mark: SessionMark | null) => {
   }
 };
 
+/**
+ * Tab khác đăng xuất / đăng nhập tài khoản khác (localStorage dùng chung): tab này không được giữ hồ sơ cũ với token mới.
+ * tokenStorage.save() xoá rồi ghi lại từng key -> đợi loạt thay đổi xong mới xét, và không bao giờ xoá storage ở đây (sẽ
+ * xoá mất phiên tab kia vừa ghi). Cùng tài khoản nhận token mới (đổi mật khẩu, đăng nhập lại) thì không tải lại trang:
+ * request đọc token từ storage nên dùng ngay token mới, bài đang làm không mất.
+ */
+function useCrossTabSession(resetSession: (reason: "logout") => void, userEmail: string | null) {
+  useEffect(() => {
+    let timer: number | undefined;
+    const check = () => {
+      if (!tokenStorage.getToken()) resetSession("logout");
+      else if (normalizeEmail(tokenStorage.getEmail()) !== normalizeEmail(userEmail)) window.location.reload();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage || (e.key !== null && e.key !== REFRESH_KEY)) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, 100);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [resetSession, userEmail]);
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Đọc storage ngay lúc khởi tạo state thay vì setState trong effect.
   const [token, setToken] = useState<string | null>(() => tokenStorage.getToken());
@@ -71,13 +97,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Chỉ xoá phiên trên máy này (dùng khi server đã báo phiên hết hạn nên không cần gọi lại server).
   // reason: "logout" = người dùng tự đăng xuất -> /login không nhớ trang cũ; "expired" -> nhớ, nhưng chỉ cho đúng người đó.
-  const clearSession = useCallback((reason: "logout" | "expired") => {
-    tokenStorage.clear();
+  const resetSession = useCallback((reason: "logout" | "expired") => {
     setToken(null);
     setUserEmail(null);
     setUserProfile(null);
     setSessionMark((m) => endSessionMark(m, reason));
   }, []);
+  const clearSession = useCallback((reason: "logout" | "expired") => { tokenStorage.clear(); resetSession(reason); }, [resetSession]);
 
   const logout = useCallback(() => {
     const refreshToken = tokenStorage.getRefreshToken();
@@ -125,6 +151,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [clearSession]);
+
+  useCrossTabSession(resetSession, userEmail);
 
   const login = (newToken: string, refreshToken: string, email?: string, remember?: boolean) => {
     tokenStorage.save(newToken, refreshToken, email, remember);

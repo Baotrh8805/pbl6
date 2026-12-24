@@ -151,7 +151,7 @@ export function runDictionaryChecks(assert: (cond: boolean, msg: string) => void
   assert((translateStateNote("UNAVAILABLE", 0, 0, "local") ?? "").includes("thử lại"), "Model chưa sẵn sàng có hướng thử lại");
   // D34: bản dịch máy offline nói rõ nguồn + lý do; BUSY / UNAVAILABLE nhẹ nhàng, có hướng làm tiếp, không chữ "lỗi"
   const offNote = translateStateNote("OFF", 20, 20, "offline") ?? "";
-  assert(offNote.includes("offline") && offNote.includes("tắt"), "Dịch: bản offline nói rõ nguồn và lý do");
+  assert(offNote.includes("tự động cơ bản") && offNote.includes("tắt"), "Dịch: bản offline nói rõ nguồn và lý do");
   assert((translateStateNote("LIMIT", 0, 20, "offline") ?? "").includes("0/20"), "Dịch: bản offline do hết lượt nêu số lượt");
   for (const st of ["BUSY", "UNAVAILABLE", "AI_DOWN", "OFF", "LIMIT"] as const) {
     const n = translateStateNote(st, 0, 20) ?? "";

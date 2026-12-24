@@ -1,22 +1,21 @@
-import { SelectDropdown } from "@/components/ui/SelectDropdown";
-import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
 import { buildFolderMap } from "@/features/folders/components/folderTree";
 import React, { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { fetchDecks } from "@/services/deckService";
+import { useShell } from "@/components/layout/shellContext";
 import { fetchFolders } from "@/services/folderService";
 import { updateClassroom } from "@/services/classroomService";
-import type { Deck, FolderNode } from "@/types/api.types";
+import type { FolderNode } from "@/types/api.types";
 import type { Classroom, ClassroomPrivacy } from "@/types/classroom.types";
 import {
     CLASSROOM_JLPT_LEVELS as JLPT_LEVELS,
     WEEKDAYS,
     calculateScheduleDates as calculateDates,
-    filterAndSortDecks,
-    CLASSROOM_FOLDER_OPTIONS,
     sumSelectedDeckCards,
-    type DeckSortKey,
 } from "../classroomFormUtils";
+import { useClassroomDeckFilter } from "../useClassroomDeckFilter";
+import { ClassroomDeckFilterBar } from "./ClassroomDeckFilterBar";
+import { dayKey } from "@/lib/learningStats";
+import { extractErrorMessage } from "@/services/apiClient";
 
 interface Props {
     isOpen: boolean;
@@ -60,12 +59,12 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
             completedMembersCount: l.completedMembersCount || 0,
         }))
     );
-    const [myDecks, setMyDecks] = useState<Deck[]>([]);
+    const { decks: myDecks } = useShell();
     const [folders, setFolders] = useState<FolderNode[]>([]);
 
     // Lịch tuần & ngày bắt đầu để dời lịch hàng loạt
     const [startDate, setStartDate] = useState<string>(
-        () => classroom.lessons?.[0]?.scheduledDate || new Date().toISOString().split("T")[0]
+        () => classroom.lessons?.[0]?.scheduledDate || dayKey(new Date())
     );
     const [selectedDays, setSelectedDays] = useState<number[]>([1, 3, 5]);
     const [recalculatedMsg, setRecalculatedMsg] = useState(false);
@@ -74,51 +73,22 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
     // Modal Phân Bổ Thẻ Gộp Chung (Smart Deck Assign)
     const [assignModalOpen, setAssignModalOpen] = useState(false);
     const [assignSelectedDeckIds, setAssignSelectedDeckIds] = useState<string[]>([]);
-    const [assignSearch, setAssignSearch] = useState("");
-    const [assignLevelFilter, setAssignLevelFilter] = useState("ALL");
-    const [assignFolderFilter, setAssignFolderFilter] = useState("ALL");
-    const [assignSortBy, setAssignSortBy] = useState<DeckSortKey>("newest");
     const [assignMode, setAssignMode] = useState<"SPLIT_EVENLY" | "SEQUENTIAL">("SPLIT_EVENLY");
     const [assignAutoRename, setAssignAutoRename] = useState(false);
 
     // State cho dropdown chọn bộ thẻ lẻ của từng buổi học
     const [pickerOpenIdx, setPickerOpenIdx] = useState<number | null>(null);
-    const [pickerSearch, setPickerSearch] = useState("");
-    const [pickerLevelFilter, setPickerLevelFilter] = useState("ALL");
-    const [pickerFolderFilter, setPickerFolderFilter] = useState("ALL");
-    const [pickerSortBy, setPickerSortBy] = useState<DeckSortKey>("newest");
 
-    // Nạp danh sách bộ thẻ và thư mục khi mở modal
+    // Nạp danh sách thư mục khi mở modal (bộ thẻ lấy từ shell)
     useEffect(() => {
-        void fetchDecks().then(setMyDecks).catch(() => {});
         void fetchFolders().then(setFolders).catch(() => {});
     }, []);
 
     const folderMap = useMemo(() => buildFolderMap(folders), [folders]);
 
-    // Lọc và sắp xếp bộ thẻ cho Modal phân bổ
-    const filteredDecks = useMemo(
-        () =>
-            filterAndSortDecks(myDecks, {
-                search: assignSearch,
-                level: assignLevelFilter,
-                folder: assignFolderFilter,
-                sortBy: assignSortBy,
-            }, folders),
-        [myDecks, assignSearch, assignLevelFilter, assignFolderFilter, assignSortBy, folders]
-    );
-
-    // Lọc và sắp xếp bộ thẻ cho ô chọn riêng của từng buổi học
-    const filteredPickerDecks = useMemo(
-        () =>
-            filterAndSortDecks(myDecks, {
-                search: pickerSearch,
-                level: pickerLevelFilter,
-                folder: pickerFolderFilter,
-                sortBy: pickerSortBy,
-            }, folders),
-        [myDecks, pickerSearch, pickerLevelFilter, pickerFolderFilter, pickerSortBy, folders]
-    );
+    // Bộ lọc riêng cho Modal phân bổ và cho ô chọn bộ thẻ của từng buổi học
+    const { filter: assignFilter, setFilter: setAssignFilter, filtered: filteredDecks } = useClassroomDeckFilter(myDecks, folders);
+    const { filter: pickerFilter, setFilter: setPickerFilter, filtered: filteredPickerDecks } = useClassroomDeckFilter(myDecks, folders);
 
     const totalSelectedCards = useMemo(
         () => sumSelectedDeckCards(assignSelectedDeckIds, myDecks),
@@ -284,7 +254,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
             onUpdated(updated);
             onClose();
         } catch (err: any) {
-            setError(err.response?.data?.message || err.message || "Không thể cập nhật lớp học.");
+            setError(extractErrorMessage(err));
         } finally {
             setSubmitting(false);
         }
@@ -552,9 +522,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                 type="button"
                                 onClick={() => {
                                     setAssignModalOpen(true);
-                                    setAssignSearch("");
-                                    setAssignLevelFilter("ALL");
-                                    setAssignFolderFilter("ALL");
+                                    setAssignFilter((f) => ({ ...f, search: "", level: "ALL", folder: "ALL" }));
                                 }}
                                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                             >
@@ -671,7 +639,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                                     type="button"
                                                     onClick={() => {
                                                         setPickerOpenIdx(isPickerOpen ? null : idx);
-                                                        setPickerSearch("");
+                                                        setPickerFilter((f) => ({ ...f, search: "" }));
                                                     }}
                                                     className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-dashed border-blue-300 hover:border-blue-500 bg-white hover:bg-blue-50/60 text-blue-700 font-semibold text-[11px] transition-colors cursor-pointer"
                                                 >
@@ -705,65 +673,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                                         </button>
                                                     </div>
 
-                                                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                                                        <div className="sm:col-span-6 relative">
-                                                            <span className="material-symbols-outlined absolute left-2 top-2 text-slate-400 text-[15px]">
-                                                                search
-                                                            </span>
-                                                            <input
-                                                                type="text"
-                                                                autoFocus
-                                                                value={pickerSearch}
-                                                                onChange={(e) => setPickerSearch(e.target.value)}
-                                                                placeholder="Tìm kiếm bộ thẻ..."
-                                                                className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:border-blue-500 outline-none"
-                                                            />
-                                                        </div>
-
-                                                        <div className="sm:col-span-3">
-                                                            <FolderFilterDropdown
-                                                                ariaLabel="Lọc bộ thẻ theo thư mục"
-                                                                value={pickerFolderFilter}
-                                                                folders={folders}
-                                                                beforeFolders={CLASSROOM_FOLDER_OPTIONS}
-                                                                onChange={setPickerFolderFilter}
-                                                                fieldClassName="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                                            />
-                                                        </div>
-
-                                                        <div className="sm:col-span-3">
-                                                            <SelectDropdown
-                                                                value={pickerSortBy}
-                                                                onValueChange={(nextValue) => setPickerSortBy(nextValue as any)}
-                                                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
-                                                            >
-                                                                <option value="newest">Mới tạo nhất</option>
-                                                                <option value="oldest">Cũ nhất</option>
-                                                                <option value="cards_desc">Nhiều thẻ nhất</option>
-                                                                <option value="cards_asc">Ít thẻ nhất</option>
-                                                                <option value="title_asc">Tên A-Z</option>
-                                                            </SelectDropdown>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* HÀNG 2: BỘ LỌC CẤP ĐỘ JLPT DẠNG PILLS */}
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="text-[10px] text-slate-500 font-semibold mr-1">Cấp độ:</span>
-                                                        {["ALL", "N5", "N4", "N3", "N2", "N1"].map((lvl) => (
-                                                            <button
-                                                                key={lvl}
-                                                                type="button"
-                                                                onClick={() => setPickerLevelFilter(lvl)}
-                                                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                                                                    pickerLevelFilter === lvl
-                                                                        ? "bg-blue-600 text-white shadow-2xs"
-                                                                        : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                                                                }`}
-                                                            >
-                                                                {lvl === "ALL" ? "Tất cả" : lvl}
-                                                            </button>
-                                                        ))}
-                                                    </div>
+                                                    <ClassroomDeckFilterBar compact filter={pickerFilter} onChange={setPickerFilter} folders={folders} />
 
                                                     {/* Danh sách bộ thẻ có sẵn */}
                                                     <div className="max-h-56 overflow-y-auto space-y-1 pr-1 border border-slate-200 rounded-lg p-1 bg-white">
@@ -884,83 +794,12 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                 <div className="flex flex-col h-[78vh] max-h-[720px] text-xs">
                     {/* KHỐI 1: BỘ LỌC TÌM KIẾM */}
                     <div className="p-4 border-b border-slate-200/80 bg-slate-50/80 shrink-0 space-y-2.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <div className="sm:col-span-6 relative">
-                                <span className="material-symbols-outlined absolute left-2.5 top-2 text-slate-400 text-[16px]">
-                                    search
-                                </span>
-                                <input
-                                    type="text"
-                                    value={assignSearch}
-                                    onChange={(e) => setAssignSearch(e.target.value)}
-                                    placeholder="Tìm kiếm theo tên bộ thẻ..."
-                                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:border-blue-500 outline-none"
-                                />
-                            </div>
-
-                            <div className="sm:col-span-3">
-                                <FolderFilterDropdown
-                                    ariaLabel="Lọc bộ thẻ theo thư mục"
-                                    value={assignFolderFilter}
-                                    folders={folders}
-                                    beforeFolders={CLASSROOM_FOLDER_OPTIONS}
-                                    onChange={setAssignFolderFilter}
-                                    fieldClassName="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 truncate"
-                                />
-                            </div>
-
-                            <div className="sm:col-span-3">
-                                <SelectDropdown
-                                    value={assignSortBy}
-                                    onValueChange={(nextValue) => setAssignSortBy(nextValue as any)}
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
-                                >
-                                    <option value="newest">Mới tạo nhất</option>
-                                    <option value="oldest">Cũ nhất</option>
-                                    <option value="cards_desc">Nhiều thẻ nhất</option>
-                                    <option value="cards_asc">Ít thẻ nhất</option>
-                                    <option value="title_asc">Tên A-Z</option>
-                                </SelectDropdown>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] text-slate-500 font-semibold mr-1">Cấp độ:</span>
-                                {["ALL", "N5", "N4", "N3", "N2", "N1"].map((lvl) => (
-                                    <button
-                                        key={lvl}
-                                        type="button"
-                                        onClick={() => setAssignLevelFilter(lvl)}
-                                        className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                                            assignLevelFilter === lvl
-                                                ? "bg-blue-600 text-white shadow-2xs"
-                                                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                                        }`}
-                                    >
-                                        {lvl === "ALL" ? "Tất cả" : lvl}
-                                    </button>
-                                ))}
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setAssignSelectedDeckIds(filteredDecks.map((d) => d.id))}
-                                    className="text-[11px] text-blue-600 hover:underline font-semibold cursor-pointer"
-                                >
-                                    Chọn tất cả ({filteredDecks.length})
-                                </button>
-                                <span className="text-slate-300">|</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setAssignSelectedDeckIds([])}
-                                    className="text-[11px] text-slate-500 hover:underline cursor-pointer"
-                                >
-                                    Bỏ chọn hết
-                                </button>
-                            </div>
-                        </div>
+                        <ClassroomDeckFilterBar
+                            filter={assignFilter}
+                            onChange={setAssignFilter}
+                            folders={folders}
+                            selectAll={{ decks: filteredDecks, onSelect: setAssignSelectedDeckIds }}
+                        />
                     </div>
 
                     {/* KHỐI 2: DANH SÁCH BỘ THẺ */}

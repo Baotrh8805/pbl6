@@ -11,11 +11,19 @@ export const AUTH_EXPIRED_EVENT = "auth:expired";
  */
 export const DATA_CHANGED_EVENT = "data:changed";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** POST chỉ đọc (tra cứu, dịch, xem trước...): không phát DATA_CHANGED_EVENT, tránh tải lại cả shell. */
+    skipDataChanged?: boolean;
+  }
+}
+
 // Base API client pointing to Vite proxy (/api -> http://localhost:8080)
 export const apiClient = axios.create({
   baseURL: "/api",
   headers: {
     "Content-Type": "application/json",
+    "ngrok-skip-browser-warning": "1",
   },
   timeout: 15000,
 });
@@ -41,13 +49,19 @@ let refreshing: Promise<string> | null = null;
  * lỗi mạng -> ném lỗi không có response (giữ nguyên phiên, người dùng thử lại được).
  */
 function refreshAccessToken(): Promise<string> {
+  const refreshToken = tokenStorage.getRefreshToken();
   refreshing ??= axios
-    .post<{ accessToken: string }>(`${apiClient.defaults.baseURL}/auth/refresh`, {
-      refreshToken: tokenStorage.getRefreshToken(),
-    })
+    .post<{ accessToken: string }>(`${apiClient.defaults.baseURL}/auth/refresh`, { refreshToken })
     .then((res) => {
+      // Đăng xuất / đổi tài khoản trong lúc chờ: không ghi lại access token của phiên cũ vào storage
+      if (tokenStorage.getRefreshToken() !== refreshToken) throw new Error("Phiên đăng nhập đã thay đổi.");
       tokenStorage.setToken(res.data.accessToken);
       return res.data.accessToken;
+    })
+    .catch((e: unknown) => {
+      // Refresh token cũ bị từ chối vì vừa đổi mật khẩu / đăng nhập lại: phiên mới đã nằm trong storage, không đăng xuất
+      if (tokenStorage.getRefreshToken() !== refreshToken) throw new Error("Phiên đăng nhập đã thay đổi.");
+      throw e;
     })
     .finally(() => {
       refreshing = null;
@@ -66,7 +80,7 @@ function expireSession() {
 apiClient.interceptors.response.use(
   (response) => {
     const method = response.config.method?.toLowerCase();
-    if (method && method !== "get" && typeof window !== "undefined") {
+    if (method && method !== "get" && !response.config.skipDataChanged && typeof window !== "undefined") {
       window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
     }
     return response;

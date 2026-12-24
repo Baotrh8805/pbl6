@@ -96,12 +96,24 @@ public class ModerationStore {
 
     /** Số lần AI kết luận BLOCKED của một người kể từ mốc (kể cả đã được admin khôi phục: vẫn là hành vi). */
     public long countBlockedSince(long uid, Instant since) {
+        return countBlockedSince(List.of(uid), since).getOrDefault(uid, 0L);
+    }
+
+    /** Như trên cho nhiều người một lúc (một query): userId -> số lần; người không có lần nào thì vắng mặt. */
+    public Map<Long, Long> countBlockedSince(Collection<Long> uids, Instant since) {
+        Map<Long, Long> out = new HashMap<>();
+        if (uids.isEmpty()) return out;
+        String in = inList(uids.size());
         Timestamp t = Timestamp.from(since);
-        Long a = jdbc.queryForObject("SELECT count(*) FROM dict_comments WHERE user_id = ? AND mod_verdict = 'BLOCKED' AND mod_at >= ?",
-                Long.class, uid, t);
-        Long b = jdbc.queryForObject("SELECT count(*) FROM deck_ratings WHERE user_id = ? AND mod_verdict = 'BLOCKED' AND mod_at >= ?",
-                Long.class, uid, t);
-        return (a == null ? 0 : a) + (b == null ? 0 : b);
+        List<Object> args = new ArrayList<>(uids);
+        args.add(t);
+        args.addAll(uids);
+        args.add(t);
+        jdbc.query("SELECT user_id, count(*) FROM (SELECT user_id FROM dict_comments WHERE user_id IN " + in
+                        + " AND mod_verdict = 'BLOCKED' AND mod_at >= ? UNION ALL SELECT user_id FROM deck_ratings WHERE user_id IN " + in
+                        + " AND mod_verdict = 'BLOCKED' AND mod_at >= ?) x GROUP BY user_id",
+                rs -> { out.put(rs.getLong(1), rs.getLong(2)); }, args.toArray());
+        return out;
     }
 
     public record Counts(long flagged, long blocked, long pending) {
