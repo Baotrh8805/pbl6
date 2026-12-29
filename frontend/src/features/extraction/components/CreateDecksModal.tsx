@@ -4,11 +4,12 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { extractErrorMessage } from "@/services/apiClient";
-import { fetchFolders } from "@/services/folderService";
+import { createFolder, fetchFolders } from "@/services/folderService";
 import { createDecksFromExtraction } from "@/services/extractionService";
 import { useAsync } from "@/lib/useAsync";
 import { JLPT_LEVELS } from "@/lib/deckUtils";
-import { flattenFolders } from "@/features/folders/components/folderTree";
+import { FolderFilterDropdown } from "@/features/folders/components/FolderFilterDropdown";
+import { buildFolderMap } from "@/features/folders/components/folderTree";
 import { ExpandableInput } from "@/features/insights/components/PreviewRemedialDeckModal";
 import type { Deck, ExtractionItem, ExtractionJob } from "@/types/api.types";
 import { defaultDeckLevel, defaultDeckTitle } from "../extractionUtils";
@@ -37,10 +38,16 @@ export const CreateDecksModal: React.FC<Props> = ({ isOpen, onClose, ...props })
 const CreateDecksForm: React.FC<Omit<Props, "isOpen" | "onClose"> & {
   formId: string; onSavingChange: (saving: boolean) => void;
 }> = ({ formId, job, items, onSavingChange, onCreated }) => {
-  const folderState = useAsync(fetchFolders, []);
-  const folders = flattenFolders(folderState.data ?? []);
+  const [folderAttempt, setFolderAttempt] = useState(0);
+  const folderState = useAsync(fetchFolders, [folderAttempt]);
+  const folderTree = folderState.data ?? [];
+  const folderMap = buildFolderMap(folderTree);
   const title = defaultDeckTitle(job, "vocab").slice(0, 185);
   const [folderId, setFolderId] = useState("");
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderTitle, setNewFolderTitle] = useState("");
+  const [creatingBusy, setCreatingBusy] = useState(false);
+  const [folderCreateError, setFolderCreateError] = useState<string | null>(null);
   const [level, setLevel] = useState(() => defaultDeckLevel(job.stats, items.filter(i => i.selected),
     { kind: "vocab", levelFilter: job.options.levelFilter }) ?? job.options.userLevel);
   const [decks, setDecks] = useState(() => {
@@ -64,6 +71,27 @@ const CreateDecksForm: React.FC<Omit<Props, "isOpen" | "onClose"> & {
     setCount(String(applied.decks.length));
     setError(null);
     setSplitPending(false);
+  };
+
+  const handleCreateFolder = async () => {
+    const trimmed = newFolderTitle.trim();
+    if (!trimmed) {
+      setFolderCreateError("Vui lòng nhập tên thư mục.");
+      return;
+    }
+    setCreatingBusy(true);
+    setFolderCreateError(null);
+    try {
+      const created = await createFolder({ title: trimmed, parentId: folderId || null });
+      setFolderId(created.id);
+      setFolderAttempt((n) => n + 1);
+      setNewFolderTitle("");
+      setCreatingFolder(false);
+    } catch (err) {
+      setFolderCreateError(extractErrorMessage(err));
+    } finally {
+      setCreatingBusy(false);
+    }
   };
 
   const submit = async (event: React.SubmitEvent<HTMLFormElement>) => {
@@ -95,12 +123,77 @@ const CreateDecksForm: React.FC<Omit<Props, "isOpen" | "onClose"> & {
       <fieldset disabled={saving} className="space-y-4 disabled:opacity-60">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-4">
           <p className="text-sm font-semibold text-blue-950">{cards.length} từ vựng · {nonempty.length} bộ thẻ</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="space-y-1.5"><span className={labelClass}>Thư mục</span>
-              <SelectDropdown value={folderId} onValueChange={(nextValue) => setFolderId(nextValue)} className={fieldClass}>
-                <option value="">Ngoài thư mục (gốc)</option>
-                {folders.map(folder => <option key={folder.id} value={folder.id}>{"　".repeat(folder.depth)}{folder.title}</option>)}
-              </SelectDropdown></label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={`${formId}-folder`} className={labelClass}>Thư mục</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreatingFolder((v) => !v);
+                    setFolderCreateError(null);
+                  }}
+                  disabled={saving || creatingBusy}
+                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-blue-700 hover:text-blue-900 cursor-pointer disabled:opacity-50"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+                    {creatingFolder ? "close" : "create_new_folder"}
+                  </span>
+                  <span>{creatingFolder ? "Đóng" : "Tạo mới"}</span>
+                </button>
+              </div>
+              <FolderFilterDropdown
+                id={`${formId}-folder`}
+                ariaLabel="Thư mục"
+                fieldClassName="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                folders={folderTree}
+                beforeFolders={[{ value: "", label: "Ngoài thư mục (gốc)", icon: "folder_open" }]}
+                value={folderId}
+                onChange={(nextValue) => setFolderId(nextValue)}
+                disabled={saving || creatingBusy}
+              />
+              {creatingFolder && (
+                <div className="mt-2 rounded-xl border border-blue-200 bg-white p-2.5 space-y-2 shadow-xs">
+                  <p className="text-[11px] text-slate-500 truncate">
+                    Tạo trong: <strong className="text-slate-700">{folderId ? (folderMap.get(folderId)?.path ?? "Thư mục đã chọn") : "Ngoài thư mục (gốc)"}</strong>
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newFolderTitle}
+                      onChange={(e) => {
+                        setNewFolderTitle(e.target.value);
+                        if (folderCreateError) setFolderCreateError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleCreateFolder();
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          setCreatingFolder(false);
+                          setFolderCreateError(null);
+                        }
+                      }}
+                      placeholder="Nhập tên thư mục mới..."
+                      maxLength={120}
+                      autoFocus
+                      disabled={creatingBusy}
+                      className={`${fieldClass} flex-1 min-w-0`}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void handleCreateFolder()}
+                      isLoading={creatingBusy}
+                    >
+                      Tạo
+                    </Button>
+                  </div>
+                  {folderCreateError && <p role="alert" className="text-xs text-error">{folderCreateError}</p>}
+                </div>
+              )}
+            </div>
             <label className="space-y-1.5"><span className={labelClass}>Cấp độ các bộ thẻ</span>
               <SelectDropdown value={level} onValueChange={(nextValue) => setLevel(nextValue)} className={fieldClass}>
                 {JLPT_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}

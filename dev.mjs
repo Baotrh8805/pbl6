@@ -1,59 +1,21 @@
 import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { promisify } from "node:util";
 import { cancelled, portFrom, processFailure, requireFreePorts, waitForHttp, withProcesses } from "./scripts/local-process.mjs";
 
-const runFile = promisify(execFile);
-const restoredContainer = "pbl6-postgres-mynihongo";
-
 async function startLocalDatabase(start, signal) {
-    const dockerOutput = async (args) => {
-        try {
-            return (await runFile("docker", args, { signal })).stdout.trim();
-        } catch (error) {
-            signal.throwIfAborted();
-            throw new Error(error.stderr?.trim() || "Không chạy được Docker. Hãy mở Docker Desktop.");
-        }
-    };
-    const restored = await dockerOutput([
-        "container", "ls", "-a", "--filter", `name=^/${restoredContainer}$`, "--format", "{{.Names}}",
-    ]);
-    if (restored === restoredContainer) {
-        const info = JSON.parse(await dockerOutput(["container", "inspect", "--format", "{{json .}}", restoredContainer]));
-        const port = info.HostConfig.PortBindings?.["5432/tcp"]?.[0]?.HostPort;
-        const settings = Object.fromEntries(info.Config.Env.map((item) => {
-            const equals = item.indexOf("=");
-            return [item.slice(0, equals), item.slice(equals + 1)];
-        }));
-        const { POSTGRES_DB: database, POSTGRES_USER: username, POSTGRES_PASSWORD: password } = settings;
-        if (!port || !database || !username || password === undefined) {
-            throw new Error(`Thiếu cấu hình kết nối PostgreSQL trong container ${restoredContainer}.`);
-        }
-        await dockerOutput(["start", restoredContainer]);
-        for (let attempt = 0; attempt < 45; attempt++) {
-            try {
-                await runFile("docker", [
-                    "exec", restoredContainer, "pg_isready", "-h", "127.0.0.1", "-U", username, "-d", database,
-                ], { signal, timeout: 2000 });
-                console.log(`[dev] PostgreSQL local: ${database} tại 127.0.0.1:${port}`);
-                return { port, database, username, password };
-            } catch {
-                signal.throwIfAborted();
-                await delay(1000, undefined, { signal });
-            }
-        }
-        throw new Error(`PostgreSQL trong ${restoredContainer} chưa sẵn sàng.`);
-    }
-
     const db = start("PostgreSQL", "docker", ["compose", "up", "-d", "--wait", "--wait-timeout", "45", "postgres"]);
     const result = await Promise.race([db.done, cancelled(signal)]);
     signal.throwIfAborted();
     if (result.code !== 0) throw processFailure(db);
-    console.log("[dev] PostgreSQL local: pbl6_db tại 127.0.0.1:5432");
-    return { port: 5432, database: "pbl6_db", username: "postgres", password: "password123" };
+    const { stdout } = await promisify(execFile)("docker", [
+        "compose", "exec", "-T", "postgres", "sh", "-c",
+        'printf "%s\\0%s\\0%s" "$POSTGRES_DB" "$POSTGRES_USER" "$POSTGRES_PASSWORD"',
+    ], { signal });
+    const [database, username, password] = stdout.split("\0");
+    return { port: 5432, database, username, password };
 }
 
 await withProcesses(async (start, signal) => {
@@ -88,9 +50,23 @@ await withProcesses(async (start, signal) => {
         }
     }
 
+    const mailEnv = {};
+    for (const key of [
+        "SPRING_MAIL_HOST",
+        "SPRING_MAIL_PORT",
+        "SPRING_MAIL_USERNAME",
+        "SPRING_MAIL_PASSWORD",
+        "SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH",
+        "SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE",
+        "MAIL_FROM",
+    ]) {
+        if (rootDotEnv[key]) mailEnv[key] = rootDotEnv[key];
+    }
+
     const env = {
         ...(rootDotEnv.GOOGLE_CLIENT_ID ? { GOOGLE_CLIENT_ID: rootDotEnv.GOOGLE_CLIENT_ID } : {}),
         ...(rootDotEnv.VITE_GOOGLE_CLIENT_ID ? { VITE_GOOGLE_CLIENT_ID: rootDotEnv.VITE_GOOGLE_CLIENT_ID } : {}),
+        ...mailEnv,
         ...process.env,
         BE_PORT: String(backendPort),
         FE_PORT: String(frontendPort),
@@ -108,7 +84,7 @@ await withProcesses(async (start, signal) => {
             APP_MIGRATION_URL: "",
             APP_AI_SERVICE_URL: "http://127.0.0.1:0",
             JWT_SECRET: env.JWT_SECRET || randomBytes(64).toString("hex"),
-            APP_AUTH_EMAIL_VERIFICATION_FORCED_OFF: "true",
+            APP_AUTH_EMAIL_VERIFICATION_FORCED_OFF: env.SPRING_MAIL_HOST ? "false" : "true",
             FRONTEND_URL: `http://localhost:${frontendPort}`,
         });
         if (!process.env.JWT_SECRET) console.log("[dev] Dùng JWT_SECRET tạm thời cho lần chạy local này.");

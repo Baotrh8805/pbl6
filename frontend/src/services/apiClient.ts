@@ -136,6 +136,9 @@ export function extractErrorMessage(error: unknown): string {
       }
     }
     if (typeof data === "string" && data.trim().length > 0) {
+      if (data.trimStart().startsWith("<")) {
+        return "Máy chủ tạm thời chưa kết nối được. Vui lòng kiểm tra backend hoặc thử lại sau.";
+      }
       return data;
     }
     if (data && typeof data === "object") {

@@ -23,8 +23,10 @@ await withProcesses(async (start, signal) => {
         console.warn("[public] Không thấy ai-service/venv — bỏ qua khởi động AI Service local.");
     }
 
-    console.log("[public] Đang build và khởi động Docker (DB + Backend + Frontend)...");
-    const compose = start("Docker Compose", "docker", ["compose", "-f", "docker-compose.prod.yml", "up", "-d", "--build"]);
+    const composeArgs = ["compose", "-f", "docker-compose.prod.yml", "up", "-d", "--build"];
+
+    console.log("[public] Đang build và khởi động Docker (Backend + Frontend)...");
+    const compose = start("Docker Compose", "docker", composeArgs);
     const composeRes = await Promise.race([compose.done, cancelled(signal)]);
     signal.throwIfAborted();
     if (composeRes.code !== 0) throw processFailure(compose);
