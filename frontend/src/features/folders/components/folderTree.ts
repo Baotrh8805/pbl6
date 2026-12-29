@@ -44,6 +44,25 @@ export function computeFolderMetrics(decks: Deck[] | null | undefined): FolderMe
   return map;
 }
 
+/** Cộng dồn số bộ thẻ và số thẻ từ tất cả thư mục con lên thư mục cha. */
+export function computeRecursiveFolderMetrics(folders: FolderNode[], direct: FolderMetrics): FolderMetrics {
+  const map: FolderMetrics = { ...direct };
+  const visit = (node: FolderNode): { decks: number; cards: number } => {
+    const base = direct[node.id] ?? { decks: 0, cards: 0 };
+    let decks = base.decks;
+    let cards = base.cards;
+    for (const child of node.children ?? []) {
+      const sub = visit(child);
+      decks += sub.decks;
+      cards += sub.cards;
+    }
+    map[node.id] = { decks, cards };
+    return { decks, cards };
+  };
+  for (const root of folders) visit(root);
+  return map;
+}
+
 export interface FlatFolder {
   id: string;
   title: string;

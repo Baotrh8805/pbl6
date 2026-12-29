@@ -7,6 +7,7 @@ export interface FolderDetailHeaderProps {
   folder: FolderNode;
   breadcrumbs: FolderNode[];
   decksCount: number;
+  cardsCount?: number;
   subfoldersCount: number;
   /** Chuyển tới thư mục khác ("" = gốc). */
   onNavigate: (folderId: string) => void;
@@ -24,6 +25,7 @@ export const FolderDetailHeader: React.FC<FolderDetailHeaderProps> = ({
   folder,
   breadcrumbs,
   decksCount,
+  cardsCount = 0,
   subfoldersCount,
   onNavigate,
   onAddExistingDeck,
@@ -145,9 +147,13 @@ export const FolderDetailHeader: React.FC<FolderDetailHeaderProps> = ({
             {folder.description?.trim() && (
               <p className="font-body-sm text-sm text-on-surface-variant max-w-2xl">{folder.description}</p>
             )}
-            <div className="flex items-center gap-4 text-xs text-outline pt-1">
+            <div className="flex items-center gap-3 flex-wrap text-xs text-outline pt-1">
               <span>
-                <strong>{decksCount}</strong> bộ thẻ trực thuộc
+                <strong>{decksCount}</strong> bộ thẻ
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong>{cardsCount}</strong> thẻ
               </span>
               <span aria-hidden="true">•</span>
               <span>

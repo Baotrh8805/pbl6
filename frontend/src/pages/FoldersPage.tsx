@@ -28,6 +28,7 @@ import { FolderCardSkeleton } from "@/features/folders/components/FolderCard";
 import { FolderDeckList } from "@/features/folders/components/FolderDeckList";
 import {
   computeFolderMetrics,
+  computeRecursiveFolderMetrics,
   findFolder,
   getBreadcrumbs,
 } from "@/features/folders/components/folderTree";
@@ -102,7 +103,11 @@ export const FoldersPage: React.FC = () => {
     setParams(next, { replace: true });
   };
 
-  const folderMetrics = useMemo(() => computeFolderMetrics(allDecksData), [allDecksData]);
+  const directFolderMetrics = useMemo(() => computeFolderMetrics(allDecksData), [allDecksData]);
+  const folderMetrics = useMemo(
+    () => computeRecursiveFolderMetrics([...tree, ...(sharedFolders ?? [])], directFolderMetrics),
+    [tree, sharedFolders, directFolderMetrics]
+  );
 
   const [filteredSubfolders, filteredSharedFolders, filteredDecks] = useMemo(() => {
     const filters = { q: qParam, level: levelParam, period };
@@ -196,6 +201,7 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
           folder={currentFolder}
           breadcrumbs={breadcrumbs}
           decksCount={folderMetrics[currentFolder.id]?.decks ?? 0}
+          cardsCount={folderMetrics[currentFolder.id]?.cards ?? 0}
           subfoldersCount={subfolders.length}
           onNavigate={openFolder}
           onAddExistingDeck={openAddExisting}
@@ -314,7 +320,7 @@ Thư mục con và các bộ thẻ bên trong sẽ được chuyển ra ngoài c
         <FolderDeckList
           folder={currentFolder}
           decks={filteredDecks}
-          isFiltered={isFiltered && (folderMetrics[currentFolder.id]?.decks ?? 0) > 0}
+          isFiltered={isFiltered && (directFolderMetrics[currentFolder.id]?.decks ?? 0) > 0}
           reviews={statsLoading || statsError ? undefined : reviews}
           newDeckIds={createdIds}
           loading={decksLoading}
