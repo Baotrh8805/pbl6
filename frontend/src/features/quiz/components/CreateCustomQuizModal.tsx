@@ -408,6 +408,11 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
             }
         }
 
+        const maxDynamic = (multiCaps?.distinctTerms ?? localDistinctTerms.distinct) > 0
+            ? Math.min(100, multiCaps?.distinctTerms ?? localDistinctTerms.distinct)
+            : 100;
+        const effectiveQuestionCount = Math.min(questionCount, maxDynamic);
+
         setSubmitting(true);
         setError("");
         try {
@@ -416,7 +421,7 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
                 description: description.trim() || null,
                 level: displayLevel,
                 sourceDeckIds: selectedSourceIds,
-                questionCount: generationMode === "FIXED" ? fixedQuestions.length : questionCount,
+                questionCount: generationMode === "FIXED" ? fixedQuestions.length : effectiveQuestionCount,
                 timeLimitSeconds,
                 questionTypes: questionTypes.length > 0 ? questionTypes : (["meaning"] as QuizQuestionType[]),
                 generationMode,
@@ -778,34 +783,52 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2">
-                                        {QUESTION_COUNT_PRESETS.map((n) => (
-                                            <button
-                                                key={n}
-                                                type="button"
-                                                onClick={() => setQuestionCount(n)}
-                                                className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                                                    questionCount === n
-                                                        ? "border-blue-600 bg-blue-600 text-white"
-                                                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                                }`}
-                                            >
-                                                {n} câu
-                                            </button>
-                                        ))}
-                                        <label className="inline-flex items-center gap-2 ml-auto text-xs text-slate-600">
-                                            <span>Tự nhập:</span>
-                                            <input
-                                                type="number"
-                                                min={1}
-                                                max={100}
-                                                value={questionCount}
-                                                onChange={(e) => {
-                                                    const v = Math.floor(Number(e.target.value));
-                                                    if (Number.isFinite(v)) setQuestionCount(Math.min(100, Math.max(1, v)));
-                                                }}
-                                                className="w-16 px-2 py-1 rounded-lg border border-slate-200 text-right font-bold text-slate-900"
-                                            />
-                                        </label>
+                                        {(() => {
+                                            const maxDynamicQuestions = distinctCount > 0 ? Math.min(100, distinctCount) : 100;
+                                            const effectiveQuestionCount = Math.min(questionCount, maxDynamicQuestions);
+                                            return (
+                                                <>
+                                                    {QUESTION_COUNT_PRESETS.map((n) => {
+                                                        const overLimit = distinctCount > 0 && n > maxDynamicQuestions;
+                                                        const active = effectiveQuestionCount === n && !overLimit;
+                                                        return (
+                                                            <button
+                                                                key={n}
+                                                                type="button"
+                                                                disabled={overLimit}
+                                                                title={overLimit ? `Kho thẻ nguồn hiện có tối đa ${maxDynamicQuestions} câu` : undefined}
+                                                                onClick={() => setQuestionCount(n)}
+                                                                className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all ${
+                                                                    overLimit
+                                                                        ? "border-slate-200 bg-slate-50 text-slate-400 opacity-60 cursor-not-allowed"
+                                                                        : active
+                                                                          ? "border-blue-600 bg-blue-600 text-white cursor-pointer"
+                                                                          : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                                                }`}
+                                                            >
+                                                                {n} câu
+                                                            </button>
+                                                        );
+                                                    })}
+                                                    <label className="inline-flex items-center gap-2 ml-auto text-xs text-slate-600">
+                                                        <span>Tự nhập{distinctCount > 0 ? ` (tối đa ${maxDynamicQuestions})` : ""}:</span>
+                                                        <input
+                                                            type="number"
+                                                            min={1}
+                                                            max={maxDynamicQuestions}
+                                                            value={effectiveQuestionCount}
+                                                            onChange={(e) => {
+                                                                const v = Math.floor(Number(e.target.value));
+                                                                if (Number.isFinite(v)) {
+                                                                    setQuestionCount(Math.min(maxDynamicQuestions, Math.max(1, v)));
+                                                                }
+                                                            }}
+                                                            className="w-16 px-2 py-1 rounded-lg border border-slate-200 text-right font-bold text-slate-900"
+                                                        />
+                                                    </label>
+                                                </>
+                                            );
+                                        })()}
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -841,7 +864,7 @@ export const CreateCustomQuizModal: React.FC<CreateCustomQuizModalProps> = ({
                                                             {count} thẻ
                                                         </span>
                                                     )}
-                                                    <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-75 z-50">
+                                                    <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-75 z-50">
                                                         {QUESTION_TYPE_LABELS[type]}
                                                     </span>
                                                 </label>

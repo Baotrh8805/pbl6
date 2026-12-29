@@ -226,7 +226,13 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                                 <p className="text-xs text-slate-600 leading-relaxed">
                                     {customQuiz.generationMode === "FIXED"
                                         ? `Bài kiểm tra này gồm bộ ${customQuiz.questionCount} câu hỏi cố định đã được biên soạn sẵn để mọi lượt thi được đánh giá công bằng trên cùng một đề.`
-                                        : `Bài kiểm tra tự động rút ngẫu nhiên ${customQuiz.questionCount} câu phân bổ đều từ ${customQuiz.sourceDecks.length} bộ thẻ nguồn mỗi lần bạn bắt đầu.`}
+                                        : (() => {
+                                              const actualCount =
+                                                  effectiveCardCount != null && effectiveCardCount > 0
+                                                      ? Math.min(customQuiz.questionCount, effectiveCardCount)
+                                                      : customQuiz.questionCount;
+                                              return `Bài kiểm tra tự động rút ngẫu nhiên ${actualCount} câu phân bổ đều từ ${customQuiz.sourceDecks.length} bộ thẻ nguồn mỗi lần bạn bắt đầu.`;
+                                          })()}
                                 </p>
                                 {customQuiz.generationMode === "DYNAMIC" && (
                                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -265,7 +271,14 @@ export const QuizStartScreen: React.FC<QuizStartScreenProps> = ({
                                         <dd className="font-semibold text-slate-900">
                                             {customQuiz?.timeLimitSeconds
                                                 ? formatTimeLimitLabel(customQuiz.timeLimitSeconds)
-                                                : `~${Math.ceil(((isLockedConfig && customQuiz ? customQuiz.questionCount : size) * SECONDS_PER_QUESTION) / 60)} phút`}
+                                                : (() => {
+                                                      const actualLockedCount =
+                                                          customQuiz && customQuiz.generationMode === "DYNAMIC" && effectiveCardCount != null && effectiveCardCount > 0
+                                                              ? Math.min(customQuiz.questionCount, effectiveCardCount)
+                                                              : customQuiz?.questionCount ?? size;
+                                                      const countForTime = isLockedConfig && customQuiz ? actualLockedCount : size;
+                                                      return `~${Math.ceil((countForTime * SECONDS_PER_QUESTION) / 60)} phút`;
+                                                  })()}
                                         </dd>
                                     </div>
                                 )}
