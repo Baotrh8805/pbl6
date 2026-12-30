@@ -135,6 +135,7 @@ export async function materializeTempDecks<T extends { deckIds?: string[] }>(
     level: string;
     description?: string;
     visibility: "private" | "public";
+    allowDuplicate?: boolean;
     cards: { term: string; reading: string | null; meaning: string; hanViet: string | null; level: string }[];
   }) => Promise<{ id: string }>
 ): Promise<T[]> {
@@ -153,6 +154,7 @@ export async function materializeTempDecks<T extends { deckIds?: string[] }>(
               level: draft.level || "N5",
               description: draft.description,
               visibility: "private",
+              allowDuplicate: true,
               cards: draft.cards.map((c) => ({
                 term: c.term,
                 reading: c.reading || null,
