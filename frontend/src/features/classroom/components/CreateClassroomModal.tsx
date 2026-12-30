@@ -19,6 +19,9 @@ import {
     CLASSROOM_JLPT_LEVELS as JLPT_LEVELS,
     WEEKDAYS,
     calculateScheduleDates as calculateDates,
+    isTempDeckId,
+    materializeTempDecks,
+    splitDecksEvenlyIntoLessons,
     sumSelectedDeckCards,
 } from "../classroomFormUtils";
 import { useClassroomDeckFilter } from "../useClassroomDeckFilter";
@@ -227,31 +230,19 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         if (assignSelectedDeckIds.length === 0) return;
 
         if (assignMode === "SPLIT_EVENLY") {
-            // Lựa chọn B: Chia đều theo tổng số lượng thẻ
-            const selectedDeckTitles = assignSelectedDeckIds
-                .map((id) => myDecks.find((d) => d.id === id)?.title)
-                .filter(Boolean);
-            const joinedTitles =
-                selectedDeckTitles.length === 1
-                    ? selectedDeckTitles[0]
-                    : `${selectedDeckTitles.length} bộ thẻ (${selectedDeckTitles.slice(0, 2).join(", ")}${
-                          selectedDeckTitles.length > 2 ? "..." : ""
-                      })`;
-
-            setLessons((prev) =>
-                prev.map((l, i) => {
-                    const startCard = i * cardsPerLesson + 1;
-                    const endCard = Math.min((i + 1) * cardsPerLesson, totalSelectedCards);
-                    return {
-                        ...l,
-                        deckIds: assignSelectedDeckIds,
-                        title:
-                            assignAutoRename && totalSelectedCards > 0
-                                ? `Buổi ${i + 1}: ${joinedTitles} (Thẻ ${startCard} - ${endCard})`
-                                : l.title,
-                    };
-                })
+            const { nextLessons, splitDecks } = splitDecksEvenlyIntoLessons(
+                assignSelectedDeckIds,
+                myDecks,
+                lessons,
+                name,
+                jlptLevel,
+                assignAutoRename
             );
+            setAiDecks((prev) => [
+                ...prev.filter((d) => !d.tempId.startsWith("temp-split-deck-")),
+                ...splitDecks,
+            ]);
+            setLessons(nextLessons);
         } else {
             // Lựa chọn A: Gán nguyên vẹn theo thứ tự (1 bộ = 1 buổi)
             setLessons((prev) =>
@@ -273,7 +264,7 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         setAssignModalOpen(false);
     };
 
-    // Xử lý tạo lớp học: Tạo thật các bộ thẻ AI vào DB trước, sau đó lưu lớp học
+    // Xử lý tạo lớp học: Tạo thật các bộ thẻ AI / chia đều vào DB trước, sau đó lưu lớp học
     const handleSubmit = async () => {
         if (!name.trim()) return;
         if (bookFile && aiDecks.length > 0 && (Number(wordsPerLessonInput) !== wordsPerLesson || !wordsPerLessonInput.trim())) {
@@ -283,45 +274,8 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
         setSubmitting(true);
         setError(null);
         try {
-            // 1. Tạo các bộ thẻ AI thật vào database
-            const realLessonInputs: CreateLessonInput[] = [];
-            const tempToRealMap = new Map<string, string>();
-
-            for (const l of lessons) {
-                const finalDeckIds: string[] = [];
-                for (const did of l.deckIds || []) {
-                    if (did.startsWith("temp-ai-deck-")) {
-                        if (!tempToRealMap.has(did)) {
-                            const aiD = aiDecks.find((x) => x.tempId === did);
-                            if (aiD && aiD.cards.length > 0) {
-                                const createdDeck = await createDeck({
-                                    title: aiD.title,
-                                    level: aiD.level || "N5",
-                                    description: aiD.description,
-                                    visibility: "private",
-                                    cards: aiD.cards.map((c) => ({
-                                        term: c.term,
-                                        reading: c.reading || null,
-                                        meaning: c.meaning,
-                                        hanViet: c.hanViet || null,
-                                        level: aiD.level || "N5",
-                                    })),
-                                });
-                                tempToRealMap.set(did, createdDeck.id);
-                                finalDeckIds.push(createdDeck.id);
-                            }
-                        } else {
-                            finalDeckIds.push(tempToRealMap.get(did)!);
-                        }
-                    } else {
-                        finalDeckIds.push(did);
-                    }
-                }
-                realLessonInputs.push({
-                    ...l,
-                    deckIds: finalDeckIds,
-                });
-            }
+            // 1. Tạo các bộ thẻ nháp (AI hoặc chia đều) thật vào database
+            const realLessonInputs = await materializeTempDecks(lessons, aiDecks, createDeck);
 
             // 2. Gọi API tạo lớp học với danh sách buổi học kèm bộ thẻ thật
             const res = await createClassroom({
@@ -731,14 +685,14 @@ export const CreateClassroomModal: React.FC<Props> = ({ isOpen, onClose, onCreat
                                 lessons.map((lesson, idx) => {
                                     const assignedDecks = (lesson.deckIds || [])
                                         .map((did) => {
-                                            if (did.startsWith("temp-ai-deck-")) {
+                                            if (isTempDeckId(did)) {
                                                 const aiD = aiDecks.find((x) => x.tempId === did);
                                                 if (aiD) {
                                                     return {
                                                         id: aiD.tempId,
                                                         title: aiD.title,
                                                         cards: aiD.cards.map((c, i) => ({ id: `card-${i}`, ...c })),
-                                                        isAiGenerated: true,
+                                                        isAiGenerated: did.startsWith("temp-ai-deck-"),
                                                         aiDeck: aiD,
                                                     };
                                                 }

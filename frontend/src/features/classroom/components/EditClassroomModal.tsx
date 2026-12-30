@@ -2,15 +2,20 @@ import { buildFolderMap } from "@/features/folders/components/folderTree";
 import React, { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { useShell } from "@/components/layout/shellContext";
+import { createDeck } from "@/services/deckService";
 import { fetchFolders } from "@/services/folderService";
 import { updateClassroom } from "@/services/classroomService";
-import type { FolderNode } from "@/types/api.types";
+import type { Deck, FolderNode } from "@/types/api.types";
 import type { Classroom, ClassroomPrivacy } from "@/types/classroom.types";
 import {
     CLASSROOM_JLPT_LEVELS as JLPT_LEVELS,
     WEEKDAYS,
     calculateScheduleDates as calculateDates,
+    isTempDeckId,
+    materializeTempDecks,
+    splitDecksEvenlyIntoLessons,
     sumSelectedDeckCards,
+    type SplitDeckDraft,
 } from "../classroomFormUtils";
 import { useClassroomDeckFilter } from "../useClassroomDeckFilter";
 import { ClassroomDeckFilterBar } from "./ClassroomDeckFilterBar";
@@ -61,6 +66,7 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
     );
     const { decks: myDecks } = useShell();
     const [folders, setFolders] = useState<FolderNode[]>([]);
+    const [splitDecks, setSplitDecks] = useState<SplitDeckDraft[]>([]);
 
     // Lịch tuần & ngày bắt đầu để dời lịch hàng loạt
     const [startDate, setStartDate] = useState<string>(
@@ -165,30 +171,16 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
         if (assignSelectedDeckIds.length === 0) return;
 
         if (assignMode === "SPLIT_EVENLY") {
-            const selectedDeckTitles = assignSelectedDeckIds
-                .map((id) => myDecks.find((d) => d.id === id)?.title)
-                .filter(Boolean);
-            const joinedTitles =
-                selectedDeckTitles.length === 1
-                    ? selectedDeckTitles[0]
-                    : `${selectedDeckTitles.length} bộ thẻ (${selectedDeckTitles.slice(0, 2).join(", ")}${
-                          selectedDeckTitles.length > 2 ? "..." : ""
-                      })`;
-
-            setLessons((prev) =>
-                prev.map((l, i) => {
-                    const startCard = i * cardsPerLesson + 1;
-                    const endCard = Math.min((i + 1) * cardsPerLesson, totalSelectedCards);
-                    return {
-                        ...l,
-                        deckIds: assignSelectedDeckIds,
-                        title:
-                            assignAutoRename && totalSelectedCards > 0
-                                ? `Buổi ${i + 1}: ${joinedTitles} (Thẻ ${startCard} - ${endCard})`
-                                : l.title,
-                    };
-                })
+            const { nextLessons, splitDecks: generated } = splitDecksEvenlyIntoLessons(
+                assignSelectedDeckIds,
+                myDecks,
+                lessons,
+                name,
+                jlptLevel,
+                assignAutoRename
             );
+            setSplitDecks(generated);
+            setLessons(nextLessons);
         } else {
             setLessons((prev) =>
                 prev.map((l, i) => {
@@ -237,13 +229,14 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
         setSubmitting(true);
         setError(null);
         try {
+            const resolvedLessons = await materializeTempDecks(lessons, splitDecks, createDeck);
             const updated = await updateClassroom(classroom.id, {
                 name: name.trim(),
                 description: description.trim() || undefined,
                 jlptLevel,
                 privacy,
                 maxStudents,
-                lessons: lessons.map((l, i) => ({
+                lessons: resolvedLessons.map((l, i) => ({
                     id: l.id,
                     orderIndex: i + 1,
                     title: l.title.trim(),
@@ -551,7 +544,21 @@ const EditClassroomModalBody: React.FC<Props> = ({ isOpen, onClose, classroom, o
                                 </div>
                             ) : (
                                 lessons.map((lesson, idx) => {
-                                    const assignedDecks = myDecks.filter((d) => lesson.deckIds?.includes(d.id));
+                                    const assignedDecks = (lesson.deckIds || [])
+                                        .map((did) => {
+                                            if (isTempDeckId(did)) {
+                                                const draft = splitDecks.find((x) => x.tempId === did);
+                                                if (draft) {
+                                                    return {
+                                                        id: draft.tempId,
+                                                        title: draft.title,
+                                                        cards: draft.cards.map((c, i) => ({ id: `card-${i}`, ...c })),
+                                                    };
+                                                }
+                                            }
+                                            return myDecks.find((d) => d.id === did);
+                                        })
+                                        .filter(Boolean) as Deck[];
                                     const totalCards = assignedDecks.reduce((sum, d) => sum + (d.cards?.length || 0), 0);
                                     const isPickerOpen = pickerOpenIdx === idx;
                                     const hasStudentCompleted = (lesson.completedMembersCount || 0) > 0;
